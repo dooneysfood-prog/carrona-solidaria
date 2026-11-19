@@ -1,4 +1,9 @@
 // Serviço de Alertas Sonoros e Notificações Push
+import { getFirebaseMessaging, VAPID_KEY } from '../config/firebaseConfig';
+import { getToken, onMessage } from 'firebase/messaging';
+import { firebaseSyncService } from './firebaseSyncService';
+import { storageService } from './storageService';
+
 class NotificationService {
   constructor() {
     this.audioContext = null;
@@ -97,11 +102,44 @@ class NotificationService {
     }
   }
 
-  // Solicita permissão para Notificações do Sistema Android
+  // Solicita permissão para Notificações do Sistema Android e registra o Token FCM
   async requestPermission() {
     if ('Notification' in window) {
       const permission = await Notification.requestPermission();
-      return permission === 'granted';
+      if (permission === 'granted') {
+        try {
+          const messaging = getFirebaseMessaging();
+          if (messaging && 'serviceWorker' in navigator) {
+            const swReg = await navigator.serviceWorker.ready;
+            const currentToken = await getToken(messaging, {
+              vapidKey: VAPID_KEY,
+              serviceWorkerRegistration: swReg
+            });
+
+            if (currentToken) {
+              console.log('Token FCM registrado:', currentToken);
+              const currentUser = storageService.getSession();
+              if (currentUser) {
+                currentUser.fcmToken = currentToken;
+                storageService.setSession(currentUser);
+                firebaseSyncService.syncUser(currentUser);
+              }
+            }
+
+            // Ouve mensagens em primeiro plano e toca alarme sonoro
+            onMessage(messaging, (payload) => {
+              console.log('Mensagem em primeiro plano recebida:', payload);
+              this.playAlarm('urgent');
+              if (payload.notification) {
+                this.showSystemNotification(payload.notification.title, payload.notification.body);
+              }
+            });
+          }
+        } catch (e) {
+          console.warn('Registro do Token FCM Web Push:', e.message);
+        }
+        return true;
+      }
     }
     return false;
   }
