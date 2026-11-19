@@ -37,12 +37,12 @@ dependencies {
     implementation("androidx.coordinatorlayout:coordinatorlayout:1.2.0")
     implementation("androidx.core:core-splashscreen:1.0.1")
 
-    // Import the Firebase BoM version 35.2.0
-    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    // Import the BoM for the Firebase platform
+    implementation(platform("com.google.firebase:firebase-bom:34.11.0"))
 
-    // Dependências do Firebase gerenciadas pelo BoM (sem necessidade de especificar versão)
-    implementation("com.google.firebase:firebase-analytics")
-    implementation("com.google.firebase:firebase-messaging")
-    implementation("com.google.firebase:firebase-firestore")
+    // Declare the dependencies for the desired Firebase products without specifying versions
     implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-messaging")
+    implementation("com.google.firebase:firebase-analytics")
 }
