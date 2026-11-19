@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Função auxiliar para verificar se é administrador
+    function isAdmin() {
+      return request.auth != null && 
+        get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.tipoPerfil == 'admin';
+    }
+
+    // Função auxiliar para verificar se o participante está aprovado
+    function isApproved() {
+      return request.auth != null && 
+        get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.status == 'aprovado';
+    }
+
+    // Coleção de Usuários
+    match /usuarios/{userId} {
+      // Qualquer um autenticado pode ler dados básicos de membros
+      allow read: if request.auth != null;
+      // Usuário cria seu próprio registro no cadastro
+      allow create: if request.auth != null && request.auth.uid == userId;
+      // Apenas o Administrador pode alterar o campo 'status' (aprovar ou rejeitar)
+      allow update: if isAdmin() || (request.auth.uid == userId && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'tipoPerfil']));
+      // Apenas admin pode excluir
+      allow delete: if isAdmin();
+    }
+
+    // Coleção de Eventos e Datas Programadas
+    match /eventos/{eventoId} {
+      // Todos os participantes aprovados podem ler os eventos
+      allow read: if isApproved() || isAdmin();
+      // Apenas o Administrador pode criar, editar ou excluir eventos
+      allow write: if isAdmin();
+    }
+
+    // Coleção de Avisos e Alertas Sonoros
+    match /avisos_comunicados/{avisoId} {
+      allow read: if isApproved() || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Coleção de Ofertas de Carona (Motoristas Voluntários)
+    match /caronas_ofertas/{ofertaId} {
+      allow read: if isApproved() || isAdmin();
+      // O motorista pode criar e editar sua oferta; outros participantes podem ter suas vagas adicionadas
+      allow create, update: if isApproved() || isAdmin();
+      allow delete: if isAdmin() || (isApproved() && resource.data.motoristaId == request.auth.uid);
+    }
+
+    // Coleção de Pedidos de Carona (Passageiros que precisam de carona)
+    match /caronas_pedidos/{pedidoId} {
+      allow read: if isApproved() || isAdmin();
+      allow create: if isApproved() && request.resource.data.participanteId == request.auth.uid;
+      allow update: if isApproved() || isAdmin();
+      allow delete: if isAdmin() || (isApproved() && resource.data.participanteId == request.auth.uid);
+    }
+  }
+}

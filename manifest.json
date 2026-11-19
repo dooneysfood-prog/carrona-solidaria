@@ -1,0 +1,21 @@
+{
+  "short_name": "CaronaGrupo",
+  "name": "Carona da Comunidade - Grupo",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192' fill='%231e3a8a'><rect width='192' height='192' rx='40' fill='%231e3a8a'/><path fill='white' d='M145 60c-2-5-6-8-12-8H59c-6 0-11 3-13 8L30 110v50c0 4 3 8 8 8h10c4 0 8-4 8-8v-8h80v8c0 4 4 8 8 8h10c4 0 8-4 8-8v-50l-17-50zM60 135c-7 0-12-5-12-12s5-12 12-12 12 5 12 12-5 12-12 12zm72 0c-7 0-12-5-12-12s5-12 12-12 12 5 12 12-5 12-12 12zM48 102l12-36h72l12 36H48z'/></svg>",
+      "type": "image/svg+xml",
+      "sizes": "192x192"
+    },
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' fill='%231e3a8a'><rect width='512' height='512' rx='100' fill='%231e3a8a'/><path fill='white' d='M386 160c-5-13-16-21-32-21H158c-16 0-29 8-34 21L80 293v133c0 11 9 21 21 21h27c11 0 21-10 21-21v-21h214v21c0 11 10 21 21 21h27c11 0 21-10 21-21V293l-47-133zM160 360c-18 0-32-14-32-32s14-32 32-32 32 14 32 32-14 32-32 32zm192 0c-18 0-32-14-32-32s14-32 32-32 32 14 32 32-14 32-32 32zm-224-88l32-96h192l32 96H128z'/></svg>",
+      "type": "image/svg+xml",
+      "sizes": "512x512"
+    }
+  ],
+  "start_url": "/",
+  "background_color": "#0f172a",
+  "theme_color": "#1e3a8a",
+  "display": "standalone",
+  "orientation": "portrait"
+}

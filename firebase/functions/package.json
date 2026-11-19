@@ -1,0 +1,10 @@
+{
+  "name": "carona-functions",
+  "version": "1.0.0",
+  "description": "Firebase Cloud Functions para disparar avisos sonoros e lembretes automáticos de caronas",
+  "main": "index.js",
+  "dependencies": {
+    "firebase-admin": "^12.6.0",
+    "firebase-functions": "^5.0.0"
+  }
+}

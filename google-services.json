@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "568199189900",
+    "project_id": "striking-port-328516",
+    "storage_bucket": "striking-port-328516.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:568199189900:android:1b46f643f5352c18e672a9",
+        "android_client_info": {
+          "package_name": "co.comapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBUFRA4i8ElrQrjzBQaoMRwjXf_uw-2FWg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
