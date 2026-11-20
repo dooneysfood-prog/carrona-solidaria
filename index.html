@@ -972,9 +972,11 @@
               state.lastAlarmTimestamp = time;
               soundAlarm.play();
               state.activeAlarm = {
+                tipo: data.tipo || 'alarme',
                 titulo: data.titulo || '🚗 O MOTORISTA ESTÁ A CAMINHO!',
                 mensagem: data.mensagem || 'Fique no ponto de encontro já!',
-                endereco: data.endereco || 'Ponto em São Lourenço - MG'
+                endereco: data.endereco || 'Ponto em São Lourenço - MG',
+                passageiro: data.passageiro || ''
               };
               render();
             }
@@ -1219,6 +1221,81 @@
         alert(`✓ "${nome}" foi excluído com sucesso pelo Administrador!`);
       } catch(err) {
         alert('Erro ao excluir: ' + err.message);
+      }
+    }
+
+    // 8.1 CONTROLE DE CARONAS DO DIA (QUEM JÁ PEGOU vs QUEM ESTÁ FALTANDO)
+    async function marcarStatusCaronaHoje(userId, jaPegou, nomePassageiro) {
+      try {
+        await db.collection('usuarios').doc(userId).update({
+          jaPegouCaronaHoje: jaPegou,
+          horarioCarona: jaPegou ? new Date().toISOString() : null,
+          alertaBuscaAcionado: false
+        });
+        if (jaPegou) {
+          alert(`✓ Confirmado!\n"${nomePassageiro}" foi marcado como: JÁ PEGOU CARONA (Chegou ao encontro).`);
+        } else {
+          alert(`✓ Status atualizado:\n"${nomePassageiro}" voltou para o status: AGUARDANDO CARONA.`);
+        }
+      } catch(err) {
+        alert('Erro ao atualizar status: ' + err.message);
+      }
+    }
+
+    // O BOTÃO DE ALERTA: PEDIR PARA ALGUÉM IR BUSCAR QUEM ESTÁ FALTANDO
+    async function acionarBuscaPassageiroAdmin(userId, nomePassageiro, bairro, endereco, zap) {
+      soundAlarm.unlock();
+      if (!confirm(`🚨 DISPARAR ALERTA GERAL DE BUSCA?\n\nPassageiro: ${nomePassageiro}\nBairro: ${bairro}\nEndereço: ${endereco}\n\nIsso vai tocar o ALARME no celular de todos os motoristas voluntários conectados para que alguém vá buscá-lo imediatamente!`)) return;
+
+      try {
+        await db.collection('usuarios').doc(userId).update({
+          alertaBuscaAcionado: true,
+          alertaBuscaEm: new Date().toISOString()
+        });
+
+        await db.collection('toques_alarmes').add({
+          tipo: 'resgate_carona',
+          titulo: `🚨 URGENTE: ALGUÉM ESTÁ FALTANDO!`,
+          mensagem: `Atenção motoristas da Comunidade Javé Nissi! O Administrador solicita apoio imediato para buscar ${nomePassageiro} que ainda está aguardando no bairro ${bairro} (${endereco}). Algum irmão motorista disponível pode ir buscar agora?`,
+          endereco: endereco,
+          passageiro: nomePassageiro,
+          bairro: bairro,
+          whatsapp: zap,
+          timestamp: new Date().toISOString()
+        });
+
+        soundAlarm.play();
+        alert(`🚨 ALERTA SONORO DISPARADO COM SUCESSO!\n\nTodos os motoristas da comunidade receberam o chamado para buscar ${nomePassageiro} no bairro ${bairro}.`);
+      } catch(err) {
+        alert('Erro ao disparar alerta: ' + err.message);
+      }
+    }
+
+    async function cancelarAlertaBuscaAdmin(userId) {
+      try {
+        await db.collection('usuarios').doc(userId).update({
+          alertaBuscaAcionado: false
+        });
+        alert('✓ Alerta sonoro de busca cancelado.');
+      } catch(err) {
+        alert('Erro ao cancelar alerta: ' + err.message);
+      }
+    }
+
+    async function limparStatusCaronasDoDia() {
+      if (!confirm('Deseja realmente reiniciar o status de caronas para um NOVO DIA DE ENCONTRO?\n\nTodos os passageiros voltarão a ficar como "Aguardando Carona".')) return;
+      try {
+        const batch = db.batch();
+        state.users.forEach(u => {
+          if (u.jaPegouCaronaHoje || u.alertaBuscaAcionado) {
+            const ref = db.collection('usuarios').doc(u.id);
+            batch.update(ref, { jaPegouCaronaHoje: false, alertaBuscaAcionado: false, horarioCarona: null });
+          }
+        });
+        await batch.commit();
+        alert('✓ Lista de presença e caronas reiniciada com sucesso para o novo encontro!');
+      } catch(err) {
+        alert('Erro ao reiniciar status: ' + err.message);
       }
     }
 
@@ -1757,16 +1834,172 @@
       const membrosPendentes = state.users.filter(u => u.status === 'pendente');
       const membrosAprovados = state.users.filter(u => u.status !== 'pendente');
 
+      // Membros que precisam de carona (passageiros + motoristas que estão a pé hoje)
+      const passageirosEsperando = membrosAprovados.filter(u => u.papelPadrao !== 'motorista' || u.precisaCaronaHoje === true);
+      const totalEsperando = passageirosEsperando.length;
+      const jaPegaramCarona = passageirosEsperando.filter(u => u.jaPegouCaronaHoje === true);
+      const faltandoCarona = passageirosEsperando.filter(u => !u.jaPegouCaronaHoje);
+
       return `
         <!-- Banner de Administrador Ativo -->
         <div style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 16px; padding: 12px 16px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
           <div>
             <span class="badge-tag badge-yellow" style="margin-bottom: 2px;">🛡️ PAINEL DO ADMINISTRADOR ATIVO</span>
-            <span style="display: block; font-size: 0.76rem; color: #fde68a;">Você tem controle total sobre os acessos</span>
+            <span style="display: block; font-size: 0.76rem; color: #fde68a;">Você tem controle total sobre os acessos e caronas</span>
           </div>
           <button class="btn btn-outline btn-sm" onclick="deslogarAdmin()" style="border-color: #fca5a5; color: #fca5a5; font-size: 0.72rem; padding: 6px 12px;">
             🔒 Sair do ADM
           </button>
+        </div>
+
+        <!-- SEÇÃO PRINCIPAL: CONTROLE DE CARONAS DO DIA (QUEM JÁ PEGOU vs QUEM ESTÁ FALTANDO) -->
+        <div style="background: linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(30, 27, 75, 0.9)); border: 2px solid #3b82f6; border-radius: 20px; padding: 18px; margin-bottom: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px;">
+            <div>
+              <span class="badge-tag badge-blue" style="margin-bottom: 6px;">📊 CONTROLE DO ENCONTRO DE HOJE</span>
+              <h3 style="font-size: 1.18rem; font-weight: 800; color: #f8fafc; letter-spacing: -0.01em;">
+                Caronas do Dia: Quem Pegou vs Quem Falta
+              </h3>
+              <p style="font-size: 0.77rem; color: #cbd5e1; margin-top: 2px;">
+                Veja quem já pegou carona, quem ainda está faltando no bairro e aperte o botão para mandar alguém buscá-lo.
+              </p>
+            </div>
+          </div>
+
+          <!-- CARDS DE CONTAGEM / MÉTRICAS -->
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px;">
+            <div style="background: rgba(10, 15, 28, 0.75); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 12px 6px; text-align: center;">
+              <span style="font-size: 1.45rem; font-weight: 800; color: #93c5fd; display: block;">${totalEsperando}</span>
+              <span style="font-size: 0.67rem; color: #bfdbfe; font-weight: 700;">TOTAL NA LISTA</span>
+            </div>
+            <div style="background: rgba(6, 78, 59, 0.4); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 14px; padding: 12px 6px; text-align: center;">
+              <span style="font-size: 1.45rem; font-weight: 800; color: #34d399; display: block;">${jaPegaramCarona.length}</span>
+              <span style="font-size: 0.67rem; color: #a7f3d0; font-weight: 700;">JÁ PEGARAM</span>
+            </div>
+            <div style="background: ${faltandoCarona.length > 0 ? 'rgba(239, 68, 68, 0.25)' : 'rgba(10, 15, 28, 0.75)'}; border: 1px solid ${faltandoCarona.length > 0 ? 'rgba(239, 68, 68, 0.6)' : 'rgba(255,255,255,0.08)'}; border-radius: 14px; padding: 12px 6px; text-align: center;">
+              <span style="font-size: 1.45rem; font-weight: 800; color: ${faltandoCarona.length > 0 ? '#f87171' : '#cbd5e1'}; display: block;">${faltandoCarona.length}</span>
+              <span style="font-size: 0.67rem; color: ${faltandoCarona.length > 0 ? '#fca5a5' : '#94a3b8'}; font-weight: 700;">FALTANDO</span>
+            </div>
+          </div>
+
+          <!-- LISTA DOS QUE ESTÃO FALTANDO CARONA -->
+          ${faltandoCarona.length > 0 ? `
+            <div style="margin-bottom: 16px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+                <span class="badge-tag badge-red" style="font-size: 0.74rem; padding: 4px 10px;">
+                  🚨 ESTÃO FALTANDO (${faltandoCarona.length}) - AGUARDANDO NO BAIRRO
+                </span>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 10px;">
+                ${faltandoCarona.map(p => {
+                  const pNome = p.nome || 'Participante';
+                  const pBairro = p.bairro || 'São Lourenço';
+                  const pEnd = p.enderecoCompleto || 'Endereço em São Lourenço';
+                  const pZap = p.whatsapp || '';
+                  const pQtd = p.qtdPessoas || 1;
+                  const pFoto = p.fotoUrl;
+                  const alertaAtivo = p.alertaBuscaAcionado === true;
+
+                  return `
+                    <div style="background: rgba(10, 15, 28, 0.85); border: 1.5px solid ${alertaAtivo ? '#ef4444' : 'rgba(245, 158, 11, 0.4)'}; border-radius: 14px; padding: 14px;">
+                      <div style="display: flex; gap: 12px; align-items: flex-start;">
+                        <div class="avatar-wrapper">
+                          ${pFoto ? `
+                            <img src="${pFoto}" style="width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 2px solid #f59e0b;" />
+                          ` : `
+                            <div style="width: 46px; height: 46px; border-radius: 50%; background: #1e293b; display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
+                              👤
+                            </div>
+                          `}
+                          <div class="avatar-badge-icon" style="background: ${alertaAtivo ? '#ef4444' : '#f59e0b'}; color: #fff; font-weight: 800;">!</div>
+                        </div>
+                        <div style="flex: 1;">
+                          <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                            <strong style="color: #f8fafc; font-size: 0.98rem; font-weight: 800;">${pNome}</strong>
+                            <span class="badge-tag ${alertaAtivo ? 'badge-red' : 'badge-yellow'}" style="font-size: 0.68rem;">
+                              ${alertaAtivo ? '🚨 ALERTA ATIVO' : '⏳ AGUARDANDO'}
+                            </span>
+                          </div>
+                          <div style="font-size: 0.78rem; color: #60a5fa; margin-top: 2px;">
+                            📍 Bairro: <strong>${pBairro}</strong> • 👥 ${pQtd} ${pQtd === 1 ? 'Pessoa' : 'Pessoas'}
+                          </div>
+                          <div style="font-size: 0.75rem; color: #cbd5e1; margin-top: 4px; background: rgba(0,0,0,0.3); padding: 6px 8px; border-radius: 8px;">
+                            🏠 <strong>Ponto:</strong> ${pEnd}
+                          </div>
+                        </div>
+                      </div>
+
+                      ${alertaAtivo ? `
+                        <div style="background: rgba(239, 68, 68, 0.15); border: 1px dashed #ef4444; border-radius: 10px; padding: 8px 10px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
+                          <span style="color: #fca5a5; font-size: 0.74rem; font-weight: 700;">
+                            📢 Alerta sonoro já enviado aos motoristas!
+                          </span>
+                          <button class="btn btn-outline btn-sm" style="font-size: 0.7rem; padding: 3px 8px; color: #fca5a5; border-color: rgba(239,68,68,0.4);" onclick="cancelarAlertaBuscaAdmin('${p.id}')">
+                            ✕ Cancelar
+                          </button>
+                        </div>
+                      ` : ''}
+
+                      <div style="display: flex; flex-direction: column; gap: 7px; margin-top: 12px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px;">
+                        <!-- O BOTÃO SOLICITADO PELO USUÁRIO -->
+                        <button class="btn btn-warning" style="padding: 10px; font-weight: 800; font-size: 0.84rem; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="acionarBuscaPassageiroAdmin('${p.id}', '${pNome.replace(/'/g, "\\'")}', '${pBairro}', '${pEnd.replace(/'/g, "\\'")}', '${pZap}')">
+                          🚨 Pedir para Alguém Ir Buscar Já! (Alerta Geral)
+                        </button>
+                        
+                        <div style="display: flex; gap: 8px;">
+                          <button class="btn btn-success btn-sm" style="flex: 1; padding: 9px; font-size: 0.8rem; font-weight: 700;" onclick="marcarStatusCaronaHoje('${p.id}', true, '${pNome.replace(/'/g, "\\'")}')">
+                            ✓ Marcar que Já Pegou
+                          </button>
+                          <button class="btn btn-primary btn-sm" style="flex: 1; padding: 9px; font-size: 0.8rem;" onclick="abrirChatCom('${p.id}', '${pNome.replace(/'/g, "\\'")}', '${pFoto || ''}', 'passageiro')">
+                            💬 Chat com ${pNome.split(' ')[0]}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : `
+            <div style="background: rgba(6, 78, 59, 0.25); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 12px; padding: 14px; text-align: center; margin-bottom: 16px;">
+              <span style="color: #6ee7b7; font-weight: 800; font-size: 0.88rem; display: block;">🎉 Glória a Deus! Não há ninguém faltando carona agora.</span>
+              <span style="color: #a7f3d0; font-size: 0.75rem; margin-top: 2px; display: block;">Todos os participantes já pegaram carona ou foram atendidos.</span>
+            </div>
+          `}
+
+          <!-- LISTA DOS QUE JÁ PEGARAM CARONA -->
+          ${jaPegaramCarona.length > 0 ? `
+            <div style="margin-top: 14px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 14px;">
+              <span class="badge-tag badge-green" style="font-size: 0.72rem; margin-bottom: 8px;">
+                ✅ JÁ PEGARAM CARONA (${jaPegaramCarona.length})
+              </span>
+              <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px;">
+                ${jaPegaramCarona.map(p => {
+                  const pNome = p.nome || 'Participante';
+                  const pBairro = p.bairro || 'São Lourenço';
+                  const hora = p.horarioCarona ? new Date(p.horarioCarona).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+                  return `
+                    <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(10, 15, 28, 0.6); padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(16, 185, 129, 0.25);">
+                      <div>
+                        <strong style="color: #f8fafc; font-size: 0.86rem;">${pNome}</strong>
+                        <span style="font-size: 0.74rem; color: #a7f3d0; display: block;">📍 ${pBairro} ${hora ? `• às ${hora}` : ''}</span>
+                      </div>
+                      <button class="btn btn-outline btn-sm" style="font-size: 0.7rem; padding: 4px 8px; color: #94a3b8; border-color: rgba(255,255,255,0.15);" onclick="marcarStatusCaronaHoje('${p.id}', false, '${pNome.replace(/'/g, "\\'")}')">
+                        ↩️ Desmarcar
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- BOTÃO PARA REINICIAR STATUS DO DIA -->
+          <div style="margin-top: 14px; text-align: right;">
+            <button class="btn btn-outline btn-sm" style="font-size: 0.74rem; color: #93c5fd; border-color: rgba(59,130,246,0.3); padding: 6px 12px;" onclick="limparStatusCaronasDoDia()">
+              🔄 Reiniciar Status de Todos (Novo Encontro/Dia)
+            </button>
+          </div>
         </div>
 
         <!-- SEÇÃO 1: CADASTROS AGUARDANDO APROVAÇÃO -->
@@ -1919,6 +2152,12 @@
       const passageiros = state.users.filter(u => u.papelPadrao !== 'motorista' && u.tipoPerfil !== 'admin');
       const motoristasPedindoCarona = motoristas.filter(m => m.precisaCaronaHoje === true);
 
+      // Membros que precisam de carona (passageiros + motoristas a pé hoje)
+      const passageirosEsperando = passageiros.concat(motoristasPedindoCarona);
+      const totalEsperando = passageirosEsperando.length;
+      const jaPegaramCarona = passageirosEsperando.filter(u => u.jaPegouCaronaHoje === true);
+      const faltandoCarona = passageirosEsperando.filter(u => !u.jaPegouCaronaHoje);
+
       let html = '';
 
       // Header Premium
@@ -1961,27 +2200,28 @@
         </div>
       `;
 
-      // MODAL DE ALARME SONORO NO CELULAR DO PASSAGEIRO
+      // MODAL DE ALARME SONORO NO CELULAR DO PASSAGEIRO OU MOTORISTAS
       if (state.activeAlarm) {
+        const isResgate = state.activeAlarm.tipo === 'resgate_carona';
         html += `
           <div class="alarm-overlay">
-            <div class="alarm-card">
-              <div class="alarm-car-icon">🚗💨</div>
-              <span class="badge-tag badge-red" style="margin-bottom:12px; font-size:0.82rem; padding:5px 14px;">
-                ALARME TOCANDO NO SEU CELULAR
+            <div class="alarm-card" style="${isResgate ? 'border: 2px solid #ef4444; box-shadow: 0 0 45px rgba(239, 68, 68, 0.45);' : ''}">
+              <div class="alarm-car-icon">${isResgate ? '🚨' : '🚗💨'}</div>
+              <span class="badge-tag ${isResgate ? 'badge-red' : 'badge-yellow'}" style="margin-bottom:12px; font-size:0.82rem; padding:5px 14px;">
+                ${isResgate ? '🚨 CHAMADO URGENTE DO ADMINISTRADOR' : 'ALARME TOCANDO NO SEU CELULAR'}
               </span>
-              <h2 style="font-size:1.35rem; font-weight:800; color:#f8fafc; margin-bottom:8px;">
-                ${state.activeAlarm.titulo}
+              <h2 style="font-size:1.3rem; font-weight:800; color:#f8fafc; margin-bottom:8px;">
+                ${escapeHtml(state.activeAlarm.titulo)}
               </h2>
-              <div style="background:#0f172a; border:2px dashed #f59e0b; border-radius:16px; padding:12px; margin-bottom:16px; text-align:center;">
+              <div style="background:#0f172a; border:2px dashed ${isResgate ? '#ef4444' : '#f59e0b'}; border-radius:16px; padding:12px; margin-bottom:16px; text-align:center;">
                 <span style="font-size:0.75rem; color:#fde68a; font-weight:800; display:block; margin-bottom:3px;">ENDEREÇO / PONTO EM SÃO LOURENÇO:</span>
-                <span style="font-size:1rem; font-weight:800; color:#fff;">${state.activeAlarm.endereco}</span>
+                <span style="font-size:1rem; font-weight:800; color:#fff;">${escapeHtml(state.activeAlarm.endereco)}</span>
               </div>
-              <p style="color:#cbd5e1; font-size:0.9rem; margin-bottom:20px; line-height:1.4;">
-                ${state.activeAlarm.mensagem}
+              <p style="color:#cbd5e1; font-size:0.88rem; margin-bottom:20px; line-height:1.45;">
+                ${escapeHtml(state.activeAlarm.mensagem)}
               </p>
-              <button class="btn btn-success" onclick="pararAlarme()" style="padding:15px; font-size:1.02rem; font-weight:800;">
-                ✓ JÁ ESTOU NO PONTO AGUARDANDO!
+              <button class="btn btn-success" onclick="pararAlarme()" style="padding:14px; font-size:1rem; font-weight:800;">
+                ${isResgate ? '✓ ENTENDI / VOU VERIFICAR AGORA' : '✓ JÁ ESTOU NO PONTO AGUARDANDO!'}
               </button>
             </div>
           </div>
@@ -2201,6 +2441,26 @@
               </p>
             </div>
 
+            <!-- MINI PAINEL DE MONITORAMENTO DE CARONAS HOJE -->
+            <div class="card card-animate-enter" style="padding:12px 14px; margin-bottom:16px; border-color:rgba(59, 130, 246, 0.35); background:rgba(15, 23, 42, 0.75);">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span style="font-size:1.15rem;">📊</span>
+                  <div>
+                    <strong style="font-size:0.86rem; color:#f8fafc; display:block;">Caronas do Encontro de Hoje</strong>
+                    <span style="font-size:0.73rem; color:#93c5fd;">
+                      ✅ <strong style="color:#34d399;">${jaPegaramCarona.length}</strong> já pegaram carona • 🚨 <strong style="color:${faltandoCarona.length > 0 ? '#f87171' : '#cbd5e1'};">${faltandoCarona.length}</strong> ainda faltando
+                    </span>
+                  </div>
+                </div>
+                ${state.isAdminLogado ? `
+                  <button class="btn btn-warning btn-sm" style="font-size:0.72rem; padding:6px 10px;" onclick="setTab('membros')">
+                    🛡️ Painel ADM
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+
             <!-- MOTORISTAS QUE HOJE PRECISAM DE CARONA -->
             ${motoristasPedindoCarona.length > 0 ? `
               <div style="margin-bottom:18px;">
@@ -2222,11 +2482,22 @@
                         </div>
                         <div style="flex:1;">
                           <div style="display:flex; justify-content:space-between; align-items:flex-start;">
-                            <strong style="font-size:1rem; color:#fde68a; font-weight:800;">${mc.nome}</strong>
-                            <span class="badge-tag badge-yellow" style="font-size:0.7rem;">Motorista a pé hoje</span>
+                            <div>
+                              <strong style="font-size:1rem; color:#fde68a; font-weight:800;">${mc.nome}</strong>
+                              <div style="margin-top:2px;">
+                                ${mc.jaPegouCaronaHoje ? `
+                                  <span class="badge-tag badge-green" style="font-size:0.68rem;">✅ JÁ PEGOU CARONA</span>
+                                ` : (mc.alertaBuscaAcionado ? `
+                                  <span class="badge-tag badge-red" style="font-size:0.68rem;">🚨 ADM: ALGUÉM BUSQUE JÁ!</span>
+                                ` : `
+                                  <span class="badge-tag badge-yellow" style="font-size:0.68rem;">⏳ MOTORISTA A PÉ HOJE</span>
+                                `)}
+                              </div>
+                            </div>
+                            <span class="badge-tag badge-yellow" style="font-size:0.7rem;">~${distM} km</span>
                           </div>
                           <div style="color:#cbd5e1; font-size:0.8rem; margin-top:3px;">
-                            📍 Mora no bairro: <strong style="color:#60a5fa;">${mc.bairro}</strong> (~${distM} km)
+                            📍 Mora no bairro: <strong style="color:#60a5fa;">${mc.bairro}</strong>
                           </div>
                           <div style="color:#cbd5e1; font-size:0.78rem; background:rgba(10,15,28,0.7); padding:8px; border-radius:8px; margin-top:5px; border:1px solid rgba(255,255,255,0.06);">
                             🏠 <strong>Ponto/Endereço:</strong> ${mc.enderecoCompleto}
@@ -2237,8 +2508,24 @@
                         <button class="btn btn-primary" style="padding:10px 12px; font-size:0.84rem; width:100%; display:flex; align-items:center; justify-content:center; gap:6px;" onclick="abrirChatCom('${mc.id}', '${mc.nome.replace(/'/g, "\\'")}', '${mc.fotoUrl || ''}', 'motorista')">
                           💬 Conversar no Chat com ${mc.nome.split(' ')[0]}
                         </button>
+                        ${state.isAdminLogado ? `
+                          <button class="btn btn-warning" style="padding:10px 12px; font-size:0.84rem; width:100%; font-weight:800; display:flex; align-items:center; justify-content:center; gap:6px;" onclick="acionarBuscaPassageiroAdmin('${mc.id}', '${mc.nome.replace(/'/g, "\\'")}', '${mc.bairro}', '${mc.enderecoCompleto.replace(/'/g, "\\'")}', '${mc.whatsapp}')">
+                            🚨 Pedir para Alguém Ir Buscar Já! (Alerta Geral)
+                          </button>
+                        ` : ''}
+                        ${mc.jaPegouCaronaHoje ? `
+                          <button class="btn btn-outline btn-sm" style="width:100%; font-size:0.78rem; padding:8px; border-color:#10b981; color:#6ee7b7;" onclick="marcarStatusCaronaHoje('${mc.id}', false, '${mc.nome.replace(/'/g, "\\'")}')">
+                            ↩️ Desmarcar (Ainda não pegou carona)
+                          </button>
+                        ` : `
+                          ${(state.isAdminLogado || (state.currentUser && (state.currentUser.papelPadrao === 'motorista' || state.currentUser.id === mc.id))) ? `
+                            <button class="btn btn-success" style="padding:10px 12px; font-size:0.84rem; width:100%; font-weight:700;" onclick="marcarStatusCaronaHoje('${mc.id}', true, '${mc.nome.replace(/'/g, "\\'")}')">
+                              ✓ Marcar que Já Pegou Carona (Já Chegou)
+                            </button>
+                          ` : ''}
+                        `}
                         ${(state.isAdminLogado || (state.currentUser && state.currentUser.papelPadrao === 'motorista')) ? `
-                          <button class="btn btn-success" style="padding:10px 12px; font-size:0.84rem; display:flex; align-items:center; justify-content:center; gap:6px;" onclick="avisarMotoristaIndoBuscar('${mc.nome.replace(/'/g, "\\'")}', '${mc.enderecoCompleto.replace(/'/g, "\\'")}', 'Motorista Vizinho')">
+                          <button class="btn btn-outline" style="padding:10px 12px; font-size:0.84rem; width:100%; border-color:#10b981; color:#6ee7b7; display:flex; align-items:center; justify-content:center; gap:6px;" onclick="avisarMotoristaIndoBuscar('${mc.nome.replace(/'/g, "\\'")}', '${mc.enderecoCompleto.replace(/'/g, "\\'")}', 'Motorista Vizinho')">
                             🚗💨 Avisar que Vou te Buscar no seu Bairro!
                           </button>
                         ` : ''}
@@ -2284,7 +2571,18 @@
 
                     <div style="flex:1;">
                       <div style="display:flex; justify-content:space-between; align-items:flex-start;">
-                        <strong style="font-size:1.02rem; color:#f8fafc; font-weight:800;">${nome}</strong>
+                        <div>
+                          <strong style="font-size:1.02rem; color:#f8fafc; font-weight:800;">${nome}</strong>
+                          <div style="margin-top:2px;">
+                            ${u.jaPegouCaronaHoje ? `
+                              <span class="badge-tag badge-green" style="font-size:0.68rem;">✅ JÁ PEGOU CARONA</span>
+                            ` : (u.alertaBuscaAcionado ? `
+                              <span class="badge-tag badge-red" style="font-size:0.68rem;">🚨 ADM: ALGUÉM BUSQUE JÁ!</span>
+                            ` : `
+                              <span class="badge-tag badge-yellow" style="font-size:0.68rem;">⏳ AGUARDANDO NO PONTO</span>
+                            `)}
+                          </div>
+                        </div>
                         <span class="badge-tag ${mesmoBairro ? 'badge-green' : 'badge-blue'}" style="font-size:0.72rem;">
                           ${mesmoBairro ? '🟢 No seu Bairro' : `~${dist} km`}
                         </span>
@@ -2322,8 +2620,27 @@
                     <button class="btn btn-primary" style="padding:11px 14px; font-size:0.86rem; width:100%; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="abrirChatCom('${u.id}', '${nome.replace(/'/g, "\\'")}', '${foto || ''}', 'passageiro')">
                       💬 Chamar ${nome.split(' ')[0]} no Chat Interno (Combinar Carona)
                     </button>
+
+                    ${state.isAdminLogado ? `
+                      <button class="btn btn-warning" style="padding:10px 14px; font-size:0.84rem; width:100%; font-weight:800; display:flex; align-items:center; justify-content:center; gap:6px;" onclick="acionarBuscaPassageiroAdmin('${u.id}', '${nome.replace(/'/g, "\\'")}', '${bairro}', '${endereco.replace(/'/g, "\\'")}', '${zap}')">
+                        🚨 Pedir para Alguém Ir Buscar Já! (Alerta Geral)
+                      </button>
+                    ` : ''}
+
+                    ${u.jaPegouCaronaHoje ? `
+                      <button class="btn btn-outline btn-sm" style="width:100%; font-size:0.78rem; padding:8px; border-color:#10b981; color:#6ee7b7;" onclick="marcarStatusCaronaHoje('${u.id}', false, '${nome.replace(/'/g, "\\'")}')">
+                        ↩️ Desmarcar (Ainda não pegou carona)
+                      </button>
+                    ` : `
+                      ${(state.isAdminLogado || (state.currentUser && (state.currentUser.papelPadrao === 'motorista' || state.currentUser.id === u.id))) ? `
+                        <button class="btn btn-success" style="padding:10px 14px; font-size:0.84rem; width:100%; font-weight:700;" onclick="marcarStatusCaronaHoje('${u.id}', true, '${nome.replace(/'/g, "\\'")}')">
+                          ✓ Marcar que Já Pegou Carona (Já Chegou)
+                        </button>
+                      ` : ''}
+                    `}
+
                     ${(state.isAdminLogado || (state.currentUser && state.currentUser.papelPadrao === 'motorista')) ? `
-                      <button class="btn btn-success" style="padding:11px 14px; font-size:0.86rem; width:100%; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="avisarMotoristaIndoBuscar('${nome.replace(/'/g, "\\'")}', '${endereco.replace(/'/g, "\\'")}', '${(state.currentUser && state.currentUser.nome) || 'Motorista Voluntário'}')">
+                      <button class="btn btn-outline" style="padding:10px 14px; font-size:0.84rem; width:100%; border-color:#10b981; color:#6ee7b7; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="avisarMotoristaIndoBuscar('${nome.replace(/'/g, "\\'")}', '${endereco.replace(/'/g, "\\'")}', '${(state.currentUser && state.currentUser.nome) || 'Motorista Voluntário'}')">
                         🚗💨 Avisar que Já Estou Indo Buscar (Ficar no Ponto Já!)
                       </button>
                     ` : ''}
@@ -2411,11 +2728,7 @@
                       <span style="color: #fca5a5; font-size: 0.8rem; font-weight: 800; display: block;">
                         ⚠️ Você marcou: "Hoje preciso de carona!"
                       </span>
-                      <p style="color: #cbd5e1; font-size: 0.74rem; margin: 3px 0 8px 0;">
-                        Seu carro está marcado como parado hoje. Você está na lista de passageiros para os motoristas vizinhos te darem carona.
-                      </p>
-                      <button class="btn btn-outline btn-sm" style="width: 100%; border-color: #10b981; color: #6ee7b7;" onclick="alternarPrecisoCaronaHoje('${u.id}', false)">
-                        ↩️ Voltar a Oferecer Carona (Carro Rodando)
+                      <p style="color: #cbd5e1; font-size:           ↩️ Voltar a Oferecer Carona (Carro Rodando)
                       </button>
                     </div>
                   ` : `
