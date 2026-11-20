@@ -737,18 +737,24 @@
       left: 50%;
       transform: translateX(-50%);
       z-index: 10001;
-      width: 90%;
-      max-width: 420px;
-      background: rgba(15, 23, 42, 0.96);
-      border: 1.5px solid #3b82f6;
-      border-radius: 16px;
+      width: 92%;
+      max-width: 440px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(30, 58, 138, 0.92));
+      border: 2px solid #3b82f6;
+      border-radius: 18px;
       padding: 12px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.75), 0 0 25px rgba(59, 130, 246, 0.4);
       animation: slideDownToast 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    .chat-toast:active {
+      transform: translate(-50%, 2px) scale(0.98);
     }
 
     @keyframes slideDownToast {
@@ -1030,16 +1036,38 @@
         render();
       }, (err) => console.warn('Comunicados listener:', err.message));
 
-      // Escuta global de todas as mensagens do chat (para o Administrador inspecionar)
+      // Escuta global de todas as mensagens do chat (para notificações em tempo real e inspeção do Administrador)
       db.collection('chat_mensagens').onSnapshot((snapshot) => {
         const msgs = [];
         snapshot.forEach(doc => msgs.push({ id: doc.id, ...doc.data() }));
         msgs.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
         state.todasMensagensAdmin = msgs;
+
+        // Detecta novas mensagens destinadas ao usuário conectado para alertar com som e notificação
+        const meuId = state.currentUser ? state.currentUser.id : (state.isAdminLogado ? 'admin_comunidade' : null);
+        const meuZap = state.currentUser ? state.currentUser.whatsapp : null;
+
+        snapshot.docChanges().forEach(change => {
+          if (change.type === 'added') {
+            const m = change.doc.data();
+            const mTime = m.timestamp ? new Date(m.timestamp).getTime() : Date.now();
+            
+            const ehParaMim = meuId && (m.destinatarioId === meuId || (meuZap && m.destinatarioId === meuZap) || (state.isAdminLogado && m.destinatarioId === 'admin_comunidade'));
+            const naoEhMinha = meuId && m.remetenteId !== meuId;
+
+            if (ehParaMim && naoEhMinha && mTime > state.lastMsgTimestamp) {
+              state.lastMsgTimestamp = mTime;
+              if (!state.chatAtivo || state.chatAtivo.chatId !== m.chatId) {
+                mostrarToastMensagem(m);
+              }
+            }
+          }
+        });
+
         if (state.adminChatInspecionado) {
           renderMensagensInspecionadasApenas();
         }
-      }, (err) => console.warn('Admin chat listener:', err.message));
+      }, (err) => console.warn('Chat messages listener:', err.message));
 
       // Escuta Coleção 'usuarios' de São Lourenço
       db.collection('usuarios').onSnapshot((snapshot) => {
@@ -1799,12 +1827,34 @@
     let toastTimeout = null;
     function mostrarToastMensagem(msg) {
       state.chatToast = msg;
-      try { soundAlarm.play(); } catch(e) {}
+      soundAlarm.unlock();
+      try {
+        soundAlarm.playChime();
+      } catch(e) {}
+
+      // Notificação nativa do navegador/celular (se permitido)
+      if ('Notification' in window) {
+        if (Notification.permission === 'granted') {
+          try {
+            const notif = new Notification(`💬 Nova Mensagem de ${msg.remetenteNome || 'Membro'}`, {
+              body: msg.texto || 'Você recebeu uma mensagem no Carona São João Paulo II!',
+              icon: 'logo.jpg'
+            });
+            notif.onclick = function() {
+              window.focus();
+              abrirChatCom(msg.remetenteId, msg.remetenteNome || 'Participante', msg.remetenteFoto || '', msg.remetentePapel || 'participante');
+            };
+          } catch(e) {}
+        } else if (Notification.permission !== 'denied') {
+          Notification.requestPermission();
+        }
+      }
+
       render();
       if (toastTimeout) clearTimeout(toastTimeout);
       toastTimeout = setTimeout(() => {
         fecharToastChat();
-      }, 7000);
+      }, 10000);
     }
 
     function fecharToastChat() {
@@ -1812,6 +1862,26 @@
       if (toastTimeout) clearTimeout(toastTimeout);
       const toastEl = document.querySelector('.chat-toast');
       if (toastEl) toastEl.remove();
+    }
+
+    function abrirUltimaConversaOuLista() {
+      const meuId = state.currentUser ? state.currentUser.id : (state.isAdminLogado ? 'admin_comunidade' : null);
+      if (!meuId) {
+        alert('Faça login para acessar o chat da comunidade!');
+        state.currentTab = 'login';
+        render();
+        return;
+      }
+      const msgs = (state.todasMensagensAdmin || []).filter(m => m.destinatarioId === meuId || m.remetenteId === meuId);
+      if (msgs.length > 0) {
+        const ultima = msgs[msgs.length - 1];
+        const outroId = ultima.remetenteId === meuId ? ultima.destinatarioId : ultima.remetenteId;
+        const outroNome = ultima.remetenteId === meuId ? (ultima.destinatarioNome || 'Contato') : (ultima.remetenteNome || 'Contato');
+        const outroPapel = ultima.remetenteId === meuId ? 'participante' : (ultima.remetentePapel || 'participante');
+        abrirChatCom(outroId, outroNome, '', outroPapel);
+      } else {
+        alert('Você ainda não tem mensagens ativas.\n\nNa aba "Passageiros" ou "Motoristas", clique no botão "💬 Chamar no Chat Interno" para conversar com um irmão da comunidade!');
+      }
     }
 
     // 9. FUNÇÕES DE RENDERIZAÇÃO DAS TELAS MODULARES
@@ -2528,6 +2598,9 @@
               <span class="badge-tag badge-yellow" style="font-size:0.68rem; padding:3px 8px;">🔒 RESTRITO</span>
             `}
             ${state.currentUser || state.isAdminLogado ? `
+              <button onclick="abrirUltimaConversaOuLista()" style="background:rgba(59,130,246,0.18); border:1px solid rgba(59,130,246,0.4); color:#93c5fd; border-radius:10px; padding:6px 11px; cursor:pointer; font-size:0.75rem; font-weight:700; display:flex; align-items:center; gap:5px;" title="Abrir Mensagens do Chat">
+                💬 Chat
+              </button>
               <button onclick="acaoSairGeral()" style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.35); color:#fca5a5; border-radius:10px; padding:6px 12px; cursor:pointer; font-size:0.75rem; font-weight:700; display:flex; align-items:center; gap:4px;">
                 🚪 Sair
               </button>
@@ -3369,23 +3442,39 @@
         `;
       }
 
-      // TOAST FLUTUANTE DE NOTIFICAÇÃO DE MENSAGEM
+      // TOAST FLUTUANTE DE NOTIFICAÇÃO DE MENSAGEM RECEBIDA (CLIQUE PARA ABRIR)
       if (state.chatToast) {
         const t = state.chatToast;
+        const nomeClean = (t.remetenteNome || 'Participante').replace(/'/g, "\\'");
         html += `
-          <div class="chat-toast" onclick="abrirChatCom('${t.remetenteId}', '${t.remetenteNome.replace(/'/g, "\\'")}', '${t.remetenteFoto || ''}', '${t.remetentePapel || 'participante'}')">
-            <div style="display:flex; align-items:center; gap:10px; flex:1; overflow:hidden;">
-              <div style="font-size:1.4rem;">💬</div>
+          <div class="chat-toast" onclick="abrirChatCom('${t.remetenteId}', '${nomeClean}', '${t.remetenteFoto || ''}', '${t.remetentePapel || 'participante'}'); fecharToastChat();">
+            <div style="display:flex; align-items:center; gap:12px; flex:1; overflow:hidden;">
+              <div style="position:relative; flex-shrink:0;">
+                ${t.remetenteFoto ? `
+                  <img src="${t.remetenteFoto}" style="width:42px; height:42px; border-radius:50%; object-fit:cover; border:2px solid #3b82f6;" />
+                ` : `
+                  <div style="width:42px; height:42px; border-radius:50%; background:#1e293b; display:flex; align-items:center; justify-content:center; font-size:1.25rem; border:2px solid #3b82f6;">
+                    ${t.remetentePapel === 'motorista' ? '🚗' : '🙋'}
+                  </div>
+                `}
+                <span style="position:absolute; bottom:0; right:0; width:11px; height:11px; background:#10b981; border:2px solid #0f172a; border-radius:50%;"></span>
+              </div>
               <div style="flex:1; overflow:hidden;">
-                <div style="font-weight:800; color:#fff; font-size:0.82rem; white-space:nowrap; text-overflow:ellipsis; overflow:hidden;">
-                  Nova mensagem de ${escapeHtml(t.remetenteNome)}
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <strong style="color:#fff; font-size:0.86rem; white-space:nowrap; text-overflow:ellipsis; overflow:hidden;">
+                    ${escapeHtml(t.remetenteNome || 'Nova Mensagem')}
+                  </strong>
+                  <span class="badge-tag badge-blue" style="font-size:0.62rem; padding:2px 6px;">NOVA MENSAGEM</span>
                 </div>
-                <div style="color:#cbd5e1; font-size:0.75rem; white-space:nowrap; text-overflow:ellipsis; overflow:hidden;">
-                  ${escapeHtml(t.texto)}
+                <div style="color:#cbd5e1; font-size:0.77rem; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; margin-top:2px;">
+                  "${escapeHtml(t.texto)}"
+                </div>
+                <div style="color:#60a5fa; font-size:0.7rem; font-weight:700; margin-top:2px;">
+                  💬 Toque aqui para abrir a conversa e responder
                 </div>
               </div>
             </div>
-            <button onclick="event.stopPropagation(); fecharToastChat();" style="background:none; border:none; color:#cbd5e1; font-size:1rem; cursor:pointer; padding:4px;">✕</button>
+            <button onclick="event.stopPropagation(); fecharToastChat();" style="background:rgba(255,255,255,0.1); border:none; color:#cbd5e1; width:28px; height:28px; border-radius:50%; font-size:0.85rem; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0;" title="Fechar">✕</button>
           </div>
         `;
       }
