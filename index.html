@@ -48,9 +48,10 @@
     .badge-yellow { background: rgba(245, 158, 11, 0.2); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.3); }
     .badge-red { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
     
-    /* Foto de Perfil */
-    .user-avatar-img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid #3b82f6; flex-shrink: 0; background: #1e293b; }
-    .user-avatar-placeholder { width: 56px; height: 56px; border-radius: 50%; background: #334155; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0; }
+    /* Fotos de Perfil do Motorista e Passageiro */
+    .user-avatar-img { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; border: 2px solid #3b82f6; flex-shrink: 0; background: #1e293b; }
+    .driver-avatar-img { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; border: 2px solid #10b981; flex-shrink: 0; background: #1e293b; }
+    .user-avatar-placeholder { width: 58px; height: 58px; border-radius: 50%; background: #334155; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0; }
 
     /* Alarme Sonoro que Toca e Vibra */
     .alarm-overlay { position: fixed; inset: 0; z-index: 100; background: rgba(15, 23, 42, 0.97); backdrop-filter: blur(12px); display: flex; align-items: center; justify-content: center; padding: 20px; animation: pulseAlarm 0.8s infinite alternate; }
@@ -179,8 +180,8 @@
     // 4. ESTADO GLOBAL
     const state = {
       users: [],
-      events: [],
-      currentTab: 'motorista', // 'motorista' | 'passageiro' | 'cadastro' | 'membros'
+      currentTab: 'motoristas', // 'motoristas' | 'passageiros' | 'cadastro' | 'membros'
+      selectedRoleCadastro: 'motorista', // 'motorista' | 'passageiro'
       activeAlarm: null,
       lastAlarmTimestamp: Date.now() - 5000,
       uploadedPhotoBase64: ''
@@ -243,7 +244,7 @@
       }
     }
 
-    // 6. CADASTRAR PARTICIPANTE COM FOTO, QUANTIDADE DE PESSOAS, ENDEREÇO EM SÃO LOURENÇO E WHATSAPP
+    // 6. CADASTRAR PARTICIPANTE (MOTORISTA OU PASSAGEIRO) COM FOTO, QUANTIDADE DE PESSOAS/VAGAS, ENDEREÇO EM SÃO LOURENÇO E WHATSAPP
     async function salvarCadastroCompleto(e) {
       e.preventDefault();
       const btn = document.getElementById('btnSalvarCadastro');
@@ -255,8 +256,6 @@
       const pwd = document.getElementById('cadPwd').value;
       const bairro = document.getElementById('cadBairro').value;
       const endereco = document.getElementById('cadEndereco').value;
-      const qtdPessoas = document.getElementById('cadQtdPessoas').value;
-      const nomesAcompanhantes = document.getElementById('cadNomesAcompanhantes').value;
       const papel = document.getElementById('cadPapel').value;
       const clean = zap.replace(/\D/g, '');
 
@@ -276,8 +275,6 @@
         senha: pwd,
         bairro,
         enderecoCompleto: endereco,
-        qtdPessoas: parseInt(qtdPessoas) || 1,
-        nomesAcompanhantes: nomesAcompanhantes || '',
         fotoUrl: state.uploadedPhotoBase64 || '',
         tipoPerfil: 'participante',
         status: 'aprovado',
@@ -285,11 +282,28 @@
         criadoEm: new Date().toISOString()
       };
 
+      if (papel === 'motorista') {
+        // Campos específicos do Motorista
+        const veiculo = document.getElementById('cadVeiculo').value;
+        const vagas = document.getElementById('cadVagasCarro').value;
+        const horaSaida = document.getElementById('cadHoraSaida').value;
+        novoUsuario.veiculo = veiculo || 'Veículo Próprio';
+        novoUsuario.vagasTotal = parseInt(vagas) || 4;
+        novoUsuario.vagasDisponiveis = parseInt(vagas) || 4;
+        novoUsuario.horarioSaida = horaSaida || '18:50';
+      } else {
+        // Campos específicos do Passageiro
+        const qtdPessoas = document.getElementById('cadQtdPessoas').value;
+        const nomesAcompanhantes = document.getElementById('cadNomesAcompanhantes').value;
+        novoUsuario.qtdPessoas = parseInt(qtdPessoas) || 1;
+        novoUsuario.nomesAcompanhantes = nomesAcompanhantes || '';
+      }
+
       try {
         await db.collection('usuarios').doc(userId).set(novoUsuario);
-        alert(`✓ Participante "${nome}" cadastrado com sucesso em São Lourenço - MG!`);
+        alert(`✓ ${papel === 'motorista' ? 'Motorista' : 'Passageiro'} "${nome}" cadastrado com sucesso em São Lourenço - MG!`);
         state.uploadedPhotoBase64 = '';
-        state.currentTab = 'motorista'; // Vai para a visão do motorista para ver o passageiro
+        state.currentTab = papel === 'motorista' ? 'motoristas' : 'passageiros';
         render();
       } catch(err) {
         alert('Erro ao cadastrar no Firestore: ' + err.message);
@@ -300,7 +314,7 @@
     }
 
     // 7. MOTORISTA AVISA QUE JÁ ESTÁ INDO BUSCAR (DISPARA O ALARME COM O ENDEREÇO EM SÃO LOURENÇO)
-    async function avisarMotoristaIndoBuscar(passageiroNome, enderecoCompleto) {
+    async function avisarMotoristaIndoBuscar(passageiroNome, enderecoCompleto, motoristaNome) {
       soundAlarm.unlock();
       alert(`✓ Aviso disparado para ${passageiroNome}!\nO celular dele em São Lourenço vai tocar o alarme e vibrar para ficar no ponto agora.`);
 
@@ -308,7 +322,7 @@
         await db.collection('toques_alarmes').add({
           tipo: 'motorista_a_caminho',
           titulo: '🚗 O MOTORISTA JÁ ESTÁ INDO TE BUSCAR!',
-          mensagem: `Atenção ${passageiroNome}! O motorista voluntário já está a caminho do seu endereço em São Lourenço: "${enderecoCompleto}". Fique no ponto já!`,
+          mensagem: `Atenção ${passageiroNome}! O motorista voluntário ${motoristaNome || 'da comunidade'} já está a caminho do seu endereço em São Lourenço: "${enderecoCompleto}". Fique no ponto já!`,
           endereco: enderecoCompleto,
           passageiro: passageiroNome,
           timestamp: new Date().toISOString()
@@ -318,7 +332,7 @@
       }
     }
 
-    // 8. EXCLUIR USUÁRIO DA TABELA
+    // 8. EXCLUIR USUÁRIO DA TABELA DO FIREBASE
     async function excluirUsuarioDoFirestore(userId, nome) {
       if (!confirm(`Deseja excluir "${nome}" permanentemente da tabela do Firebase?`)) return;
       try {
@@ -337,6 +351,11 @@
 
     function setTab(tab) {
       state.currentTab = tab;
+      render();
+    }
+
+    function changeRoleCadastro(role) {
+      state.selectedRoleCadastro = role;
       render();
     }
 
@@ -393,38 +412,112 @@
         `;
       }
 
+      const motoristas = state.users.filter(u => u.papelPadrao === 'motorista');
+      const passageiros = state.users.filter(u => u.papelPadrao !== 'motorista' && u.tipoPerfil !== 'admin');
+
       html += `
         <div class="screen-content">
           <!-- Abas de Navegação -->
           <div class="tabs-container">
-            <button class="tab-btn ${state.currentTab === 'motorista' ? 'active' : ''}" onclick="setTab('motorista')">
-              🚗 Motorista (Ver Vagas)
+            <button class="tab-btn ${state.currentTab === 'motoristas' ? 'active' : ''}" onclick="setTab('motoristas')">
+              🚗 Motoristas (${motoristas.length})
+            </button>
+            <button class="tab-btn ${state.currentTab === 'passageiros' ? 'active' : ''}" onclick="setTab('passageiros')">
+              🙋 Passageiros (${passageiros.length})
             </button>
             <button class="tab-btn ${state.currentTab === 'cadastro' ? 'active' : ''}" onclick="setTab('cadastro')">
-              ➕ Pedir Carona / Cadastrar
+              ➕ Cadastrar
             </button>
             <button class="tab-btn ${state.currentTab === 'membros' ? 'active' : ''}" onclick="setTab('membros')">
-              👥 Tabela Firebase (${state.users.length})
+              👥 Tabela (${state.users.length})
             </button>
           </div>
       `;
 
-      // 1. VISÃO DO MOTORISTA: MOSTRA FOTO, QUANTIDADE DE PESSOAS, NOMES, ENDEREÇO COMPLETO E WHATSAPP
-      if (state.currentTab === 'motorista') {
-        const passageiros = state.users.filter(u => u.tipoPerfil !== 'admin');
-
+      // 1. ABA DE MOTORISTAS: MOSTRA FOTO DO MOTORISTA, VEÍCULO, VAGAS, ENDEREÇO DE SAÍDA E WHATSAPP
+      if (state.currentTab === 'motoristas') {
         html += `
           <div style="background:linear-gradient(135deg, #064e3b, #1e293b); border:1px solid #10b981; border-radius:16px; padding:14px 16px; margin-bottom:16px;">
-            <span class="badge-tag badge-green" style="margin-bottom:4px;">MOTORISTA VOLUNTÁRIO - SÃO LOURENÇO MG</span>
-            <h2 style="font-size:1.15rem; font-weight:800; color:#f8fafc;">Passageiros nos Bairros</h2>
+            <span class="badge-tag badge-green" style="margin-bottom:4px;">MOTORISTAS VOLUNTÁRIOS - SÃO LOURENÇO MG</span>
+            <h2 style="font-size:1.15rem; font-weight:800; color:#f8fafc;">Motoristas e Veículos</h2>
             <p style="font-size:0.78rem; color:#a7f3d0; margin-top:2px;">
-              Veja a foto, a quantidade de pessoas que vão no carro com você, o endereço completo e o botão para avisar que está indo buscar!
+              Veja a foto do motorista, veículo, quantas vagas disponíveis no carro e endereço de saída em São Lourenço!
             </p>
           </div>
 
-          <h3 style="font-size:0.95rem; font-weight:800; color:#f8fafc; margin-bottom:10px;">
-            Passageiros Cadastrados nos Bairros (${passageiros.length}):
-          </h3>
+          ${motoristas.length === 0 ? `
+            <div class="card" style="text-align:center; padding:24px; color:#94a3b8;">
+              <p>Nenhum motorista voluntário cadastrado ainda.</p>
+              <button class="btn btn-success btn-sm" style="margin:12px auto 0 auto;" onclick="setTab('cadastro')">
+                ➕ Cadastrar Primeiro Motorista
+              </button>
+            </div>
+          ` : motoristas.map(m => {
+            const nome = m.nome || 'Motorista';
+            const zap = m.whatsapp || '';
+            const bairro = m.bairro || 'Centro (São Lourenço)';
+            const endereco = m.enderecoCompleto || `Bairro ${bairro}`;
+            const veiculo = m.veiculo || 'Chevrolet Onix Prata - ABC1234';
+            const vagas = m.vagasTotal || 4;
+            const hora = m.horarioSaida || '18:50';
+            const foto = m.fotoUrl;
+
+            return `
+              <div class="card" style="border:2px solid #10b981; margin-bottom:14px;">
+                <div style="display:flex; gap:12px; align-items:flex-start;">
+                  ${foto ? `
+                    <img src="${foto}" class="driver-avatar-img" alt="${nome}" />
+                  ` : `
+                    <div class="user-avatar-placeholder" style="border:2px solid #10b981;">🚗</div>
+                  `}
+
+                  <div style="flex:1;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                      <strong style="font-size:1.05rem; color:#f8fafc;">${nome}</strong>
+                      <span class="badge-tag badge-green" style="font-size:0.75rem;">
+                        🚗 ${vagas} Vagas no Carro
+                      </span>
+                    </div>
+
+                    <div style="color:#6ee7b7; font-size:0.85rem; font-weight:700; margin-top:2px;">
+                      🚙 ${veiculo}
+                    </div>
+
+                    <div style="color:#60a5fa; font-size:0.8rem; margin-top:2px;">
+                      📍 Saída: <strong>${bairro}</strong> às <strong>${hora}</strong>
+                    </div>
+
+                    <div style="color:#cbd5e1; font-size:0.78rem; margin-top:4px; background:#0f172a; padding:6px 8px; border-radius:8px;">
+                      🏠 <strong>Endereço de Saída:</strong> ${endereco}
+                    </div>
+
+                    <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
+                      <a href="https://wa.me/55${zap}" target="_blank" style="color:#34d399; font-size:0.78rem; font-weight:700; text-decoration:none; display:flex; align-items:center; gap:4px;">
+                        📱 WhatsApp: ${zap}
+                      </a>
+                    </div>
+                  </div>
+                </div>
+
+                <div style="border-top:1px solid #334155; padding-top:10px; margin-top:12px;">
+                  <button class="btn btn-success" style="padding:11px; font-size:0.85rem;" onclick="avisarMotoristaIndoBuscar('Passageiros do Bairro ${bairro}', '${endereco}', '${nome}')">
+                    🚗💨 Avisar Passageiros que Estou Indo (Ficar no Ponto Já!)
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        `;
+      } else if (state.currentTab === 'passageiros') {
+        // 2. ABA DE PASSAGEIROS: MOSTRA FOTO, QUANTIDADE DE PESSOAS, ACOMPANHANTES E ENDEREÇO
+        html += `
+          <div style="background:linear-gradient(135deg, #1e3a8a, #0f172a); border:1px solid #3b82f6; border-radius:16px; padding:14px 16px; margin-bottom:16px;">
+            <span class="badge-tag badge-blue" style="margin-bottom:4px;">PASSAGEIROS - SÃO LOURENÇO MG</span>
+            <h2 style="font-size:1.15rem; font-weight:800; color:#f8fafc;">Passageiros nos Bairros</h2>
+            <p style="font-size:0.78rem; color:#bfdbfe; margin-top:2px;">
+              Foto do participante, quantas pessoas vão com ele, endereço completo e ponto de referência.
+            </p>
+          </div>
 
           ${passageiros.map(u => {
             const nome = u.nome || 'Participante';
@@ -463,11 +556,11 @@
                     ` : ''}
 
                     <div style="color:#cbd5e1; font-size:0.8rem; margin-top:4px; background:#0f172a; padding:6px 8px; border-radius:8px;">
-                      🏠 <strong>Endereço:</strong> ${endereco}
+                      🏠 <strong>Ponto/Endereço:</strong> ${endereco}
                     </div>
 
                     <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
-                      <a href="https://wa.me/55${zap}" target="_blank" style="color:#34d399; font-size:0.78rem; font-weight:700; text-decoration:none; display:flex; align-items:center; gap:4px;">
+                      <a href="https://wa.me/55${zap}" target="_blank" style="color:#34d399; font-size:0.78rem; font-weight:700; text-decoration:none;">
                         📱 WhatsApp: ${zap}
                       </a>
                     </div>
@@ -475,7 +568,7 @@
                 </div>
 
                 <!-- BOTÃO DO MOTORISTA AVISAR QUE ESTÁ INDO BUSCAR (DISPARA O ALARME) -->
-                <button class="btn btn-success" style="margin-top:12px; padding:12px; font-size:0.88rem; box-shadow:0 0 12px rgba(5,150,105,0.3);" onclick="avisarMotoristaIndoBuscar('${nome.replace(/'/g, "\\'")}', '${endereco.replace(/'/g, "\\'")}')">
+                <button class="btn btn-success" style="margin-top:12px; padding:12px; font-size:0.88rem; box-shadow:0 0 12px rgba(5,150,105,0.3);" onclick="avisarMotoristaIndoBuscar('${nome.replace(/'/g, "\\'")}', '${endereco.replace(/'/g, "\\'")}', 'Motorista Voluntário')">
                   🚗💨 Avisar que Já Estou Indo Buscar (Ficar no Ponto Já!)
                 </button>
               </div>
@@ -483,25 +576,39 @@
           }).join('')}
         `;
       } else if (state.currentTab === 'cadastro') {
-        // 2. CADASTRO DE PARTICIPANTE COM FOTO, QUANTIDADE DE PESSOAS E ENDEREÇO EM SÃO LOURENÇO
+        // 3. ABA DE CADASTRO COMPLETO (MOTORISTA OU PASSAGEIRO COM FOTO E DETALHES)
         html += `
           <div class="card" style="border:1px solid #3b82f6;">
-            <div style="text-align:center; margin-bottom:12px;">
-              <span class="badge-tag badge-blue" style="margin-bottom:4px;">EXCLUSIVO SÃO LOURENÇO - MG</span>
+            <div style="text-align:center; margin-bottom:14px;">
+              <span class="badge-tag badge-blue" style="margin-bottom:4px;">SÃO LOURENÇO - MG</span>
               <h3 style="font-size:1.15rem; font-weight:800; color:#f8fafc;">
-                Cadastro com Foto e Endereço
+                Cadastro com Foto e Detalhes
               </h3>
               <p style="font-size:0.78rem; color:#94a3b8;">
-                Cadastre-se para o motorista saber quantas pessoas vão com você e onde te buscar!
+                Cadastre tanto <strong>Motoristas Voluntários</strong> quanto <strong>Passageiros</strong>!
               </p>
             </div>
 
+            <!-- Seleção se é Motorista ou Passageiro -->
+            <div style="display:flex; background:#0f172a; padding:4px; border-radius:12px; margin-bottom:16px; border:1px solid #334155;">
+              <button type="button" onclick="changeRoleCadastro('motorista')" style="flex:1; padding:9px; border-radius:8px; border:none; background:${state.selectedRoleCadastro === 'motorista' ? '#059669' : 'transparent'}; color:${state.selectedRoleCadastro === 'motorista' ? '#fff' : '#94a3b8'}; font-weight:700; font-size:0.8rem; cursor:pointer;">
+                🚗 Sou Motorista Voluntário
+              </button>
+              <button type="button" onclick="changeRoleCadastro('passageiro')" style="flex:1; padding:9px; border-radius:8px; border:none; background:${state.selectedRoleCadastro === 'passageiro' ? '#2563eb' : 'transparent'}; color:${state.selectedRoleCadastro === 'passageiro' ? '#fff' : '#94a3b8'}; font-weight:700; font-size:0.8rem; cursor:pointer;">
+                🙋 Sou Passageiro
+              </button>
+            </div>
+
             <form onsubmit="salvarCadastroCompleto(event)">
-              <!-- Upload de Foto do Usuário -->
+              <input type="hidden" id="cadPapel" value="${state.selectedRoleCadastro}" />
+
+              <!-- Upload de Foto -->
               <div class="form-group" style="text-align:center; background:#0f172a; padding:12px; border-radius:12px; border:1px dashed #334155;">
-                <label class="form-label" style="margin-bottom:8px;">📷 Foto do Participante / Passageiro</label>
+                <label class="form-label" style="margin-bottom:8px;">
+                  📷 Foto ${state.selectedRoleCadastro === 'motorista' ? 'do Motorista' : 'do Passageiro'}
+                </label>
                 <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
-                  <img id="photoPreview" style="width:72px; height:72px; border-radius:50%; object-fit:cover; display:none; border:2px solid #3b82f6;" />
+                  <img id="photoPreview" style="width:72px; height:72px; border-radius:50%; object-fit:cover; display:none; border:2px solid ${state.selectedRoleCadastro === 'motorista' ? '#10b981' : '#3b82f6'};" />
                   <input type="file" id="cadFoto" accept="image/*" class="form-input" style="padding:6px; font-size:0.8rem;" onchange="handlePhotoUpload(event)" />
                   <span style="font-size:0.7rem; color:#94a3b8;">Tire uma foto ou envie da galeria</span>
                 </div>
@@ -509,7 +616,7 @@
 
               <div class="form-group">
                 <label class="form-label">Nome Completo</label>
-                <input type="text" id="cadNome" class="form-input" placeholder="Ex: Mariana Souza" required />
+                <input type="text" id="cadNome" class="form-input" placeholder="Ex: Carlos Eduardo" required />
               </div>
 
               <div class="form-group">
@@ -518,7 +625,7 @@
               </div>
 
               <div class="form-group">
-                <label class="form-label">Crie sua Senha</label>
+                <label class="form-label">Crie uma Senha</label>
                 <input type="password" id="cadPwd" class="form-input" placeholder="Mínimo 3 caracteres" required />
               </div>
 
@@ -530,48 +637,70 @@
               </div>
 
               <div class="form-group">
-                <label class="form-label">Endereço Completo e Ponto de Referência</label>
-                <textarea id="cadEndereco" class="form-textarea" rows="2" placeholder="Ex: Rua Coronel José Justino, nº 350 - Em frente à padaria" required></textarea>
+                <label class="form-label">
+                  ${state.selectedRoleCadastro === 'motorista' ? 'Endereço Completo de Saída em São Lourenço' : 'Endereço Completo e Ponto de Embarque'}
+                </label>
+                <textarea id="cadEndereco" class="form-textarea" rows="2" placeholder="Ex: Rua Coronel José Justino, nº 350 - Perto da Praça" required></textarea>
               </div>
 
-              <div style="display:grid; grid-template-columns:1fr 2fr; gap:8px;">
+              ${state.selectedRoleCadastro === 'motorista' ? `
+                <!-- Campos específicos do Motorista (Mesma coisa que o passageiro: dados detalhados) -->
                 <div class="form-group">
-                  <label class="form-label">Quantas Pessoas?</label>
-                  <select id="cadQtdPessoas" class="form-select">
-                    <option value="1">1 (Só eu)</option>
-                    <option value="2">2 pessoas</option>
-                    <option value="3">3 pessoas</option>
-                    <option value="4">4 pessoas</option>
-                  </select>
+                  <label class="form-label">Modelo, Cor e Placa do Carro</label>
+                  <input type="text" id="cadVeiculo" class="form-input" placeholder="Ex: Chevrolet Onix Prata - ABC1D23" required />
                 </div>
 
-                <div class="form-group">
-                  <label class="form-label">Nomes de quem vai junto</label>
-                  <input type="text" id="cadNomesAcompanhantes" class="form-input" placeholder="Ex: Eu e meu filho Pedro" />
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                  <div class="form-group">
+                    <label class="form-label">Quantas Vagas no Carro?</label>
+                    <select id="cadVagasCarro" class="form-select">
+                      <option value="1">1 vaga</option>
+                      <option value="2">2 vagas</option>
+                      <option value="3">3 vagas</option>
+                      <option value="4" selected>4 vagas</option>
+                      <option value="5">5 vagas</option>
+                      <option value="6">6 vagas</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label">Horário de Saída</label>
+                    <input type="time" id="cadHoraSaida" class="form-input" value="18:50" required />
+                  </div>
                 </div>
-              </div>
+              ` : `
+                <!-- Campos específicos do Passageiro -->
+                <div style="display:grid; grid-template-columns:1fr 2fr; gap:8px;">
+                  <div class="form-group">
+                    <label class="form-label">Quantas Pessoas?</label>
+                    <select id="cadQtdPessoas" class="form-select">
+                      <option value="1">1 (Só eu)</option>
+                      <option value="2">2 pessoas</option>
+                      <option value="3">3 pessoas</option>
+                      <option value="4">4 pessoas</option>
+                    </select>
+                  </div>
 
-              <div class="form-group">
-                <label class="form-label">Principal Participação</label>
-                <select id="cadPapel" class="form-select">
-                  <option value="passageiro">🙋 Preciso de Carona (Passageiro)</option>
-                  <option value="motorista">🚗 Sou Motorista Voluntário</option>
-                </select>
-              </div>
+                  <div class="form-group">
+                    <label class="form-label">Nomes de quem vai junto</label>
+                    <input type="text" id="cadNomesAcompanhantes" class="form-input" placeholder="Ex: Eu e meu filho Pedro" />
+                  </div>
+                </div>
+              `}
 
-              <button type="submit" id="btnSalvarCadastro" class="btn btn-primary" style="margin-top:6px; padding:14px;">
-                Salvar Cadastro em São Lourenço
+              <button type="submit" id="btnSalvarCadastro" class="btn ${state.selectedRoleCadastro === 'motorista' ? 'btn-success' : 'btn-primary'}" style="margin-top:6px; padding:14px;">
+                Salvar Cadastro no Firebase
               </button>
             </form>
           </div>
         `;
       } else {
-        // 3. TABELA COMPLETA DO FIREBASE COM BOTÃO EXCLUIR
+        // 4. ABA DA TABELA FIREBASE COM EXCLUSÃO
         html += `
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
             <div>
               <h3 style="font-size:1.05rem; font-weight:800; color:#f8fafc;">Tabela do Firebase Firestore</h3>
-              <p style="font-size:0.78rem; color:#94a3b8;">Exclua usuários da base com 1 clique</p>
+              <p style="font-size:0.78rem; color:#94a3b8;">Gerencie e exclua qualquer membro com 1 clique</p>
             </div>
             <button class="btn btn-primary btn-sm" onclick="setTab('cadastro')">
               ➕ Novo
@@ -582,7 +711,8 @@
             const nome = u.nome || 'Participante';
             const zap = u.whatsapp || '-';
             const bairro = u.bairro || 'São Lourenço';
-            const qtd = u.qtdPessoas || 1;
+            const papel = u.papelPadrao === 'motorista' ? '🚗 Motorista' : '🙋 Passageiro';
+            const vagasOuQtd = u.papelPadrao === 'motorista' ? `${u.vagasTotal || 4} vagas` : `${u.qtdPessoas || 1} pess.`;
             const foto = u.fotoUrl;
             const isAdmin = u.tipoPerfil === 'admin';
 
@@ -590,15 +720,19 @@
               <div class="card" style="padding:12px; margin-bottom:10px;">
                 <div style="display:flex; gap:10px; align-items:center;">
                   ${foto ? `
-                    <img src="${foto}" style="width:42px; height:42px; border-radius:50%; object-fit:cover; border:2px solid #3b82f6;" />
+                    <img src="${foto}" style="width:44px; height:44px; border-radius:50%; object-fit:cover; border:2px solid ${u.papelPadrao === 'motorista' ? '#10b981' : '#3b82f6'};" />
                   ` : `
-                    <div style="width:42px; height:42px; border-radius:50%; background:#334155; display:flex; align-items:center; justify-content:center; font-size:1.2rem;">👤</div>
+                    <div style="width:44px; height:44px; border-radius:50%; background:#334155; display:flex; align-items:center; justify-content:center; font-size:1.2rem;">
+                      ${u.papelPadrao === 'motorista' ? '🚗' : '👤'}
+                    </div>
                   `}
 
                   <div style="flex:1;">
                     <div style="display:flex; justify-content:space-between; align-items:center;">
                       <strong style="font-size:0.95rem; color:#f8fafc;">${nome}</strong>
-                      <span class="badge-tag badge-blue">${qtd} pess.</span>
+                      <span class="badge-tag ${u.papelPadrao === 'motorista' ? 'badge-green' : 'badge-blue'}">
+                        ${papel} (${vagasOuQtd})
+                      </span>
                     </div>
                     <div style="font-size:0.78rem; color:#60a5fa;">📍 ${bairro} • 📱 ${zap}</div>
                   </div>
@@ -611,7 +745,7 @@
                       🗑️ Excluir do Firebase
                     </button>
                   ` : `
-                    <span style="font-size:0.72rem; color:#f59e0b; font-weight:700;">Conta Admin</span>
+                    <span style="font-size:0.72rem; color:#f59e0b; font-weight:700;">Admin Master</span>
                   `}
                 </div>
               </div>
