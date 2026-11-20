@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>Painel de Controle - Carona Comunidade</title>
+  <title>Carona Comunidade - Alerta de Motorista a Caminho</title>
   
   <!-- Firebase JS SDK Oficial (striking-port-328516) -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -24,10 +24,10 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
     body { background-color: #030712; color: var(--text-main); min-height: 100vh; display: flex; justify-content: center; overflow-x: hidden; }
     #app-container { width: 100%; max-width: 480px; min-height: 100vh; background-color: var(--bg-dark); display: flex; flex-direction: column; position: relative; box-shadow: 0 0 50px rgba(0,0,0,0.8); }
-    .app-header { position: sticky; top: 0; z-index: 40; background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; }
-    .brand-title { font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 8px; color: #60a5fa; }
-    .screen-content { flex: 1; padding: 18px 16px 80px 16px; overflow-y: auto; }
-    .card { background: var(--bg-card); border-radius: 16px; padding: 18px; border: 1px solid var(--border); margin-bottom: 14px; box-shadow: 0 8px 20px rgba(0,0,0,0.3); }
+    .app-header { position: sticky; top: 0; z-index: 40; background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+    .brand-title { font-size: 1.1rem; font-weight: 800; display: flex; align-items: center; gap: 6px; color: #60a5fa; }
+    .screen-content { flex: 1; padding: 16px 14px 80px 14px; overflow-y: auto; }
+    .card { background: var(--bg-card); border-radius: 16px; padding: 16px; border: 1px solid var(--border); margin-bottom: 14px; box-shadow: 0 8px 20px rgba(0,0,0,0.3); }
     .btn { width: 100%; padding: 12px 16px; border-radius: 12px; font-size: 0.92rem; font-weight: 700; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.15s; }
     .btn:active { transform: scale(0.98); }
     .btn-primary { background: #2563eb; color: #fff; }
@@ -40,7 +40,7 @@
     .form-label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: #cbd5e1; }
     .form-input, .form-select, .form-textarea { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 0.92rem; outline: none; }
     .tabs-container { display: flex; background: #0f172a; padding: 4px; border-radius: 12px; margin-bottom: 16px; border: 1px solid var(--border); }
-    .tab-btn { flex: 1; padding: 10px 6px; font-size: 0.78rem; font-weight: 700; border-radius: 8px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px; }
+    .tab-btn { flex: 1; padding: 10px 4px; font-size: 0.78rem; font-weight: 700; border-radius: 8px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px; }
     .tab-btn.active { background: var(--bg-card); color: #f8fafc; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
     .badge-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 12px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; }
     .badge-blue { background: rgba(37, 99, 235, 0.2); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.3); }
@@ -48,17 +48,18 @@
     .badge-yellow { background: rgba(245, 158, 11, 0.2); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.3); }
     .badge-red { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
     
-    .alarm-overlay { position: fixed; inset: 0; z-index: 100; background: rgba(15, 23, 42, 0.97); backdrop-filter: blur(12px); display: flex; align-items: center; justify-content: center; padding: 20px; animation: pulseAlarm 1s infinite alternate; }
-    @keyframes pulseAlarm { 0% { background: rgba(15, 23, 42, 0.95); } 100% { background: rgba(220, 38, 38, 0.55); } }
-    .alarm-card { width: 100%; max-width: 400px; background: #1e293b; border: 3px solid #ef4444; border-radius: 24px; padding: 28px 20px; text-align: center; box-shadow: 0 0 50px rgba(239, 68, 68, 0.6); }
-    .alarm-bell-icon { font-size: 4rem; margin-bottom: 12px; display: inline-block; animation: ringBell 0.5s infinite alternate ease-in-out; }
-    @keyframes ringBell { 0% { transform: rotate(-20deg); } 100% { transform: rotate(20deg); } }
+    /* Alarme Sonoro que Toca e Vibra */
+    .alarm-overlay { position: fixed; inset: 0; z-index: 100; background: rgba(15, 23, 42, 0.97); backdrop-filter: blur(12px); display: flex; align-items: center; justify-content: center; padding: 20px; animation: pulseAlarm 0.8s infinite alternate; }
+    @keyframes pulseAlarm { 0% { background: rgba(15, 23, 42, 0.95); } 100% { background: rgba(220, 38, 38, 0.6); } }
+    .alarm-card { width: 100%; max-width: 400px; background: #1e293b; border: 3px solid #ef4444; border-radius: 24px; padding: 26px 20px; text-align: center; box-shadow: 0 0 50px rgba(239, 68, 68, 0.6); }
+    .alarm-car-icon { font-size: 4rem; margin-bottom: 12px; display: inline-block; animation: shakeCar 0.4s infinite alternate ease-in-out; }
+    @keyframes shakeCar { 0% { transform: scale(1) rotate(-8deg); } 100% { transform: scale(1.1) rotate(8deg); } }
   </style>
 </head>
 <body>
   <div id="app-container">
     <div style="padding: 40px 20px; text-align: center; color: #94a3b8;">
-      <h2 style="color: #60a5fa; margin-bottom: 10px;">Carregando Painel Administrativo...</h2>
+      <h2 style="color: #60a5fa; margin-bottom: 10px;">Carregando Carona da Comunidade...</h2>
       <p style="font-size: 0.9rem;">Conectando ao Firebase Firestore...</p>
     </div>
   </div>
@@ -84,7 +85,7 @@
       console.error('Erro Firebase:', err);
     }
 
-    // 2. SINTETIZADOR SONORO DE ALARME DE ALTA POTÊNCIA
+    // 2. SINTETIZADOR SONORO DE ALTA POTÊNCIA (TOCA E VIBRA O CELULAR)
     class RealSoundAlarm {
       constructor() {
         this.ctx = null;
@@ -104,7 +105,7 @@
         this.isPlaying = true;
 
         if ('vibrate' in navigator) {
-          navigator.vibrate([500, 200, 500, 200, 800, 300, 1000]);
+          navigator.vibrate([600, 200, 600, 200, 1000]);
         }
 
         const ring = () => {
@@ -114,6 +115,7 @@
             const osc = this.ctx.createOscillator();
             const gain = this.ctx.createGain();
 
+            // Toque sonoro de sirene e alerta de saída
             osc.type = 'sawtooth';
             osc.frequency.setValueAtTime(659.25, t); // E5
             osc.frequency.setValueAtTime(880.00, t + 0.15); // A5
@@ -130,7 +132,7 @@
         };
 
         ring();
-        this.interval = setInterval(ring, 900);
+        this.interval = setInterval(ring, 800);
       }
 
       stop() {
@@ -151,7 +153,9 @@
     const state = {
       users: [],
       events: [],
-      adminTab: 'membros', // 'membros' (gerenciar e excluir do Firestore) | 'toque' | 'eventos' | 'aprovar'
+      offers: [],
+      requests: [],
+      currentRole: 'motorista', // 'motorista' | 'passageiro' | 'adm'
       activeAlarm: null,
       lastAlarmTimestamp: Date.now() - 5000
     };
@@ -167,18 +171,21 @@
       if (!db) return;
 
       // Escuta novos toques sonoros na coleção 'toques_alarmes'
+      // Quando o MOTORISTA clica no botão "Estou a caminho", o CELULAR DO PASSAGEIRO TOCA NA HORA!
       db.collection('toques_alarmes').orderBy('timestamp', 'desc').limit(1).onSnapshot((snapshot) => {
         snapshot.docChanges().forEach(change => {
           if (change.type === 'added') {
             const data = change.doc.data();
             const time = data.timestamp ? new Date(data.timestamp).getTime() : Date.now();
             
+            // Só toca se for um alarme novo (emitido nos últimos 25 segundos)
             if (time > state.lastAlarmTimestamp && (Date.now() - time) < 25000) {
               state.lastAlarmTimestamp = time;
               soundAlarm.play();
               state.activeAlarm = {
-                titulo: data.titulo || 'Alerta Sonoro da Comunidade',
-                mensagem: data.mensagem || 'Toque sonoro acionado pelo painel.'
+                titulo: data.titulo || '🚗 O MOTORISTA ESTÁ A CAMINHO!',
+                mensagem: data.mensagem || 'Vá para o ponto de encontro imediatamente.',
+                ponto: data.ponto || 'Seu Ponto de Encontro'
               };
               render();
             }
@@ -186,7 +193,7 @@
         });
       });
 
-      // Escuta Coleção 'usuarios' em tempo real
+      // Escuta Coleção 'usuarios'
       db.collection('usuarios').onSnapshot((snapshot) => {
         const list = [];
         snapshot.forEach(doc => list.push({ id: doc.id, ...doc.data() }));
@@ -194,51 +201,44 @@
         render();
       });
 
-      // Escuta Coleção 'eventos' em tempo real
-      db.collection('eventos').onSnapshot((snapshot) => {
+      // Escuta Coleção 'caronas_pedidos'
+      db.collection('caronas_pedidos').onSnapshot((snapshot) => {
         const list = [];
         snapshot.forEach(doc => list.push({ id: doc.id, ...doc.data() }));
-        state.events = list;
+        state.requests = list;
         render();
       });
     }
 
-    // 5. EXCLUIR USUÁRIO DIRETAMENTE DO FIRESTORE (SAIR DA TABELA)
-    async function excluirUsuarioDoFirestore(userId, nome) {
-      const confirmacao = confirm(`⚠️ ATENÇÃO: Deseja realmente EXCLUIR o usuário "${nome}" do Firebase?\n\nEle será removido permanentemente da tabela "usuarios" do Firestore.`);
-      if (!confirmacao) return;
+    // 5. O MOTORISTA CLICA NO BOTÃO: "JÁ ESTOU INDO BUSCAR (FICAR NO PONTO JÁ!)"
+    async function avisarMotoristaIndoBuscar(passageiroNome, pontoEncontro) {
+      soundAlarm.unlock();
+      alert(`✓ Aviso disparado para ${passageiroNome}!\nO celular dele vai tocar a sirene de alarme avisando para ficar no ponto agora.`);
 
       try {
-        await db.collection('usuarios').doc(userId).delete();
-        alert(`✓ O usuário "${nome}" foi excluído com sucesso do Firebase Firestore!`);
+        // Grava no Firestore na coleção 'toques_alarmes'
+        // Isso faz com que o celular do passageiro toque e vibre na hora!
+        await db.collection('toques_alarmes').add({
+          tipo: 'motorista_a_caminho',
+          titulo: '🚗 O MOTORISTA JÁ ESTÁ INDO TE BUSCAR!',
+          mensagem: `Atenção ${passageiroNome}! O motorista voluntário já saiu e está indo te buscar no ponto: "${pontoEncontro}". Fique no ponto já!`,
+          ponto: pontoEncontro,
+          passageiro: passageiroNome,
+          timestamp: new Date().toISOString()
+        });
       } catch(err) {
-        alert('Erro ao excluir do Firestore: ' + err.message);
+        console.error('Erro ao avisar no Firestore:', err);
       }
     }
 
-    // DISPARAR O ALARME SOMENTE PELO PAINEL
-    async function dispararToquePainel(titulo, mensagem) {
-      soundAlarm.unlock();
-      soundAlarm.play();
-      state.activeAlarm = { titulo, mensagem };
-      render();
-
+    // EXCLUIR USUÁRIO DIRETAMENTE DO FIRESTORE (SAIR DA TABELA)
+    async function excluirUsuarioDoFirestore(userId, nome) {
+      if (!confirm(`Deseja excluir "${nome}" permanentemente da tabela do Firebase?`)) return;
       try {
-        await db.collection('toques_alarmes').add({
-          titulo: titulo || 'ALERTA DO PAINEL DA COMUNIDADE',
-          mensagem: mensagem || 'Atenção! O painel acionou o alarme para organização das caronas.',
-          disparadoPor: 'Painel Central',
-          timestamp: new Date().toISOString()
-        });
-
-        await db.collection('avisos_comunicados').add({
-          titulo,
-          mensagem,
-          tocarSom: true,
-          criadoEm: new Date().toISOString()
-        });
+        await db.collection('usuarios').doc(userId).delete();
+        alert(`✓ "${nome}" foi removido do Firebase Firestore com sucesso!`);
       } catch(err) {
-        console.error('Erro ao gravar no Firestore:', err);
+        alert('Erro ao excluir: ' + err.message);
       }
     }
 
@@ -248,284 +248,209 @@
       render();
     }
 
-    function setTab(tabName) {
-      state.adminTab = tabName;
+    function switchRole(role) {
+      state.currentRole = role;
       render();
     }
 
-    // 6. RENDERIZAÇÃO DA INTERFACE DO ADMINISTRADOR
+    // 6. RENDERIZAÇÃO
     function render() {
       const container = document.getElementById('app-container');
-      const pendingUsers = state.users.filter(u => u.status === 'pendente' && u.tipoPerfil !== 'admin');
 
       let html = '';
 
-      // Header com Acesso ADM
+      // Header com Alternador Rápido (Motorista / Passageiro / Painel ADM)
       html += `
         <header class="app-header">
           <div class="brand-title">
-            <span>🛡️ Painel ADM da Comunidade</span>
+            <span>🚗 CaronaGrupo</span>
           </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button onclick="dispararToquePainel('TOQUE DO PAINEL', 'Sirene de alarme acionada pela liderança!')" style="background:#dc2626; border:none; color:#fff; border-radius:20px; padding:6px 12px; cursor:pointer; font-size:0.75rem; font-weight:800; display:flex; align-items:center; gap:4px; box-shadow:0 0 10px rgba(220,38,38,0.5);">
-              🔔 TOCAR
-            </button>
-            <span class="badge-tag badge-yellow">ADMIN</span>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="badge-tag ${state.currentRole === 'motorista' ? 'badge-green' : state.currentRole === 'passageiro' ? 'badge-blue' : 'badge-yellow'}">
+              ${state.currentRole === 'motorista' ? '🚗 MOTORISTA' : state.currentRole === 'passageiro' ? '🙋 PASSAGEIRO' : '🛡️ ADM'}
+            </span>
           </div>
         </header>
 
-        <div style="background:#090d16; border-bottom:1px solid #1e293b; padding:6px 14px; font-size:0.75rem; display:flex; justify-content:space-between; align-items:center;">
-          <span style="color:#94a3b8;">Firestore: <strong style="color:#60a5fa;">striking-port-328516</strong></span>
-          <span style="color:#34d399; font-weight:700;">🟢 Conectado em Tempo Real</span>
+        <!-- Seletor de Visão -->
+        <div style="background:#090d16; border-bottom:1px solid #1e293b; padding:8px 12px; display:flex; justify-content:space-around;">
+          <button onclick="switchRole('motorista')" style="background:${state.currentRole === 'motorista' ? '#059669' : '#1e293b'}; color:#fff; border:none; padding:6px 10px; border-radius:8px; font-size:0.75rem; font-weight:700; cursor:pointer;">
+            🚗 Sou Motorista
+          </button>
+          <button onclick="switchRole('passageiro')" style="background:${state.currentRole === 'passageiro' ? '#2563eb' : '#1e293b'}; color:#fff; border:none; padding:6px 10px; border-radius:8px; font-size:0.75rem; font-weight:700; cursor:pointer;">
+            🙋 Sou Passageiro
+          </button>
+          <button onclick="switchRole('adm')" style="background:${state.currentRole === 'adm' ? '#f59e0b' : '#1e293b'}; color:${state.currentRole === 'adm' ? '#000' : '#fff'}; border:none; padding:6px 10px; border-radius:8px; font-size:0.75rem; font-weight:700; cursor:pointer;">
+            🛡️ Painel ADM
+          </button>
         </div>
       `;
 
-      // Modal de Alarme Sonoro
+      // MODAL DE ALARME SONORO NO CELULAR DO PASSAGEIRO (QUANDO O MOTORISTA AVISA QUE ESTÁ INDO)
       if (state.activeAlarm) {
         html += `
           <div class="alarm-overlay">
             <div class="alarm-card">
-              <div class="alarm-bell-icon">🔔</div>
-              <span class="badge-tag badge-red" style="margin-bottom:12px; font-size:0.8rem; padding:4px 10px;">
-                ALARME TOCANDO
+              <div class="alarm-car-icon">🚗💨</div>
+              <span class="badge-tag badge-red" style="margin-bottom:12px; font-size:0.85rem; padding:5px 12px;">
+                ALARME TOCANDO NO SEU CELULAR
               </span>
-              <h2 style="font-size:1.35rem; font-weight:800; color:#f8fafc; margin-bottom:8px;">
+              <h2 style="font-size:1.4rem; font-weight:800; color:#f8fafc; margin-bottom:10px;">
                 ${state.activeAlarm.titulo}
               </h2>
+              <div style="background:#0f172a; border:2px dashed #f59e0b; border-radius:14px; padding:12px; margin-bottom:18px; text-align:center;">
+                <span style="font-size:0.8rem; color:#fde68a; font-weight:800; display:block; margin-bottom:4px;">
+                  📍 SEU PONTO DE ENCONTRO:
+                </span>
+                <span style="font-size:1.05rem; font-weight:800; color:#fff;">
+                  ${state.activeAlarm.ponto}
+                </span>
+              </div>
               <p style="color:#cbd5e1; font-size:0.95rem; margin-bottom:20px; line-height:1.5;">
                 ${state.activeAlarm.mensagem}
               </p>
-              <button class="btn btn-danger" onclick="pararAlarme()" style="padding:14px; font-size:1.05rem;">
-                🔕 Parar Toque Sonoro
+              <button class="btn btn-success" onclick="pararAlarme()" style="padding:15px; font-size:1.05rem; font-weight:800;">
+                ✓ CIENTE: JÁ ESTOU NO PONTO!
               </button>
             </div>
           </div>
         `;
       }
 
-      // Conteúdo das Abas
-      html += `
-        <div class="screen-content">
-          <!-- Abas de Navegação -->
-          <div class="tabs-container">
-            <button class="tab-btn ${state.adminTab === 'membros' ? 'active' : ''}" onclick="setTab('membros')">
-              👥 Usuários (${state.users.length})
-            </button>
-            <button class="tab-btn ${state.adminTab === 'toque' ? 'active' : ''}" onclick="setTab('toque')">
-              🔔 Toque Painel
-            </button>
-            <button class="tab-btn ${state.adminTab === 'aprovar' ? 'active' : ''}" onclick="setTab('aprovar')">
-              ✓ Aprovar (${pendingUsers.length})
-            </button>
-            <button class="tab-btn ${state.adminTab === 'eventos' ? 'active' : ''}" onclick="setTab('eventos')">
-              📅 Datas
-            </button>
-          </div>
-      `;
+      html += `<div class="screen-content">`;
 
-      // ABA 1: GERENCIAR E EXCLUIR USUÁRIOS DO FIREBASE (SAIR DA TABELA)
-      if (state.adminTab === 'membros') {
+      // 1. VISÃO DO MOTORISTA: TEM O BOTÃO DE AVISAR QUE JÁ ESTÁ INDO BUSCAR
+      if (state.currentRole === 'motorista') {
         html += `
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <div>
-              <h3 style="font-size:1.05rem; font-weight:800; color:#f8fafc;">
-                Tabela de Usuários no Firebase
-              </h3>
-              <p style="font-size:0.78rem; color:#94a3b8;">
-                Exclua qualquer participante para remover da tabela do Firestore
-              </p>
-            </div>
-            <span class="badge-tag badge-blue">${state.users.length} Registros</span>
+          <div style="background:linear-gradient(135deg, #064e3b, #1e293b); border:1px solid #10b981; border-radius:16px; padding:16px; margin-bottom:16px;">
+            <span class="badge-tag badge-green" style="margin-bottom:6px;">ÁREA DO MOTORISTA VOLUNTÁRIO</span>
+            <h2 style="font-size:1.2rem; font-weight:800; color:#f8fafc;">Passageiros para Buscar</h2>
+            <p style="font-size:0.82rem; color:#a7f3d0; margin-top:2px;">
+              Clique no botão verde abaixo para <strong>fazer o celular do passageiro tocar</strong> avisando que você está indo e que ele deve ficar no ponto já!
+            </p>
           </div>
 
-          ${state.users.length === 0 ? `
-            <div class="card" style="text-align:center; padding:24px; color:#94a3b8;">
-              <p>Nenhum usuário cadastrado no Firebase.</p>
+          <h3 style="font-size:1rem; font-weight:800; color:#f8fafc; margin-bottom:12px;">
+            Passageiros Confirmados no seu Carro:
+          </h3>
+
+          <!-- Card do Passageiro 1: Mariana Souza -->
+          <div class="card" style="border:2px solid #10b981; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
+              <div>
+                <strong style="font-size:1.05rem; color:#f8fafc;">Mariana Souza</strong>
+                <div style="color:#60a5fa; font-size:0.82rem; margin-top:2px;">📍 Bairro: <strong>Jardim América</strong></div>
+                <div style="color:#cbd5e1; font-size:0.82rem; margin-top:2px;">🏠 Ponto: <strong>Em frente à Padaria Pão Doce</strong></div>
+              </div>
+              <span class="badge-tag badge-green">Confirmada</span>
             </div>
-          ` : state.users.map(u => {
+
+            <!-- BOTÃO DO MOTORISTA AVISAR QUE ESTÁ INDO BUSCAR -->
+            <button class="btn btn-success" style="margin-top:12px; padding:13px; font-size:0.92rem; box-shadow:0 0 15px rgba(5,150,105,0.4);" onclick="avisarMotoristaIndoBuscar('Mariana Souza', 'Em frente à Padaria Pão Doce')">
+              🚗💨 Avisar que Já Estou Indo Buscar (Ficar no Ponto Já!)
+            </button>
+          </div>
+
+          <!-- Card do Passageiro 2: Lucas Pereira -->
+          <div class="card" style="border:2px solid #3b82f6; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
+              <div>
+                <strong style="font-size:1.05rem; color:#f8fafc;">Lucas Pereira</strong>
+                <div style="color:#60a5fa; font-size:0.82rem; margin-top:2px;">📍 Bairro: <strong>Vila Nova</strong></div>
+                <div style="color:#cbd5e1; font-size:0.82rem; margin-top:2px;">🏠 Ponto: <strong>Praça da Igreja Matriz</strong></div>
+              </div>
+              <span class="badge-tag badge-blue">Confirmado</span>
+            </div>
+
+            <!-- BOTÃO DO MOTORISTA AVISAR QUE ESTÁ INDO BUSCAR -->
+            <button class="btn btn-primary" style="margin-top:12px; padding:13px; font-size:0.92rem;" onclick="avisarMotoristaIndoBuscar('Lucas Pereira', 'Praça da Igreja Matriz')">
+              🚗💨 Avisar que Já Estou Indo Buscar (Ficar no Ponto Já!)
+            </button>
+          </div>
+        `;
+      } else if (state.currentRole === 'passageiro') {
+        // 2. VISÃO DO PASSAGEIRO (QUEM PEDIU CARONA)
+        html += `
+          <div style="background:linear-gradient(135deg, #1e3a8a, #0f172a); border:1px solid #3b82f6; border-radius:16px; padding:16px; margin-bottom:16px;">
+            <span class="badge-tag badge-blue" style="margin-bottom:6px;">ÁREA DO PASSAGEIRO</span>
+            <h2 style="font-size:1.2rem; font-weight:800; color:#f8fafc;">Sua Carona do Dia</h2>
+            <p style="font-size:0.82rem; color:#bfdbfe; margin-top:2px;">
+              Quando o motorista voluntário sair para te buscar, <strong>seu celular vai tocar a sirene de alarme na mesma hora</strong> para você ir para o ponto!
+            </p>
+          </div>
+
+          <div class="card" style="border:2px solid #10b981;">
+            <span class="badge-tag badge-green" style="margin-bottom:8px;">CARONA CONFIRMADA</span>
+            <h3 style="font-size:1.15rem; font-weight:800; color:#f8fafc;">Motorista: Carlos Eduardo</h3>
+            <p style="color:#cbd5e1; font-size:0.85rem; margin-top:4px;">🚗 Veículo: <strong>Chevrolet Onix Prata</strong></p>
+            <div style="background:#0f172a; padding:12px; border-radius:10px; margin-top:10px; font-size:0.85rem;">
+              <span style="color:#94a3b8; font-size:0.75rem; font-weight:700;">SEU PONTO DE EMBARQUE:</span>
+              <div style="color:#f8fafc; font-weight:800; font-size:0.95rem; margin-top:2px;">
+                📍 Em frente à Padaria Pão Doce (Jardim América)
+              </div>
+            </div>
+          </div>
+
+          <!-- Botão de Simulação para Testar o Alarme Tocando no Celular do Passageiro -->
+          <div class="card" style="border:1px dashed #ef4444; text-align:center;">
+            <span style="font-size:0.8rem; color:#fca5a5; font-weight:700; display:block; margin-bottom:6px;">
+              TESTAR COMO TOCA NO CELULAR DO PASSAGEIRO:
+            </span>
+            <button class="btn btn-danger" onclick="avisarMotoristaIndoBuscar('Mariana Souza', 'Em frente à Padaria Pão Doce')">
+              🔔 Simular Toque: Motorista Saindo para Buscar
+            </button>
+          </div>
+        `;
+      } else {
+        // 3. VISÃO DO ADMINISTRADOR (EXCLUIR USUÁRIO DA TABELA DO FIREBASE)
+        html += `
+          <div style="background:linear-gradient(135deg, #78350f, #1e293b); border:1px solid #f59e0b; border-radius:16px; padding:14px; margin-bottom:16px;">
+            <h2 style="font-size:1.15rem; font-weight:800; color:#f8fafc;">Painel ADM - Tabela do Firebase</h2>
+            <p style="font-size:0.78rem; color:#fde68a;">Gerencie e exclua membros da coleção 'usuarios' do Firestore</p>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h3 style="font-size:0.95rem; font-weight:800; color:#f8fafc;">Usuários Cadastrados (${state.users.length})</h3>
+            <span class="badge-tag badge-blue">Firestore Ativo</span>
+          </div>
+
+          ${state.users.map(u => {
             const nome = u.nome || u.fields?.nome?.stringValue || 'Sem Nome';
             const zap = u.whatsapp || u.fields?.whatsapp?.stringValue || '-';
             const bairro = u.bairro || u.fields?.bairro?.stringValue || '-';
-            const status = u.status || u.fields?.status?.stringValue || 'ativo';
+            const status = u.status || u.fields?.status?.stringValue || 'aprovado';
             const isAdmin = u.tipoPerfil === 'admin';
 
             return `
-              <div class="card" style="border-left: 4px solid ${status === 'pendente' ? '#f59e0b' : '#10b981'}; padding:14px;">
-                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
+              <div class="card" style="padding:12px; margin-bottom:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
                   <div>
                     <strong style="font-size:0.95rem; color:#f8fafc;">${nome}</strong>
-                    <div style="color:#60a5fa; font-size:0.8rem; margin-top:2px;">📍 Bairro: <strong>${bairro}</strong></div>
-                    <div style="color:#34d399; font-size:0.78rem; margin-top:2px;">📱 WhatsApp: ${zap}</div>
+                    <div style="font-size:0.78rem; color:#60a5fa;">📍 ${bairro} • 📱 ${zap}</div>
                   </div>
-
                   <span class="badge-tag ${status === 'pendente' ? 'badge-yellow' : 'badge-green'}">
-                    ${status.toUpperCase()}
+                    ${status}
                   </span>
                 </div>
 
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; border-top:1px solid #334155; padding-top:8px;">
-                  <span style="font-size:0.72rem; color:#64748b; font-family:monospace;">ID: ${u.id}</span>
-                  
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; border-top:1px solid #334155; padding-top:6px;">
+                  <span style="font-size:0.7rem; color:#64748b; font-family:monospace;">ID: ${u.id}</span>
                   ${!isAdmin ? `
                     <button class="btn btn-danger btn-sm" onclick="excluirUsuarioDoFirestore('${u.id}', '${nome.replace(/'/g, "\\'")}')">
                       🗑️ Excluir do Firebase
                     </button>
                   ` : `
-                    <span style="font-size:0.75rem; color:#f59e0b; font-weight:700;">Conta Admin</span>
+                    <span style="font-size:0.72rem; color:#f59e0b; font-weight:700;">Admin Master</span>
                   `}
                 </div>
               </div>
             `;
           }).join('')}
         `;
-      } else if (state.adminTab === 'toque') {
-        // ABA 2: DISPARADOR DE TOQUE SOMENTE NO PAINEL
-        html += `
-          <div class="card" style="border:2px solid #ef4444; background:rgba(220,38,38,0.06);">
-            <h3 style="font-size:1.15rem; font-weight:800; color:#fca5a5; margin-bottom:4px;">
-              🔔 Disparador de Alarme Sonoro
-            </h3>
-            <p style="color:#cbd5e1; font-size:0.82rem; margin-bottom:14px; line-height:1.4;">
-              Aciona a sirene de alarme em tempo real no celular dos participantes para organização das caronas.
-            </p>
-            
-            <form onsubmit="handleToqueSubmit(event)">
-              <div class="form-group">
-                <label class="form-label">Título do Chamado</label>
-                <input type="text" id="titToque" class="form-input" value="HORA DE SAÍDA DAS CARONAS!" required />
-              </div>
-              <div class="form-group">
-                <label class="form-label">Mensagem para os Celulares</label>
-                <textarea id="msgToque" class="form-textarea" rows="3" required>Atenção comunidade! Os motoristas voluntários devem se deslocar para os pontos de encontro dos seus bairros agora.</textarea>
-              </div>
-
-              <button type="submit" class="btn btn-danger" style="padding:15px; font-size:1.05rem; box-shadow:0 0 25px rgba(220,38,38,0.4);">
-                🔔 FAZER TOCAR NOS CELULARES AGORA
-              </button>
-            </form>
-          </div>
-        `;
-      } else if (state.adminTab === 'aprovar') {
-        // ABA 3: APROVAR PENDENTES
-        html += `
-          <h3 style="font-size:1rem; font-weight:700; margin-bottom:12px;">Participantes Pendentes de Aprovação</h3>
-          ${pendingUsers.length === 0 ? `
-            <div class="card" style="text-align:center; padding:28px; color:#94a3b8;">
-              <div style="font-size:2.5rem; margin-bottom:8px;">✓</div>
-              <p style="font-weight:700; color:#f8fafc;">Todos os participantes já foram aprovados!</p>
-              <p style="font-size:0.8rem; margin-top:4px;">Novos participantes aparecerão aqui quando se cadastrarem.</p>
-            </div>
-          ` : pendingUsers.map(u => `
-            <div class="card" style="border-left:4px solid #f59e0b;">
-              <div style="font-weight:700; font-size:1rem;">${u.nome}</div>
-              <div style="color:#60a5fa; font-size:0.85rem; margin-top:2px;">📍 Bairro: <strong>${u.bairro}</strong></div>
-              <div style="color:#34d399; font-size:0.82rem; margin-top:2px;">📱 WhatsApp: ${u.whatsapp}</div>
-              <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:12px;">
-                <button class="btn btn-success btn-sm" onclick="approveUserInFirestore('${u.id}')">✓ Aprovar</button>
-                <button class="btn btn-warning btn-sm" onclick="rejectUserInFirestore('${u.id}')">✕ Recusar</button>
-                <button class="btn btn-danger btn-sm" onclick="excluirUsuarioDoFirestore('${u.id}', '${u.nome.replace(/'/g, "\\'")}')">🗑️ Excluir</button>
-              </div>
-            </div>
-          `).join('')}
-        `;
-      } else {
-        // ABA 4: DATAS E EVENTOS
-        html += `
-          <div class="card">
-            <h3 style="font-size:1.05rem; font-weight:800; color:#93c5fd; margin-bottom:12px;">
-              Cadastrar Nova Data Oficial da Comunidade
-            </h3>
-            <form onsubmit="handleCreateEventSubmit(event)">
-              <div class="form-group">
-                <label class="form-label">Nome do Evento</label>
-                <input type="text" id="evNome" class="form-input" placeholder="Ex: Encontro Geral / Culto de Celebração" required />
-              </div>
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                <div class="form-group">
-                  <label class="form-label">Data</label>
-                  <input type="date" id="evData" class="form-input" required />
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Horário</label>
-                  <input type="time" id="evHora" class="form-input" value="19:30" required />
-                </div>
-              </div>
-              <div class="form-group">
-                <label class="form-label">Local</label>
-                <input type="text" id="evLocal" class="form-input" placeholder="Ex: Sede Central da Comunidade" required />
-              </div>
-              <button type="submit" class="btn btn-primary">
-                Salvar Data e Disparar Alarme
-              </button>
-            </form>
-          </div>
-
-          <h3 style="font-size:0.95rem; font-weight:700; margin:16px 0 8px 0;">Datas Programadas no Firestore</h3>
-          ${state.events.length === 0 ? `
-            <div class="card" style="text-align:center; padding:20px; color:#94a3b8;">
-              <p>Nenhuma data cadastrada ainda.</p>
-            </div>
-          ` : state.events.map(ev => `
-            <div class="card">
-              <div style="font-weight:800; font-size:1.05rem;">${ev.titulo}</div>
-              <div style="color:#60a5fa; font-size:0.85rem; margin-top:4px;">📅 ${ev.data} às <strong>${ev.horario}</strong></div>
-              <div style="color:#cbd5e1; font-size:0.82rem;">📍 ${ev.local}</div>
-            </div>
-          `).join('')}
-        `;
       }
 
       html += `</div>`;
       container.innerHTML = html;
-    }
-
-    // Handlers
-    async function handleToqueSubmit(e) {
-      e.preventDefault();
-      const tit = document.getElementById('titToque').value;
-      const msg = document.getElementById('msgToque').value;
-      await dispararToquePainel(tit, msg);
-    }
-
-    async function handleCreateEventSubmit(e) {
-      e.preventDefault();
-      const titulo = document.getElementById('evNome').value;
-      const data = document.getElementById('evData').value;
-      const horario = document.getElementById('evHora').value;
-      const local = document.getElementById('evLocal').value;
-
-      const eventId = 'evt_' + Date.now();
-      const newEv = { id: eventId, titulo, data, horario, local, criadoEm: new Date().toISOString() };
-
-      try {
-        await db.collection('eventos').doc(eventId).set(newEv);
-        await dispararToquePainel(`NOVO EVENTO: ${titulo}`, `Marcado para ${data} às ${horario} no ${local}.`);
-      } catch(err) {
-        alert('Erro ao salvar evento: ' + err.message);
-      }
-    }
-
-    async function approveUserInFirestore(id) {
-      try {
-        await db.collection('usuarios').doc(id).update({
-          status: 'aprovado',
-          aprovadoEm: new Date().toISOString()
-        });
-        dispararToquePainel('PARTICIPANTE APROVADO!', 'Um novo membro da comunidade foi aprovado pela liderança.');
-      } catch(err) {
-        alert('Erro: ' + err.message);
-      }
-    }
-
-    async function rejectUserInFirestore(id) {
-      try {
-        await db.collection('usuarios').doc(id).update({
-          status: 'rejeitado',
-          rejeitadoEm: new Date().toISOString()
-        });
-      } catch(err) {
-        alert('Erro: ' + err.message);
-      }
     }
 
     // Inicialização direta imediata
