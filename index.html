@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#1e3a8a" />
+  <meta name="theme-color" content="#070b14" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Carona da Comunidade - São Lourenço MG</title>
   
   <!-- SDK Oficial -->
@@ -13,59 +14,456 @@
 
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
     :root {
-      --primary: #2563eb;
-      --bg-dark: #0b1120;
-      --bg-card: #1e293b;
-      --border: #334155;
+      --primary: #3b82f6;
+      --primary-dark: #1d4ed8;
+      --emerald: #10b981;
+      --emerald-dark: #059669;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --bg-dark: #070b14;
+      --bg-surface: rgba(18, 26, 44, 0.78);
+      --bg-surface-elevated: rgba(28, 39, 65, 0.85);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-focus: rgba(59, 130, 246, 0.4);
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
-    body { background-color: #030712; color: var(--text-main); min-height: 100vh; display: flex; justify-content: center; overflow-x: hidden; }
-    #app-container { width: 100%; max-width: 480px; min-height: 100vh; background-color: var(--bg-dark); display: flex; flex-direction: column; position: relative; box-shadow: 0 0 50px rgba(0,0,0,0.8); }
-    .app-header { position: sticky; top: 0; z-index: 40; background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
-    .brand-title { font-size: 1.1rem; font-weight: 800; display: flex; align-items: center; gap: 6px; color: #60a5fa; }
-    .screen-content { flex: 1; padding: 16px 14px 80px 14px; overflow-y: auto; }
-    .card { background: var(--bg-card); border-radius: 16px; padding: 16px; border: 1px solid var(--border); margin-bottom: 14px; box-shadow: 0 8px 20px rgba(0,0,0,0.3); }
-    .btn { width: 100%; padding: 12px 16px; border-radius: 12px; font-size: 0.92rem; font-weight: 700; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.15s; }
-    .btn:active { transform: scale(0.98); }
-    .btn-primary { background: #2563eb; color: #fff; }
-    .btn-success { background: #059669; color: #fff; }
-    .btn-danger { background: #dc2626; color: #fff; }
-    .btn-warning { background: #d97706; color: #fff; }
-    .btn-outline { background: transparent; border: 1px solid #475569; color: #cbd5e1; }
-    .btn-sm { padding: 7px 10px; font-size: 0.78rem; border-radius: 8px; width: auto; }
-    .form-group { margin-bottom: 13px; }
-    .form-label { display: block; font-size: 0.83rem; font-weight: 600; margin-bottom: 5px; color: #cbd5e1; }
-    .form-input, .form-select, .form-textarea { width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 0.92rem; outline: none; }
-    .tabs-container { display: flex; background: #0f172a; padding: 4px; border-radius: 12px; margin-bottom: 16px; border: 1px solid var(--border); overflow-x: auto; }
-    .tab-btn { flex: 1; min-width: 80px; padding: 9px 4px; font-size: 0.76rem; font-weight: 700; border-radius: 8px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
-    .tab-btn.active { background: var(--bg-card); color: #f8fafc; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
-    .badge-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 12px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; }
-    .badge-blue { background: rgba(37, 99, 235, 0.2); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.3); }
-    .badge-green { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.3); }
-    .badge-yellow { background: rgba(245, 158, 11, 0.2); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.3); }
-    .badge-red { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
-    
-    /* Fotos de Perfil do Motorista e Passageiro */
-    .user-avatar-img { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; border: 2px solid #3b82f6; flex-shrink: 0; background: #1e293b; }
-    .driver-avatar-img { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; border: 2px solid #10b981; flex-shrink: 0; background: #1e293b; }
-    .user-avatar-placeholder { width: 58px; height: 58px; border-radius: 50%; background: #334155; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0; }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: radial-gradient(circle at 10% 10%, rgba(37, 99, 235, 0.16) 0%, transparent 45%),
+                  radial-gradient(circle at 90% 90%, rgba(16, 185, 129, 0.14) 0%, transparent 45%),
+                  #070b14;
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      overflow-x: hidden;
+      background-attachment: fixed;
+    }
+
+    #app-container {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100vh;
+      background: rgba(11, 16, 30, 0.95);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 0 70px rgba(0, 0, 0, 0.85);
+      border-left: 1px solid var(--border-subtle);
+      border-right: 1px solid var(--border-subtle);
+    }
+
+    /* Header Moderno */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(11, 16, 30, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #ffffff 40%, #93c5fd 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-logo-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #10b981);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+      -webkit-text-fill-color: initial;
+    }
+
+    .live-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #6ee7b7;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+      animation: pulseDot 1.8s infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.3); }
+    }
+
+    .screen-content {
+      flex: 1;
+      padding: 16px 16px 95px 16px;
+      overflow-y: auto;
+    }
+
+    /* Cards com Glassmorphism */
+    .card {
+      background: var(--bg-surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 20px;
+      padding: 16px;
+      border: 1px solid var(--border-subtle);
+      margin-bottom: 14px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    /* Botões Modernos com Gradiente e Glow */
+    .btn {
+      width: 100%;
+      padding: 13px 18px;
+      border-radius: 14px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      letter-spacing: -0.01em;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+      filter: brightness(0.95);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.35);
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, #059669, #10b981);
+      color: #fff;
+      box-shadow: 0 4px 18px rgba(16, 185, 129, 0.38);
+    }
+
+    .btn-warning {
+      background: linear-gradient(135deg, #d97706, #f59e0b);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.3);
+    }
+
+    .btn-danger {
+      background: linear-gradient(135deg, #dc2626, #ef4444);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.3);
+    }
+
+    .btn-outline {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #e2e8f0;
+    }
+
+    .btn-sm {
+      padding: 7px 12px;
+      font-size: 0.78rem;
+      border-radius: 10px;
+      width: auto;
+    }
+
+    /* Formulários e Inputs */
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #cbd5e1;
+      letter-spacing: -0.01em;
+    }
+
+    .form-input, .form-select, .form-textarea {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(10, 15, 28, 0.85);
+      color: #f8fafc;
+      font-size: 0.92rem;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+
+    .form-input:focus, .form-select:focus, .form-textarea:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+      background: rgba(15, 23, 42, 0.95);
+    }
+
+    /* Tags e Badges */
+    .badge-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-blue {
+      background: rgba(37, 99, 235, 0.18);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+    }
+
+    .badge-green {
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .badge-yellow {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fde68a;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .badge-red {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    /* Avatares Modernos com Anel Brilhante */
+    .avatar-wrapper {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .user-avatar-img {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2.5px solid #3b82f6;
+      box-shadow: 0 0 15px rgba(59, 130, 246, 0.3);
+      background: #1e293b;
+    }
+
+    .driver-avatar-img {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2.5px solid #10b981;
+      box-shadow: 0 0 15px rgba(16, 185, 129, 0.3);
+      background: #1e293b;
+    }
+
+    .avatar-badge-icon {
+      position: absolute;
+      bottom: -2px;
+      right: -2px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      border: 2px solid #0b101e;
+    }
+
+    .user-avatar-placeholder {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #1e293b, #334155);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Barra de Navegação Flutuante Inferior (Estilo App Nativo) */
+    .bottom-nav-bar {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      z-index: 50;
+      background: rgba(11, 16, 30, 0.94);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid var(--border-subtle);
+      padding: 8px 12px 14px 12px;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.6);
+    }
+
+    .nav-tab-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 4px;
+      border-radius: 12px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 0.72rem;
+      font-weight: 700;
+      transition: all 0.2s ease;
+    }
+
+    .nav-tab-item.active {
+      color: #60a5fa;
+      background: rgba(37, 99, 235, 0.14);
+    }
+
+    .nav-tab-icon {
+      font-size: 1.3rem;
+      line-height: 1;
+      transition: transform 0.2s ease;
+    }
+
+    .nav-tab-item.active .nav-tab-icon {
+      transform: translateY(-2px) scale(1.1);
+    }
+
+    /* Pílula do WhatsApp */
+    .whatsapp-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(37, 211, 102, 0.12);
+      border: 1px solid rgba(37, 211, 102, 0.3);
+      color: #4ade80;
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-decoration: none;
+      transition: 0.15s;
+    }
+
+    .whatsapp-pill:hover {
+      background: rgba(37, 211, 102, 0.2);
+    }
+
+    /* Info Chips */
+    .info-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      color: #cbd5e1;
+    }
 
     /* Alarme Sonoro que Toca e Vibra */
-    .alarm-overlay { position: fixed; inset: 0; z-index: 100; background: rgba(15, 23, 42, 0.97); backdrop-filter: blur(12px); display: flex; align-items: center; justify-content: center; padding: 20px; animation: pulseAlarm 0.8s infinite alternate; }
-    @keyframes pulseAlarm { 0% { background: rgba(15, 23, 42, 0.95); } 100% { background: rgba(220, 38, 38, 0.6); } }
-    .alarm-card { width: 100%; max-width: 400px; background: #1e293b; border: 3px solid #ef4444; border-radius: 24px; padding: 26px 20px; text-align: center; box-shadow: 0 0 50px rgba(239, 68, 68, 0.6); }
-    .alarm-car-icon { font-size: 3.8rem; margin-bottom: 12px; display: inline-block; animation: shakeCar 0.4s infinite alternate ease-in-out; }
-    @keyframes shakeCar { 0% { transform: scale(1) rotate(-8deg); } 100% { transform: scale(1.1) rotate(8deg); } }
+    .alarm-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(7, 11, 20, 0.96);
+      backdrop-filter: blur(16px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      animation: pulseAlarm 0.8s infinite alternate;
+    }
+
+    @keyframes pulseAlarm {
+      0% { background: rgba(7, 11, 20, 0.94); }
+      100% { background: rgba(185, 28, 28, 0.55); }
+    }
+
+    .alarm-card {
+      width: 100%;
+      max-width: 400px;
+      background: #1e293b;
+      border: 3px solid #ef4444;
+      border-radius: 28px;
+      padding: 28px 22px;
+      text-align: center;
+      box-shadow: 0 0 60px rgba(239, 68, 68, 0.6);
+    }
+
+    .alarm-car-icon {
+      font-size: 4rem;
+      margin-bottom: 12px;
+      display: inline-block;
+      animation: shakeCar 0.35s infinite alternate ease-in-out;
+    }
+
+    @keyframes shakeCar {
+      0% { transform: scale(1) rotate(-8deg); }
+      100% { transform: scale(1.12) rotate(8deg); }
+    }
   </style>
 </head>
 <body>
   <div id="app-container">
-    <div style="padding: 40px 20px; text-align: center; color: #94a3b8;">
-      <h2 style="color: #60a5fa; margin-bottom: 10px;">Carregando Carona São Lourenço - MG...</h2>
-      <p style="font-size: 0.9rem;">Carregando dados da comunidade...</p>
+    <div style="padding: 60px 20px; text-align: center; color: #94a3b8;">
+      <div class="brand-logo-icon" style="margin: 0 auto 16px auto; width: 50px; height: 50px; font-size: 1.6rem;">🚗</div>
+      <h2 style="color: #60a5fa; margin-bottom: 8px; font-size: 1.25rem; font-weight: 800;">Carona São Lourenço - MG</h2>
+      <p style="font-size: 0.88rem; color: #94a3b8;">Carregando dados da comunidade...</p>
     </div>
   </div>
 
@@ -230,7 +628,7 @@
     window.addEventListener('click', ensureAudioUnlocked, { once: true });
     window.addEventListener('touchstart', ensureAudioUnlocked, { once: true });
 
-    // 5. ESCUTA EM TEMPO REAL NO FIRESTORE
+    // 5. ESCUTA EM TEMPO REAL NO BANCO DE DADOS
     function setupRealtimeListeners() {
       if (!db) return;
 
@@ -281,7 +679,7 @@
       }
     }
 
-    // 6. CADASTRAR PARTICIPANTE (MOTORISTA OU PASSAGEIRO) COM FOTO, QUANTIDADE DE PESSOAS/VAGAS, ENDEREÇO EM SÃO LOURENÇO E WHATSAPP
+    // 6. CADASTRAR PARTICIPANTE (MOTORISTA OU PASSAGEIRO)
     async function salvarCadastroCompleto(e) {
       e.preventDefault();
       const btn = document.getElementById('btnSalvarCadastro');
@@ -298,7 +696,7 @@
 
       if (clean.length < 10) {
         alert('Digite o WhatsApp com DDD.');
-        btn.innerText = 'Salvar Cadastro em São Lourenço';
+        btn.innerText = 'Salvar Cadastro';
         btn.disabled = false;
         return;
       }
@@ -320,7 +718,6 @@
       };
 
       if (papel === 'motorista') {
-        // Campos específicos do Motorista
         const veiculo = document.getElementById('cadVeiculo').value;
         const vagas = document.getElementById('cadVagasCarro').value;
         const horaSaida = document.getElementById('cadHoraSaida').value;
@@ -329,7 +726,6 @@
         novoUsuario.vagasDisponiveis = parseInt(vagas) || 4;
         novoUsuario.horarioSaida = horaSaida || '18:50';
       } else {
-        // Campos específicos do Passageiro
         const qtdPessoas = document.getElementById('cadQtdPessoas').value;
         const nomesAcompanhantes = document.getElementById('cadNomesAcompanhantes').value;
         novoUsuario.qtdPessoas = parseInt(qtdPessoas) || 1;
@@ -345,12 +741,12 @@
       } catch(err) {
         alert('Erro ao cadastrar: ' + err.message);
       } finally {
-        btn.innerText = 'Salvar Cadastro em São Lourenço';
+        btn.innerText = 'Salvar Cadastro';
         btn.disabled = false;
       }
     }
 
-    // 7. MOTORISTA AVISA QUE JÁ ESTÁ INDO BUSCAR (DISPARA O ALARME COM O ENDEREÇO EM SÃO LOURENÇO)
+    // 7. MOTORISTA AVISA QUE JÁ ESTÁ INDO BUSCAR (DISPARA O TOQUE SONORO NO CELULAR)
     async function avisarMotoristaIndoBuscar(passageiroNome, enderecoCompleto, motoristaNome) {
       soundAlarm.unlock();
       alert(`✓ Aviso disparado para ${passageiroNome}!\nO celular dele em São Lourenço vai tocar o alarme e vibrar para ficar no ponto agora.`);
@@ -369,7 +765,7 @@
       }
     }
 
-    // 8. EXCLUIR USUÁRIO DA TABELA
+    // 8. EXCLUIR USUÁRIO DA LISTA DA COMUNIDADE
     async function excluirUsuarioComunidade(userId, nome) {
       if (!confirm(`Deseja excluir "${nome}" permanentemente da lista da comunidade?`)) return;
       try {
@@ -424,29 +820,46 @@
       }
     }
 
-    // 9. RENDERIZAÇÃO
+    // 9. RENDERIZAÇÃO PRINCIPAL DO APLICATIVO
     function render() {
       const container = document.getElementById('app-container');
 
+      const motoristas = state.users.filter(u => u.papelPadrao === 'motorista');
+      const motoristasAtivos = motoristas.filter(m => !m.precisaCaronaHoje);
+      const passageiros = state.users.filter(u => u.papelPadrao !== 'motorista' && u.tipoPerfil !== 'admin');
+      const motoristasPedindoCarona = motoristas.filter(m => m.precisaCaronaHoje === true);
+
       let html = '';
 
-      // Header com Indicação de São Lourenço - MG e Botão Sair
+      // Header Premium
       html += `
         <header class="app-header">
           <div class="brand-title">
-            <span>🚗 São Lourenço - MG</span>
+            <div class="brand-logo-icon">🚗</div>
+            <div>
+              <span style="font-weight:800; font-size:1.05rem; display:block; line-height:1.2;">Carona SL</span>
+              <span style="font-size:0.68rem; color:#94a3b8; font-weight:600; -webkit-text-fill-color:#94a3b8; display:block;">São Lourenço - MG</span>
+            </div>
           </div>
           <div style="display:flex; align-items:center; gap:8px;">
-            <span class="badge-tag badge-yellow">COMUNIDADE</span>
-            <button onclick="if(confirm('Deseja fechar e sair?')) { alert('Sessão encerrada com segurança.'); }" style="background:#334155; border:1px solid #475569; color:#fca5a5; border-radius:10px; padding:6px 12px; cursor:pointer; font-size:0.78rem; font-weight:700;">
-              🚪 Sair
+            <div class="live-indicator">
+              <span class="live-dot"></span>
+              <span>AO VIVO</span>
+            </div>
+            <button onclick="if(confirm('Deseja fechar a sessão?')) { alert('Sessão encerrada.'); }" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:#fca5a5; border-radius:10px; padding:6px 10px; cursor:pointer; font-size:0.75rem; font-weight:700;">
+              Sair
             </button>
           </div>
         </header>
 
-        <div style="background:#090d16; border-bottom:1px solid #1e293b; padding:6px 14px; font-size:0.75rem; display:flex; justify-content:space-between; align-items:center;">
-          <span style="color:#94a3b8;">Local: <strong style="color:#60a5fa;">São Lourenço - Minas Gerais</strong></span>
-          <span style="color:#34d399; font-weight:700;">🟢 Conexão Ativa</span>
+        <!-- Barra de Status e Localidade -->
+        <div style="background:rgba(10, 15, 28, 0.7); border-bottom:1px solid rgba(255,255,255,0.06); padding:8px 18px; font-size:0.75rem; display:flex; justify-content:space-between; align-items:center;">
+          <span style="color:#94a3b8; display:flex; align-items:center; gap:5px;">
+            📍 <strong style="color:#60a5fa;">São Lourenço</strong> • Minas Gerais
+          </span>
+          <span style="color:#34d399; font-weight:700; display:flex; align-items:center; gap:4px;">
+            <span>🟢 Conexão Ativa</span>
+          </span>
         </div>
       `;
 
@@ -456,20 +869,20 @@
           <div class="alarm-overlay">
             <div class="alarm-card">
               <div class="alarm-car-icon">🚗💨</div>
-              <span class="badge-tag badge-red" style="margin-bottom:10px; font-size:0.85rem; padding:4px 12px;">
+              <span class="badge-tag badge-red" style="margin-bottom:12px; font-size:0.82rem; padding:5px 14px;">
                 ALARME TOCANDO NO SEU CELULAR
               </span>
               <h2 style="font-size:1.35rem; font-weight:800; color:#f8fafc; margin-bottom:8px;">
                 ${state.activeAlarm.titulo}
               </h2>
-              <div style="background:#0f172a; border:2px dashed #f59e0b; border-radius:14px; padding:10px; margin-bottom:14px; text-align:center;">
-                <span style="font-size:0.78rem; color:#fde68a; font-weight:800; display:block;">ENDEREÇO / PONTO EM SÃO LOURENÇO:</span>
-                <span style="font-size:0.95rem; font-weight:800; color:#fff;">${state.activeAlarm.endereco}</span>
+              <div style="background:#0f172a; border:2px dashed #f59e0b; border-radius:16px; padding:12px; margin-bottom:16px; text-align:center;">
+                <span style="font-size:0.75rem; color:#fde68a; font-weight:800; display:block; margin-bottom:3px;">ENDEREÇO / PONTO EM SÃO LOURENÇO:</span>
+                <span style="font-size:1rem; font-weight:800; color:#fff;">${state.activeAlarm.endereco}</span>
               </div>
-              <p style="color:#cbd5e1; font-size:0.9rem; margin-bottom:18px; line-height:1.4;">
+              <p style="color:#cbd5e1; font-size:0.9rem; margin-bottom:20px; line-height:1.4;">
                 ${state.activeAlarm.mensagem}
               </p>
-              <button class="btn btn-success" onclick="pararAlarme()" style="padding:14px; font-size:1rem; font-weight:800;">
+              <button class="btn btn-success" onclick="pararAlarme()" style="padding:15px; font-size:1.02rem; font-weight:800;">
                 ✓ JÁ ESTOU NO PONTO AGUARDANDO!
               </button>
             </div>
@@ -477,35 +890,14 @@
         `;
       }
 
-      const motoristas = state.users.filter(u => u.papelPadrao === 'motorista');
-      const passageiros = state.users.filter(u => u.papelPadrao !== 'motorista' && u.tipoPerfil !== 'admin');
+      html += `<div class="screen-content">`;
 
-      html += `
-        <div class="screen-content">
-          <!-- Abas de Navegação -->
-          <div class="tabs-container">
-            <button class="tab-btn ${state.currentTab === 'motoristas' ? 'active' : ''}" onclick="setTab('motoristas')">
-              🚗 Motoristas (${motoristas.length})
-            </button>
-            <button class="tab-btn ${state.currentTab === 'passageiros' ? 'active' : ''}" onclick="setTab('passageiros')">
-              🙋 Passageiros (${passageiros.length})
-            </button>
-            <button class="tab-btn ${state.currentTab === 'cadastro' ? 'active' : ''}" onclick="setTab('cadastro')">
-              ➕ Cadastrar
-            </button>
-            <button class="tab-btn ${state.currentTab === 'membros' ? 'active' : ''}" onclick="setTab('membros')">
-              👥 Tabela (${state.users.length})
-            </button>
-          </div>
-      `;
-
-      // 1. ABA DE MOTORISTAS: MOSTRA FOTO DO MOTORISTA, VEÍCULO, VAGAS, ENDEREÇO DE ONDE MORA, DISTÂNCIA/PROXIMIDADE E WHATSAPP
+      // 1. ABA DE MOTORISTAS
       if (state.currentTab === 'motoristas') {
         let listaMotoristas = [...motoristas];
         if (state.filtroApenasMeuBairro) {
           listaMotoristas = listaMotoristas.filter(m => m.bairro === state.meuBairroAtual);
         } else {
-          // Ordena pelos motoristas mais perto do endereço/bairro do usuário
           listaMotoristas.sort((a, b) => {
             const dA = calcularDistanciaKm(state.meuBairroAtual, a.bairro);
             const dB = calcularDistanciaKm(state.meuBairroAtual, b.bairro);
@@ -514,42 +906,55 @@
         }
 
         html += `
-          <div style="background:linear-gradient(135deg, #064e3b, #1e293b); border:1px solid #10b981; border-radius:16px; padding:14px 16px; margin-bottom:14px;">
-            <span class="badge-tag badge-green" style="margin-bottom:4px;">SÃO LOURENÇO - MG</span>
-            <h2 style="font-size:1.15rem; font-weight:800; color:#f8fafc;">Motoristas e Proximidade</h2>
-            <p style="font-size:0.78rem; color:#a7f3d0; margin-top:2px;">
-              Encontre o motorista mais perto de você em São Lourenço pelo endereço e bairro onde ele mora!
+          <!-- Hero Card Motoristas -->
+          <div style="background:linear-gradient(135deg, rgba(6, 78, 59, 0.9), rgba(15, 23, 42, 0.95)); border:1px solid rgba(16, 185, 129, 0.4); border-radius:20px; padding:16px; margin-bottom:16px; box-shadow:0 10px 25px rgba(6,78,59,0.3);">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+              <div>
+                <span class="badge-tag badge-green" style="margin-bottom:6px;">🚗 CARONAS DISPONÍVEIS</span>
+                <h2 style="font-size:1.2rem; font-weight:800; color:#f8fafc; letter-spacing:-0.01em;">
+                  Motoristas por Proximidade
+                </h2>
+              </div>
+              <div style="text-align:right;">
+                <span style="font-size:1.35rem; font-weight:800; color:#34d399;">${motoristasAtivos.length}</span>
+                <span style="display:block; font-size:0.68rem; color:#a7f3d0; font-weight:600;">RODANDO</span>
+              </div>
+            </div>
+            <p style="font-size:0.79rem; color:#a7f3d0; margin-top:4px; line-height:1.4;">
+              Motoristas voluntários ordenados do mais perto para o mais distante em São Lourenço!
             </p>
           </div>
 
-          <!-- SELETOR DE LOCALIZAÇÃO DO USUÁRIO (PARA VER QUEM ESTÁ MAIS PERTO) -->
-          <div style="background:#0f172a; border:1px solid #334155; border-radius:14px; padding:12px; margin-bottom:14px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <label style="font-size:0.8rem; font-weight:700; color:#60a5fa; display:flex; align-items:center; gap:5px;">
-                📍 Seu Bairro / Onde você está:
+          <!-- SELETOR DE LOCALIZAÇÃO DO USUÁRIO -->
+          <div class="card" style="padding:14px; margin-bottom:16px; border-color:rgba(59, 130, 246, 0.35);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <label style="font-size:0.8rem; font-weight:800; color:#60a5fa; display:flex; align-items:center; gap:6px;">
+                <span>📍 Onde você está em São Lourenço?</span>
               </label>
               <span class="badge-tag badge-blue" style="font-size:0.68rem;">ORDENADO POR PROXIMIDADE</span>
             </div>
-            <select class="form-select" onchange="setMeuBairro(this.value)" style="margin-bottom:8px; font-weight:700; background:#1e293b; border-color:#3b82f6; font-size:0.88rem;">
+            <select class="form-select" onchange="setMeuBairro(this.value)" style="margin-bottom:10px; font-weight:700; font-size:0.9rem;">
               ${BAIRROS_SAO_LOURENCO.map(b => `<option value="${b}" ${b === state.meuBairroAtual ? 'selected' : ''}>${b === state.meuBairroAtual ? '📍 Meu Bairro: ' + b : b}</option>`).join('')}
             </select>
-            <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.75rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.76rem;">
               <span style="color:#94a3b8;">Mais perto de: <strong style="color:#f8fafc;">${state.meuBairroAtual}</strong></span>
-              <button class="btn btn-sm ${state.filtroApenasMeuBairro ? 'btn-primary' : 'btn-outline'}" onclick="toggleFiltroMeuBairro()" style="padding:4px 9px; font-size:0.72rem;">
+              <button class="btn btn-sm ${state.filtroApenasMeuBairro ? 'btn-primary' : 'btn-outline'}" onclick="toggleFiltroMeuBairro()" style="padding:5px 10px; font-size:0.72rem;">
                 ${state.filtroApenasMeuBairro ? '✓ Só Meu Bairro' : '🔍 Filtrar Só Meu Bairro'}
               </button>
             </div>
           </div>
 
           ${listaMotoristas.length === 0 ? `
-            <div class="card" style="text-align:center; padding:24px; color:#94a3b8;">
-              <p>Nenhum motorista encontrado ${state.filtroApenasMeuBairro ? 'no bairro ' + state.meuBairroAtual : 'cadastrado ainda'}.</p>
+            <div class="card" style="text-align:center; padding:32px 20px; color:#94a3b8;">
+              <div style="font-size:2.4rem; margin-bottom:10px;">🚗</div>
+              <h3 style="color:#f8fafc; font-size:1rem; margin-bottom:6px;">Nenhum motorista disponível</h3>
+              <p style="font-size:0.82rem; margin-bottom:16px;">${state.filtroApenasMeuBairro ? 'Nenhum motorista no bairro ' + state.meuBairroAtual : 'Ainda não há motoristas cadastrados.'}</p>
               ${state.filtroApenasMeuBairro ? `
-                <button class="btn btn-outline btn-sm" style="margin:10px auto 0 auto;" onclick="toggleFiltroMeuBairro()">
-                  Ver Motoristas de Outros Bairros Próximos
+                <button class="btn btn-outline btn-sm" style="margin:0 auto;" onclick="toggleFiltroMeuBairro()">
+                  Ver Motoristas de Bairros Vizinhos
                 </button>
               ` : `
-                <button class="btn btn-success btn-sm" style="margin:12px auto 0 auto;" onclick="setTab('cadastro')">
+                <button class="btn btn-success btn-sm" style="margin:0 auto;" onclick="setTab('cadastro')">
                   ➕ Cadastrar Primeiro Motorista
                 </button>
               `}
@@ -559,7 +964,7 @@
             const zap = m.whatsapp || '';
             const bairro = m.bairro || 'Centro (São Lourenço)';
             const endereco = m.enderecoCompleto || `Bairro ${bairro}`;
-            const veiculo = m.veiculo || 'Chevrolet Onix Prata - ABC1234';
+            const veiculo = m.veiculo || 'Chevrolet Onix Prata';
             const vagas = m.vagasTotal || 4;
             const hora = m.horarioSaida || '18:50';
             const foto = m.fotoUrl;
@@ -569,70 +974,79 @@
             const mesmoBairro = dist <= 0.25 || bairro === state.meuBairroAtual;
 
             return `
-              <div class="card" style="border:2px solid ${precisaCarona ? '#ef4444' : (mesmoBairro ? '#10b981' : '#334155')}; margin-bottom:14px; position:relative; overflow:hidden;">
-                ${mesmoBairro ? `
-                  <div style="background:#059669; color:#fff; font-size:0.7rem; font-weight:800; padding:3px 10px; position:absolute; top:0; right:0; border-bottom-left-radius:10px;">
-                    ⭐ MAIS PERTO DE VOCÊ (MESMO BAIRRO)
+              <div class="card" style="border:2px solid ${precisaCarona ? '#ef4444' : (mesmoBairro ? '#10b981' : 'rgba(255,255,255,0.08)')}; margin-bottom:16px; position:relative; overflow:hidden;">
+                ${mesmoBairro && !precisaCarona ? `
+                  <div style="background:linear-gradient(135deg, #059669, #10b981); color:#fff; font-size:0.68rem; font-weight:800; padding:4px 12px; position:absolute; top:0; right:0; border-bottom-left-radius:12px; box-shadow:0 2px 8px rgba(16,185,129,0.4);">
+                    ⭐ MESMO BAIRRO (Vizinho perto!)
                   </div>
                 ` : ''}
 
-                <div style="display:flex; gap:12px; align-items:flex-start; margin-top:${mesmoBairro ? '8px' : '0'};">
-                  ${foto ? `
-                    <img src="${foto}" class="driver-avatar-img" alt="${nome}" style="border-color:${precisaCarona ? '#ef4444' : (mesmoBairro ? '#10b981' : '#3b82f6')};" />
-                  ` : `
-                    <div class="user-avatar-placeholder" style="border:2px solid ${precisaCarona ? '#ef4444' : '#10b981'};">🚗</div>
-                  `}
+                <div style="display:flex; gap:14px; align-items:flex-start; margin-top:${mesmoBairro && !precisaCarona ? '10px' : '0'};">
+                  <div class="avatar-wrapper">
+                    ${foto ? `
+                      <img src="${foto}" class="driver-avatar-img" alt="${nome}" style="border-color:${precisaCarona ? '#ef4444' : (mesmoBairro ? '#10b981' : '#3b82f6')};" />
+                    ` : `
+                      <div class="user-avatar-placeholder" style="border:2px solid ${precisaCarona ? '#ef4444' : '#10b981'};">🚗</div>
+                    `}
+                    <div class="avatar-badge-icon" style="background:${precisaCarona ? '#ef4444' : '#10b981'}; color:#fff;">
+                      ${precisaCarona ? '!' : '✓'}
+                    </div>
+                  </div>
 
                   <div style="flex:1;">
                     <div style="display:flex; justify-content:space-between; align-items:flex-start;">
-                      <strong style="font-size:1.05rem; color:#f8fafc;">${nome}</strong>
-                      <span class="badge-tag ${mesmoBairro ? 'badge-green' : 'badge-yellow'}" style="font-size:0.73rem;">
-                        ${mesmoBairro ? '🟢 No seu Bairro' : `📍 ~${dist} km de você`}
+                      <strong style="font-size:1.05rem; color:#f8fafc; font-weight:800;">${nome}</strong>
+                      <span class="badge-tag ${mesmoBairro ? 'badge-green' : 'badge-yellow'}" style="font-size:0.72rem;">
+                        ${mesmoBairro ? '🟢 No seu Bairro' : `⚡ ~${dist} km`}
                       </span>
                     </div>
 
-                    <div style="color:#6ee7b7; font-size:0.85rem; font-weight:700; margin-top:2px;">
-                      🚙 ${veiculo}
+                    <!-- Chips de Informações -->
+                    <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:6px;">
+                      <span class="info-chip" style="color:#6ee7b7; border-color:rgba(16,185,129,0.3);">
+                        🚙 ${veiculo}
+                      </span>
+                      <span class="info-chip" style="color:#93c5fd; border-color:rgba(59,130,246,0.3);">
+                        👥 ${vagas} Vagas
+                      </span>
+                      <span class="info-chip" style="color:#fde68a; border-color:rgba(245,158,11,0.3);">
+                        ⏰ Saída ${hora}
+                      </span>
                     </div>
 
-                    <!-- ENDEREÇO ONDE O MOTORISTA MORA E LOCAL DE SAÍDA -->
-                    <div style="color:#cbd5e1; font-size:0.79rem; margin-top:6px; background:#0f172a; padding:8px; border-radius:8px; border:1px solid #334155;">
-                      <div>🏠 <strong>Onde o motorista mora:</strong> <span style="color:#fde68a;">${endereco}</span></div>
-                      <div style="margin-top:2px;">📍 <strong>Bairro de residência/saída:</strong> <span style="color:#60a5fa; font-weight:700;">${bairro}</span></div>
-                      <div style="margin-top:2px; display:flex; justify-content:space-between;">
-                        <span>⏰ Saída prevista: <strong>${hora}</strong></span>
-                        <span style="color:#34d399; font-weight:700;">👥 ${vagas} Vagas</span>
-                      </div>
+                    <!-- Onde o motorista mora em São Lourenço -->
+                    <div style="color:#cbd5e1; font-size:0.79rem; margin-top:8px; background:rgba(10, 15, 28, 0.7); padding:9px 11px; border-radius:10px; border:1px solid rgba(255,255,255,0.06); line-height:1.4;">
+                      <div>🏠 <strong>Onde mora:</strong> <span style="color:#fde68a;">${endereco}</span></div>
+                      <div style="margin-top:2px;">📍 <strong>Bairro:</strong> <span style="color:#60a5fa; font-weight:700;">${bairro}</span></div>
                     </div>
 
-                    <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
-                      <a href="https://wa.me/55${zap}" target="_blank" style="color:#34d399; font-size:0.78rem; font-weight:700; text-decoration:none; display:flex; align-items:center; gap:4px;">
-                        📱 WhatsApp: ${zap}
+                    <div style="margin-top:8px;">
+                      <a href="https://wa.me/55${zap}" target="_blank" class="whatsapp-pill">
+                        <span>💬 WhatsApp: ${zap}</span>
                       </a>
                     </div>
                   </div>
                 </div>
 
-                <!-- SE O MOTORISTA PRECISAR DE CARONA HOJE -->
+                <!-- Status de precisar de carona hoje -->
                 ${precisaCarona ? `
-                  <div style="background:rgba(239, 68, 68, 0.15); border:1px solid #ef4444; border-radius:10px; padding:8px 10px; margin-top:10px;">
-                    <span style="color:#fca5a5; font-size:0.78rem; font-weight:800; display:block;">
+                  <div style="background:rgba(239, 68, 68, 0.15); border:1px solid rgba(239, 68, 68, 0.4); border-radius:12px; padding:10px 12px; margin-top:12px;">
+                    <span style="color:#fca5a5; font-size:0.8rem; font-weight:800; display:block;">
                       🙋🚨 STATUS: HOJE PRECISA DE CARONA (Sem carro hoje)
                     </span>
-                    <p style="color:#cbd5e1; font-size:0.74rem; margin:2px 0 6px 0;">
+                    <p style="color:#cbd5e1; font-size:0.75rem; margin:3px 0 8px 0;">
                       Este motorista está a pé hoje e foi adicionado à lista de passageiros em São Lourenço para um vizinho dar carona a ele!
                     </p>
-                    <button class="btn btn-outline btn-sm" style="width:100%; border-color:#10b981; color:#6ee7b7; font-size:0.75rem;" onclick="alternarPrecisoCaronaHoje('${m.id}', false)">
+                    <button class="btn btn-outline btn-sm" style="width:100%; border-color:#10b981; color:#6ee7b7; font-size:0.77rem;" onclick="alternarPrecisoCaronaHoje('${m.id}', false)">
                       ↩️ Voltar a Oferecer Carona (Carro Rodando)
                     </button>
                   </div>
                 ` : `
-                  <div style="border-top:1px solid #334155; padding-top:10px; margin-top:12px; display:flex; flex-direction:column; gap:8px;">
-                    <button class="btn btn-success" style="padding:11px; font-size:0.85rem;" onclick="avisarMotoristaIndoBuscar('Passageiros do Bairro ${bairro}', '${endereco}', '${nome}')">
+                  <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px; margin-top:14px; display:flex; flex-direction:column; gap:8px;">
+                    <button class="btn btn-success" style="padding:12px; font-size:0.88rem;" onclick="avisarMotoristaIndoBuscar('Passageiros do Bairro ${bairro}', '${endereco}', '${nome}')">
                       🚗💨 Avisar Passageiros que Estou Indo (Ficar no Ponto Já!)
                     </button>
-                    <!-- BOTÃO PARA O MOTORISTA MARCAR QUE HOJE PRECISA DE CARONA -->
-                    <button class="btn btn-warning btn-sm" onclick="alternarPrecisoCaronaHoje('${m.id}', true)" style="font-size:0.77rem; padding:8px;">
+                    <button class="btn btn-warning btn-sm" onclick="alternarPrecisoCaronaHoje('${m.id}', true)" style="font-size:0.78rem; padding:9px;">
                       🔄 Sou motorista mas "Hoje preciso de carona!"
                     </button>
                   </div>
@@ -642,9 +1056,7 @@
           }).join('')}
         `;
       } else if (state.currentTab === 'passageiros') {
-        // 2. ABA DE PASSAGEIROS: MOSTRA FOTO, QUANTIDADE DE PESSOAS, ACOMPANHANTES, ENDEREÇO E MOTORISTAS QUE HOJE PRECISAM DE CARONA
-        const motoristasPrecisandoCarona = motoristas.filter(m => m.precisaCaronaHoje === true);
-        
+        // 2. ABA DE PASSAGEIROS
         let listaPassageiros = [...passageiros];
         listaPassageiros.sort((a, b) => {
           const dA = calcularDistanciaKm(state.meuBairroAtual, a.bairro);
@@ -653,44 +1065,58 @@
         });
 
         html += `
-          <div style="background:linear-gradient(135deg, #1e3a8a, #0f172a); border:1px solid #3b82f6; border-radius:16px; padding:14px 16px; margin-bottom:14px;">
-            <span class="badge-tag badge-blue" style="margin-bottom:4px;">PASSAGEIROS - SÃO LOURENÇO MG</span>
-            <h2 style="font-size:1.15rem; font-weight:800; color:#f8fafc;">Passageiros nos Bairros</h2>
-            <p style="font-size:0.78rem; color:#bfdbfe; margin-top:2px;">
-              Veja quem precisa de carona mais perto da sua rota em São Lourenço - MG!
+          <!-- Hero Card Passageiros -->
+          <div style="background:linear-gradient(135deg, rgba(30, 58, 138, 0.9), rgba(15, 23, 42, 0.95)); border:1px solid rgba(59, 130, 246, 0.4); border-radius:20px; padding:16px; margin-bottom:16px; box-shadow:0 10px 25px rgba(30,58,138,0.3);">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+              <div>
+                <span class="badge-tag badge-blue" style="margin-bottom:6px;">🙋 PASSAGEIROS NOS BAIRROS</span>
+                <h2 style="font-size:1.2rem; font-weight:800; color:#f8fafc; letter-spacing:-0.01em;">
+                  Passageiros por Proximidade
+                </h2>
+              </div>
+              <div style="text-align:right;">
+                <span style="font-size:1.35rem; font-weight:800; color:#93c5fd;">${passageiros.length + motoristasPedindoCarona.length}</span>
+                <span style="display:block; font-size:0.68rem; color:#bfdbfe; font-weight:600;">AGUARDANDO</span>
+              </div>
+            </div>
+            <p style="font-size:0.79rem; color:#bfdbfe; margin-top:4px; line-height:1.4;">
+              Encontre quem precisa de carona mais perto da sua rota em São Lourenço - MG!
             </p>
           </div>
 
-          <!-- MOTORISTAS QUE HOJE PRECISARAM DE CARONA -->
-          ${motoristasPrecisandoCarona.length > 0 ? `
-            <div style="margin-bottom:16px;">
-              <span class="badge-tag badge-red" style="margin-bottom:6px; font-size:0.72rem; padding:4px 8px;">
-                🚗🙋 MOTORISTAS QUE HOJE PRECISAM DE CARONA (${motoristasPrecisandoCarona.length})
+          <!-- SE OCORRER DE MOTORISTAS PRECISAREM DE CARONA HOJE -->
+          ${motoristasPedindoCarona.length > 0 ? `
+            <div style="margin-bottom:18px;">
+              <span class="badge-tag badge-red" style="margin-bottom:8px; font-size:0.72rem; padding:4px 10px;">
+                🚗🙋 MOTORISTAS QUE HOJE PRECISAM DE CARONA (${motoristasPedindoCarona.length})
               </span>
-              ${motoristasPrecisandoCarona.map(mc => {
+              ${motoristasPedindoCarona.map(mc => {
                 const distM = calcularDistanciaKm(state.meuBairroAtual, mc.bairro);
                 return `
-                  <div class="card" style="border:2px dashed #f59e0b; background:#1e1b4b; margin-bottom:10px;">
-                    <div style="display:flex; gap:10px; align-items:flex-start;">
-                      ${mc.fotoUrl ? `
-                        <img src="${mc.fotoUrl}" class="driver-avatar-img" style="border-color:#f59e0b;" alt="${mc.nome}" />
-                      ` : `
-                        <div class="user-avatar-placeholder" style="border:2px solid #f59e0b;">🚗</div>
-                      `}
+                  <div class="card" style="border:2px dashed #f59e0b; background:rgba(30, 27, 75, 0.85); margin-bottom:12px;">
+                    <div style="display:flex; gap:12px; align-items:flex-start;">
+                      <div class="avatar-wrapper">
+                        ${mc.fotoUrl ? `
+                          <img src="${mc.fotoUrl}" class="driver-avatar-img" style="border-color:#f59e0b;" alt="${mc.nome}" />
+                        ` : `
+                          <div class="user-avatar-placeholder" style="border:2px solid #f59e0b;">🚗</div>
+                        `}
+                        <div class="avatar-badge-icon" style="background:#f59e0b; color:#000; font-weight:800;">!</div>
+                      </div>
                       <div style="flex:1;">
                         <div style="display:flex; justify-content:space-between; align-items:flex-start;">
-                          <strong style="font-size:0.98rem; color:#fde68a;">${mc.nome}</strong>
+                          <strong style="font-size:1rem; color:#fde68a; font-weight:800;">${mc.nome}</strong>
                           <span class="badge-tag badge-yellow" style="font-size:0.7rem;">Motorista a pé hoje</span>
                         </div>
-                        <div style="color:#cbd5e1; font-size:0.78rem; margin-top:2px;">
-                          📍 Mora no bairro: <strong style="color:#60a5fa;">${mc.bairro}</strong> (~${distM} km de você)
+                        <div style="color:#cbd5e1; font-size:0.8rem; margin-top:3px;">
+                          📍 Mora no bairro: <strong style="color:#60a5fa;">${mc.bairro}</strong> (~${distM} km)
                         </div>
-                        <div style="color:#cbd5e1; font-size:0.76rem; background:#0f172a; padding:6px; border-radius:6px; margin-top:4px;">
+                        <div style="color:#cbd5e1; font-size:0.78rem; background:rgba(10,15,28,0.7); padding:8px; border-radius:8px; margin-top:5px; border:1px solid rgba(255,255,255,0.06);">
                           🏠 <strong>Ponto/Endereço:</strong> ${mc.enderecoCompleto}
                         </div>
                       </div>
                     </div>
-                    <button class="btn btn-success" style="margin-top:10px; padding:10px; font-size:0.84rem;" onclick="avisarMotoristaIndoBuscar('${mc.nome.replace(/'/g, "\\'")}', '${mc.enderecoCompleto.replace(/'/g, "\\'")}', 'Motorista Vizinho')">
+                    <button class="btn btn-success" style="margin-top:12px; padding:11px; font-size:0.86rem;" onclick="avisarMotoristaIndoBuscar('${mc.nome.replace(/'/g, "\\'")}', '${mc.enderecoCompleto.replace(/'/g, "\\'")}', 'Motorista Vizinho')">
                       🚗💨 Avisar que Vou te Buscar no seu Bairro!
                     </button>
                   </div>
@@ -700,7 +1126,16 @@
           ` : ''}
 
           <!-- LISTA DOS PASSAGEIROS -->
-          ${listaPassageiros.map(u => {
+          ${listaPassageiros.length === 0 ? `
+            <div class="card" style="text-align:center; padding:32px 20px; color:#94a3b8;">
+              <div style="font-size:2.4rem; margin-bottom:10px;">🙋</div>
+              <h3 style="color:#f8fafc; font-size:1rem; margin-bottom:6px;">Nenhum passageiro cadastrado</h3>
+              <p style="font-size:0.82rem; margin-bottom:16px;">Cadastre participantes que precisam de carona nos bairros.</p>
+              <button class="btn btn-primary btn-sm" style="margin:0 auto;" onclick="setTab('cadastro')">
+                ➕ Cadastrar Passageiro
+              </button>
+            </div>
+          ` : listaPassageiros.map(u => {
             const nome = u.nome || 'Participante';
             const zap = u.whatsapp || '';
             const bairro = u.bairro || 'São Lourenço';
@@ -712,46 +1147,54 @@
             const mesmoBairro = dist <= 0.25 || bairro === state.meuBairroAtual;
 
             return `
-              <div class="card" style="border:1px solid ${mesmoBairro ? '#3b82f6' : '#334155'}; margin-bottom:14px;">
-                <div style="display:flex; gap:12px; align-items:flex-start;">
-                  ${foto ? `
-                    <img src="${foto}" class="user-avatar-img" alt="${nome}" />
-                  ` : `
-                    <div class="user-avatar-placeholder">👤</div>
-                  `}
+              <div class="card" style="border:1px solid ${mesmoBairro ? 'rgba(59, 130, 246, 0.45)' : 'rgba(255,255,255,0.08)'}; margin-bottom:16px;">
+                <div style="display:flex; gap:14px; align-items:flex-start;">
+                  <div class="avatar-wrapper">
+                    ${foto ? `
+                      <img src="${foto}" class="user-avatar-img" alt="${nome}" />
+                    ` : `
+                      <div class="user-avatar-placeholder">👤</div>
+                    `}
+                    <div class="avatar-badge-icon" style="background:#2563eb; color:#fff;">🙋</div>
+                  </div>
 
                   <div style="flex:1;">
                     <div style="display:flex; justify-content:space-between; align-items:flex-start;">
-                      <strong style="font-size:1rem; color:#f8fafc;">${nome}</strong>
+                      <strong style="font-size:1.02rem; color:#f8fafc; font-weight:800;">${nome}</strong>
                       <span class="badge-tag ${mesmoBairro ? 'badge-green' : 'badge-blue'}" style="font-size:0.72rem;">
                         ${mesmoBairro ? '🟢 No seu Bairro' : `~${dist} km`}
                       </span>
                     </div>
 
-                    <div style="color:#60a5fa; font-size:0.82rem; margin-top:2px;">
-                      📍 Bairro: <strong>${bairro}</strong> • 👥 ${qtd} ${qtd === 1 ? 'Pessoa' : 'Pessoas'}
+                    <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:5px;">
+                      <span class="info-chip" style="color:#60a5fa; border-color:rgba(59,130,246,0.3);">
+                        📍 Bairro: <strong>${bairro}</strong>
+                      </span>
+                      <span class="info-chip" style="color:#93c5fd; border-color:rgba(59,130,246,0.3);">
+                        👥 ${qtd} ${qtd === 1 ? 'Pessoa' : 'Pessoas'}
+                      </span>
                     </div>
 
                     ${acompanhantes ? `
-                      <div style="color:#cbd5e1; font-size:0.78rem; margin-top:2px;">
+                      <div style="color:#cbd5e1; font-size:0.77rem; margin-top:4px;">
                         ${acompanhantes}
                       </div>
                     ` : ''}
 
-                    <div style="color:#cbd5e1; font-size:0.8rem; margin-top:4px; background:#0f172a; padding:6px 8px; border-radius:8px;">
+                    <div style="color:#cbd5e1; font-size:0.8rem; margin-top:6px; background:rgba(10,15,28,0.7); padding:8px 10px; border-radius:10px; border:1px solid rgba(255,255,255,0.06); line-height:1.4;">
                       🏠 <strong>Ponto/Endereço:</strong> ${endereco}
                     </div>
 
-                    <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
-                      <a href="https://wa.me/55${zap}" target="_blank" style="color:#34d399; font-size:0.78rem; font-weight:700; text-decoration:none;">
-                        📱 WhatsApp: ${zap}
+                    <div style="margin-top:8px;">
+                      <a href="https://wa.me/55${zap}" target="_blank" class="whatsapp-pill">
+                        <span>💬 WhatsApp: ${zap}</span>
                       </a>
                     </div>
                   </div>
                 </div>
 
-                <!-- BOTÃO DO MOTORISTA AVISAR QUE ESTÁ INDO BUSCAR (DISPARA O ALARME) -->
-                <button class="btn btn-success" style="margin-top:12px; padding:12px; font-size:0.88rem; box-shadow:0 0 12px rgba(5,150,105,0.3);" onclick="avisarMotoristaIndoBuscar('${nome.replace(/'/g, "\\'")}', '${endereco.replace(/'/g, "\\'")}', 'Motorista Voluntário')">
+                <!-- Botão do motorista avisar que está indo buscar -->
+                <button class="btn btn-success" style="margin-top:14px; padding:12px; font-size:0.88rem;" onclick="avisarMotoristaIndoBuscar('${nome.replace(/'/g, "\\'")}', '${endereco.replace(/'/g, "\\'")}', 'Motorista Voluntário')">
                   🚗💨 Avisar que Já Estou Indo Buscar (Ficar no Ponto Já!)
                 </button>
               </div>
@@ -759,25 +1202,25 @@
           }).join('')}
         `;
       } else if (state.currentTab === 'cadastro') {
-        // 3. ABA DE CADASTRO COMPLETO (MOTORISTA OU PASSAGEIRO COM FOTO E DETALHES)
+        // 3. ABA DE CADASTRO COMPLETO
         html += `
-          <div class="card" style="border:1px solid #3b82f6;">
-            <div style="text-align:center; margin-bottom:14px;">
-              <span class="badge-tag badge-blue" style="margin-bottom:4px;">SÃO LOURENÇO - MG</span>
-              <h3 style="font-size:1.15rem; font-weight:800; color:#f8fafc;">
-                Cadastro com Foto e Detalhes
+          <div class="card" style="border:1px solid rgba(59, 130, 246, 0.4);">
+            <div style="text-align:center; margin-bottom:16px;">
+              <span class="badge-tag badge-blue" style="margin-bottom:6px;">SÃO LOURENÇO - MG</span>
+              <h3 style="font-size:1.25rem; font-weight:800; color:#f8fafc; letter-spacing:-0.01em;">
+                Novo Cadastro
               </h3>
-              <p style="font-size:0.78rem; color:#94a3b8;">
-                Cadastre tanto <strong>Motoristas Voluntários</strong> quanto <strong>Passageiros</strong>!
+              <p style="font-size:0.8rem; color:#94a3b8; margin-top:2px;">
+                Preencha os dados de quem oferece ou precisa de carona na comunidade.
               </p>
             </div>
 
-            <!-- Seleção se é Motorista ou Passageiro -->
-            <div style="display:flex; background:#0f172a; padding:4px; border-radius:12px; margin-bottom:16px; border:1px solid #334155;">
-              <button type="button" onclick="changeRoleCadastro('motorista')" style="flex:1; padding:9px; border-radius:8px; border:none; background:${state.selectedRoleCadastro === 'motorista' ? '#059669' : 'transparent'}; color:${state.selectedRoleCadastro === 'motorista' ? '#fff' : '#94a3b8'}; font-weight:700; font-size:0.8rem; cursor:pointer;">
-                🚗 Sou Motorista Voluntário
+            <!-- Alternador de Papel Segmentado -->
+            <div style="display:flex; background:rgba(10, 15, 28, 0.85); padding:5px; border-radius:14px; margin-bottom:18px; border:1px solid rgba(255,255,255,0.08);">
+              <button type="button" onclick="changeRoleCadastro('motorista')" style="flex:1; padding:10px; border-radius:10px; border:none; background:${state.selectedRoleCadastro === 'motorista' ? 'linear-gradient(135deg, #059669, #10b981)' : 'transparent'}; color:${state.selectedRoleCadastro === 'motorista' ? '#fff' : '#94a3b8'}; font-weight:700; font-size:0.82rem; cursor:pointer; transition:0.2s; box-shadow:${state.selectedRoleCadastro === 'motorista' ? '0 4px 12px rgba(16,185,129,0.3)' : 'none'};">
+                🚗 Sou Motorista
               </button>
-              <button type="button" onclick="changeRoleCadastro('passageiro')" style="flex:1; padding:9px; border-radius:8px; border:none; background:${state.selectedRoleCadastro === 'passageiro' ? '#2563eb' : 'transparent'}; color:${state.selectedRoleCadastro === 'passageiro' ? '#fff' : '#94a3b8'}; font-weight:700; font-size:0.8rem; cursor:pointer;">
+              <button type="button" onclick="changeRoleCadastro('passageiro')" style="flex:1; padding:10px; border-radius:10px; border:none; background:${state.selectedRoleCadastro === 'passageiro' ? 'linear-gradient(135deg, #2563eb, #3b82f6)' : 'transparent'}; color:${state.selectedRoleCadastro === 'passageiro' ? '#fff' : '#94a3b8'}; font-weight:700; font-size:0.82rem; cursor:pointer; transition:0.2s; box-shadow:${state.selectedRoleCadastro === 'passageiro' ? '0 4px 12px rgba(37,99,235,0.3)' : 'none'};">
                 🙋 Sou Passageiro
               </button>
             </div>
@@ -785,15 +1228,15 @@
             <form onsubmit="salvarCadastroCompleto(event)">
               <input type="hidden" id="cadPapel" value="${state.selectedRoleCadastro}" />
 
-              <!-- Upload de Foto -->
-              <div class="form-group" style="text-align:center; background:#0f172a; padding:12px; border-radius:12px; border:1px dashed #334155;">
-                <label class="form-label" style="margin-bottom:8px;">
+              <!-- Upload de Foto de Perfil -->
+              <div class="form-group" style="text-align:center; background:rgba(10, 15, 28, 0.6); padding:16px; border-radius:16px; border:1px dashed rgba(255, 255, 255, 0.15);">
+                <label class="form-label" style="margin-bottom:10px; font-size:0.85rem;">
                   📷 Foto ${state.selectedRoleCadastro === 'motorista' ? 'do Motorista' : 'do Passageiro'}
                 </label>
-                <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
-                  <img id="photoPreview" style="width:72px; height:72px; border-radius:50%; object-fit:cover; display:none; border:2px solid ${state.selectedRoleCadastro === 'motorista' ? '#10b981' : '#3b82f6'};" />
-                  <input type="file" id="cadFoto" accept="image/*" class="form-input" style="padding:6px; font-size:0.8rem;" onchange="handlePhotoUpload(event)" />
-                  <span style="font-size:0.7rem; color:#94a3b8;">Tire uma foto ou envie da galeria</span>
+                <div style="display:flex; flex-direction:column; align-items:center; gap:10px;">
+                  <img id="photoPreview" style="width:78px; height:78px; border-radius:50%; object-fit:cover; display:none; border:3px solid ${state.selectedRoleCadastro === 'motorista' ? '#10b981' : '#3b82f6'}; box-shadow:0 0 20px rgba(0,0,0,0.5);" />
+                  <input type="file" id="cadFoto" accept="image/*" class="form-input" style="padding:8px; font-size:0.82rem;" onchange="handlePhotoUpload(event)" />
+                  <span style="font-size:0.72rem; color:#94a3b8;">Tire uma foto na hora ou envie da galeria</span>
                 </div>
               </div>
 
@@ -808,7 +1251,7 @@
               </div>
 
               <div class="form-group">
-                <label class="form-label">Crie uma Senha</label>
+                <label class="form-label">Crie uma Senha de Acesso</label>
                 <input type="password" id="cadPwd" class="form-input" placeholder="Mínimo 3 caracteres" required />
               </div>
 
@@ -827,15 +1270,14 @@
               </div>
 
               ${state.selectedRoleCadastro === 'motorista' ? `
-                <!-- Campos específicos do Motorista (Mesma coisa que o passageiro: dados detalhados) -->
                 <div class="form-group">
                   <label class="form-label">Modelo, Cor e Placa do Carro</label>
                   <input type="text" id="cadVeiculo" class="form-input" placeholder="Ex: Chevrolet Onix Prata - ABC1D23" required />
                 </div>
 
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                   <div class="form-group">
-                    <label class="form-label">Quantas Vagas no Carro?</label>
+                    <label class="form-label">Vagas no Carro</label>
                     <select id="cadVagasCarro" class="form-select">
                       <option value="1">1 vaga</option>
                       <option value="2">2 vagas</option>
@@ -852,8 +1294,7 @@
                   </div>
                 </div>
               ` : `
-                <!-- Campos específicos do Passageiro -->
-                <div style="display:grid; grid-template-columns:1fr 2fr; gap:8px;">
+                <div style="display:grid; grid-template-columns:1fr 2fr; gap:10px;">
                   <div class="form-group">
                     <label class="form-label">Quantas Pessoas?</label>
                     <select id="cadQtdPessoas" class="form-select">
@@ -871,7 +1312,7 @@
                 </div>
               `}
 
-              <button type="submit" id="btnSalvarCadastro" class="btn ${state.selectedRoleCadastro === 'motorista' ? 'btn-success' : 'btn-primary'}" style="margin-top:6px; padding:14px;">
+              <button type="submit" id="btnSalvarCadastro" class="btn ${state.selectedRoleCadastro === 'motorista' ? 'btn-success' : 'btn-primary'}" style="margin-top:10px; padding:15px;">
                 Salvar Cadastro
               </button>
             </form>
@@ -880,9 +1321,9 @@
       } else {
         // 4. ABA DA TABELA DE MEMBROS
         html += `
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
             <div>
-              <h3 style="font-size:1.05rem; font-weight:800; color:#f8fafc;">Painel de Membros da Comunidade</h3>
+              <h3 style="font-size:1.15rem; font-weight:800; color:#f8fafc; letter-spacing:-0.01em;">Membros da Comunidade</h3>
               <p style="font-size:0.78rem; color:#94a3b8;">Gerencie e remova cadastros com 1 clique</p>
             </div>
             <button class="btn btn-primary btn-sm" onclick="setTab('cadastro')">
@@ -900,29 +1341,31 @@
             const isAdmin = u.tipoPerfil === 'admin';
 
             return `
-              <div class="card" style="padding:12px; margin-bottom:10px;">
-                <div style="display:flex; gap:10px; align-items:center;">
-                  ${foto ? `
-                    <img src="${foto}" style="width:44px; height:44px; border-radius:50%; object-fit:cover; border:2px solid ${u.papelPadrao === 'motorista' ? '#10b981' : '#3b82f6'};" />
-                  ` : `
-                    <div style="width:44px; height:44px; border-radius:50%; background:#334155; display:flex; align-items:center; justify-content:center; font-size:1.2rem;">
-                      ${u.papelPadrao === 'motorista' ? '🚗' : '👤'}
-                    </div>
-                  `}
+              <div class="card" style="padding:14px; margin-bottom:12px;">
+                <div style="display:flex; gap:12px; align-items:center;">
+                  <div class="avatar-wrapper">
+                    ${foto ? `
+                      <img src="${foto}" style="width:48px; height:48px; border-radius:50%; object-fit:cover; border:2px solid ${u.papelPadrao === 'motorista' ? '#10b981' : '#3b82f6'};" />
+                    ` : `
+                      <div style="width:48px; height:48px; border-radius:50%; background:#1e293b; display:flex; align-items:center; justify-content:center; font-size:1.3rem;">
+                        ${u.papelPadrao === 'motorista' ? '🚗' : '👤'}
+                      </div>
+                    `}
+                  </div>
 
                   <div style="flex:1;">
                     <div style="display:flex; justify-content:space-between; align-items:center;">
-                      <strong style="font-size:0.95rem; color:#f8fafc;">${nome}</strong>
+                      <strong style="font-size:0.98rem; color:#f8fafc; font-weight:800;">${nome}</strong>
                       <span class="badge-tag ${u.papelPadrao === 'motorista' ? 'badge-green' : 'badge-blue'}">
                         ${papel} (${vagasOuQtd})
                       </span>
                     </div>
-                    <div style="font-size:0.78rem; color:#60a5fa;">📍 ${bairro} • 📱 ${zap}</div>
+                    <div style="font-size:0.79rem; color:#60a5fa; margin-top:2px;">📍 ${bairro} • 📱 ${zap}</div>
                   </div>
                 </div>
 
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; border-top:1px solid #334155; padding-top:6px;">
-                  <span style="font-size:0.7rem; color:#64748b; font-family:monospace;">ID: ${u.id}</span>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; border-top:1px solid rgba(255,255,255,0.08); padding-top:8px;">
+                  <span style="font-size:0.72rem; color:#64748b; font-family:monospace;">ID: ${u.id}</span>
                   ${!isAdmin ? `
                     <button class="btn btn-danger btn-sm" onclick="excluirUsuarioComunidade('${u.id}', '${nome.replace(/'/g, "\\'")}')">
                       🗑️ Excluir Membro
@@ -937,7 +1380,30 @@
         `;
       }
 
-      html += `</div>`;
+      html += `</div>`; // screen-content
+
+      // BARRA DE NAVEGAÇÃO FLUTUANTE INFERIOR
+      html += `
+        <nav class="bottom-nav-bar">
+          <button class="nav-tab-item ${state.currentTab === 'motoristas' ? 'active' : ''}" onclick="setTab('motoristas')">
+            <span class="nav-tab-icon">🚗</span>
+            <span>Motoristas</span>
+          </button>
+          <button class="nav-tab-item ${state.currentTab === 'passageiros' ? 'active' : ''}" onclick="setTab('passageiros')">
+            <span class="nav-tab-icon">🙋</span>
+            <span>Passageiros</span>
+          </button>
+          <button class="nav-tab-item ${state.currentTab === 'cadastro' ? 'active' : ''}" onclick="setTab('cadastro')">
+            <span class="nav-tab-icon">➕</span>
+            <span>Cadastrar</span>
+          </button>
+          <button class="nav-tab-item ${state.currentTab === 'membros' ? 'active' : ''}" onclick="setTab('membros')">
+            <span class="nav-tab-icon">👥</span>
+            <span>Membros</span>
+          </button>
+        </nav>
+      `;
+
       container.innerHTML = html;
     }
 
