@@ -846,6 +846,31 @@
         this.interval = setInterval(ring, 800);
       }
 
+      playChime() {
+        this.unlock();
+        if (!this.ctx) return;
+        try {
+          const t = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, t); // D5
+          osc.frequency.setValueAtTime(880.00, t + 0.12); // A5
+
+          gain.gain.setValueAtTime(0.35, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(t);
+          osc.stop(t + 0.55);
+
+          if ('vibrate' in navigator) navigator.vibrate(250);
+        } catch(e) {}
+      }
+
       stop() {
         this.isPlaying = false;
         if (this.interval) {
@@ -948,7 +973,10 @@
       chatAtivo: null, // { chatId, outroId, outroNome, outroFoto, outroPapel }
       chatMensagens: [],
       chatToast: null,
-      lastMsgTimestamp: Date.now() - 5000
+      lastMsgTimestamp: Date.now() - 5000,
+      todasMensagensAdmin: [],
+      adminChatInspecionado: null,
+      comunicados: []
     };
 
     function ensureAudioUnlocked() {
@@ -956,12 +984,13 @@
     }
     window.addEventListener('click', ensureAudioUnlocked, { once: true });
     window.addEventListener('touchstart', ensureAudioUnlocked, { once: true });
+    window.addEventListener('keydown', ensureAudioUnlocked, { once: true });
 
     // 5. ESCUTA EM TEMPO REAL NO BANCO DE DADOS
     function setupRealtimeListeners() {
       if (!db) return;
 
-      // Escuta toques sonoros
+      // Escuta toques sonoros com suporte a chamadas diretas de carona, avisos do ADM e resgate
       db.collection('toques_alarmes').orderBy('timestamp', 'desc').limit(1).onSnapshot((snapshot) => {
         snapshot.docChanges().forEach(change => {
           if (change.type === 'added') {
@@ -969,20 +998,48 @@
             const time = data.timestamp ? new Date(data.timestamp).getTime() : Date.now();
             
             if (time > state.lastAlarmTimestamp && (Date.now() - time) < 25000) {
-              state.lastAlarmTimestamp = time;
-              soundAlarm.play();
-              state.activeAlarm = {
-                tipo: data.tipo || 'alarme',
-                titulo: data.titulo || '🚗 O MOTORISTA ESTÁ A CAMINHO!',
-                mensagem: data.mensagem || 'Fique no ponto de encontro já!',
-                endereco: data.endereco || 'Ponto em São Lourenço - MG',
-                passageiro: data.passageiro || ''
-              };
-              render();
+              const meuId = state.currentUser ? state.currentUser.id : null;
+              // Se tiver destinatarioId específico, só toca para aquele usuário ou se for admin
+              const ehParaMim = !data.destinatarioId || (meuId && data.destinatarioId === meuId) || state.isAdminLogado;
+
+              if (ehParaMim) {
+                state.lastAlarmTimestamp = time;
+                soundAlarm.play();
+                state.activeAlarm = {
+                  tipo: data.tipo || 'alarme',
+                  titulo: data.titulo || '🚗 O MOTORISTA ESTÁ A CAMINHO!',
+                  mensagem: data.mensagem || 'Fique no ponto de encontro já!',
+                  endereco: data.endereco || 'Ponto em São Lourenço - MG',
+                  passageiro: data.passageiro || '',
+                  passageiroId: data.passageiroId || '',
+                  motoristaId: data.motoristaId || '',
+                  bairro: data.bairro || ''
+                };
+                render();
+              }
             }
           }
         });
       });
+
+      // Escuta comunicados oficiais do Administrador para o Mural da Comunidade
+      db.collection('comunicados_admin').orderBy('timestamp', 'desc').limit(3).onSnapshot((snapshot) => {
+        const comList = [];
+        snapshot.forEach(doc => comList.push({ id: doc.id, ...doc.data() }));
+        state.comunicados = comList;
+        render();
+      }, (err) => console.warn('Comunicados listener:', err.message));
+
+      // Escuta global de todas as mensagens do chat (para o Administrador inspecionar)
+      db.collection('chat_mensagens').onSnapshot((snapshot) => {
+        const msgs = [];
+        snapshot.forEach(doc => msgs.push({ id: doc.id, ...doc.data() }));
+        msgs.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+        state.todasMensagensAdmin = msgs;
+        if (state.adminChatInspecionado) {
+          renderMensagensInspecionadasApenas();
+        }
+      }, (err) => console.warn('Admin chat listener:', err.message));
 
       // Escuta Coleção 'usuarios' de São Lourenço
       db.collection('usuarios').onSnapshot((snapshot) => {
@@ -1296,6 +1353,186 @@
         alert('✓ Lista de presença e caronas reiniciada com sucesso para o novo encontro!');
       } catch(err) {
         alert('Erro ao reiniciar status: ' + err.message);
+      }
+    }
+
+    // 8.2 SOLICITAR CARONA PARA MOTORISTA ESPECÍFICO (DISPARA O ALARME NO CELULAR DELE E CHAT)
+    async function pedirCaronaParaMotorista(motoristaId, motoristaNome, veiculoInfo) {
+      soundAlarm.unlock();
+      const meuId = state.currentUser ? state.currentUser.id : null;
+      const meuNome = state.currentUser ? state.currentUser.nome : 'Passageiro da Comunidade';
+      const meuBairro = state.currentUser ? state.currentUser.bairro : state.meuBairroAtual;
+      const meuEndereco = (state.currentUser && state.currentUser.enderecoCompleto) ? state.currentUser.enderecoCompleto : `Bairro ${meuBairro}`;
+      const meuZap = state.currentUser ? state.currentUser.whatsapp : '';
+      const meuFoto = (state.currentUser && state.currentUser.fotoUrl) ? state.currentUser.fotoUrl : '';
+      const qtdPessoas = (state.currentUser && state.currentUser.qtdPessoas) ? state.currentUser.qtdPessoas : 1;
+
+      if (!meuId) {
+        alert('Por favor, faça login ou cadastre-se para pedir carona!');
+        state.currentTab = 'login';
+        render();
+        return;
+      }
+
+      if (meuId === motoristaId) {
+        alert('Você não pode pedir carona para você mesmo!');
+        return;
+      }
+
+      if (!confirm(`Deseja solicitar carona para o motorista ${motoristaNome}?\n\nO celular dele vai TOCAR O ALARME SONORO com o seu pedido e endereço no bairro ${meuBairro}.`)) return;
+
+      try {
+        const timestamp = new Date().toISOString();
+        const chatId = gerarChatId(meuId, motoristaId);
+
+        // 1. Dispara o toque sonoro no celular do motorista
+        await db.collection('toques_alarmes').add({
+          tipo: 'pedido_carona',
+          destinatarioId: motoristaId,
+          motoristaId: motoristaId,
+          motoristaNome: motoristaNome,
+          passageiroId: meuId,
+          passageiroNome: meuNome,
+          passageiroFoto: meuFoto,
+          passageiroZap: meuZap,
+          bairro: meuBairro,
+          endereco: meuEndereco,
+          qtdPessoas: qtdPessoas,
+          titulo: `🚗🙋 NOVO PEDIDO DE CARONA DE ${meuNome.toUpperCase()}!`,
+          mensagem: `Atenção ${motoristaNome}! ${meuNome} (${qtdPessoas} pess.) está pedindo carona com você para o encontro de hoje no bairro ${meuBairro} (${meuEndereco}). Fique atento!`,
+          timestamp: timestamp
+        });
+
+        // 2. Envia mensagem automática no chat interno entre eles
+        await db.collection('chat_mensagens').add({
+          chatId: chatId,
+          remetenteId: meuId,
+          remetenteNome: meuNome,
+          remetenteFoto: meuFoto,
+          remetentePapel: 'passageiro',
+          destinatarioId: motoristaId,
+          destinatarioNome: motoristaNome,
+          texto: `Olá ${motoristaNome}! Acabei de solicitar uma vaga de carona com você no app. Meu ponto de encontro é: "${meuEndereco}" no bairro ${meuBairro}. Você tem vaga disponível?`,
+          timestamp: timestamp
+        });
+
+        soundAlarm.playChime();
+        alert(`✓ Pedido de carona enviado para ${motoristaNome}!\nO celular do motorista está tocando o alarme sonoro agora com o seu endereço.\nUma conversa foi aberta automaticamente no Chat Interno.`);
+        abrirChatCom(motoristaId, motoristaNome, '', 'motorista');
+      } catch(err) {
+        alert('Erro ao pedir carona: ' + err.message);
+      }
+    }
+
+    // 8.3 PUBLICAR COMUNICADO OFICIAL DO ADMINISTRADOR (AVISA TODOS COM ALARME)
+    async function publicarComunicadoAdmin(e) {
+      e.preventDefault();
+      const tituloInput = document.getElementById('comunicadoTituloInput');
+      const msgInput = document.getElementById('comunicadoMsgInput');
+      const titulo = tituloInput ? tituloInput.value.trim() : '';
+      const mensagem = msgInput ? msgInput.value.trim() : '';
+
+      if (!titulo || !mensagem) {
+        alert('Por favor, preencha o título e a mensagem do comunicado.');
+        return;
+      }
+
+      if (!confirm(`Confirmar transmissão de comunicado oficial?\n\n"${titulo}"\n\nTodos os celulares conectados na comunidade tocarão o alarme sonoro!`)) return;
+
+      try {
+        const timestamp = new Date().toISOString();
+        // 1. Salva no banco de comunicados
+        await db.collection('comunicados_admin').add({
+          titulo,
+          mensagem,
+          autor: 'Administrador (Comunidade Javé Nissi)',
+          timestamp
+        });
+
+        // 2. Dispara o toque sonoro e alerta para TODOS os participantes
+        await db.collection('toques_alarmes').add({
+          tipo: 'comunicado_admin',
+          titulo: '📢 COMUNICADO OFICIAL: ' + titulo,
+          mensagem: mensagem,
+          endereco: 'Comunidade Javé Nissi • São Lourenço/MG',
+          timestamp
+        });
+
+        soundAlarm.play();
+        alert('✓ Comunicado transmitido com sucesso!\nO alarme sonoro foi acionado para todos os participantes da comunidade.');
+        if (tituloInput) tituloInput.value = '';
+        if (msgInput) msgInput.value = '';
+        render();
+      } catch(err) {
+        alert('Erro ao publicar comunicado: ' + err.message);
+      }
+    }
+
+    // 8.4 INSPEÇÃO DE MENSAGENS DO CHAT PELO ADMINISTRADOR
+    function inspecionarConversaAdmin(chatId) {
+      state.adminChatInspecionado = chatId;
+      render();
+    }
+
+    function fecharInspecaoAdmin() {
+      state.adminChatInspecionado = null;
+      render();
+    }
+
+    function renderMensagensInspecionadasApenas() {
+      const c = document.getElementById('adminInspectMessagesContainer');
+      if (!c || !state.adminChatInspecionado) return;
+      const msgs = state.todasMensagensAdmin.filter(m => m.chatId === state.adminChatInspecionado);
+      if (msgs.length === 0) {
+        c.innerHTML = '<div style="text-align:center; padding:20px; color:#94a3b8;">Nenhuma mensagem registrada nesta conversa.</div>';
+      } else {
+        c.innerHTML = msgs.map(msg => {
+          const hora = msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+          const isMotorista = msg.remetentePapel === 'motorista';
+          const isAdmin = msg.remetentePapel === 'admin';
+          return `
+            <div class="chat-bubble ${isMotorista ? 'chat-bubble-me' : 'chat-bubble-other'}" style="max-width:92%; ${isAdmin ? 'background:linear-gradient(135deg, #b45309, #d97706);' : (isMotorista ? 'background:linear-gradient(135deg, #059669, #10b981);' : 'background:#1e293b;')}">
+              <div style="font-weight:800; font-size:0.73rem; margin-bottom:3px; color:#fff; display:flex; justify-content:space-between; gap:8px;">
+                <span>${escapeHtml(msg.remetenteNome || 'Participante')} (${isAdmin ? '🛡️ Administrador' : (isMotorista ? '🚗 Motorista' : '🙋 Passageiro')})</span>
+                <span style="opacity:0.75; font-size:0.67rem;">${hora}</span>
+              </div>
+              <div style="color:#f8fafc; font-size:0.88rem;">${escapeHtml(msg.texto)}</div>
+            </div>
+          `;
+        }).join('');
+      }
+      setTimeout(() => { if (c) c.scrollTop = c.scrollHeight; }, 40);
+    }
+
+    async function enviarMensagemAdminNoChat(e) {
+      e.preventDefault();
+      if (!state.adminChatInspecionado) return;
+      const input = document.getElementById('adminChatInputText');
+      if (!input) return;
+      const texto = input.value.trim();
+      if (!texto) return;
+
+      const msgs = state.todasMensagensAdmin.filter(m => m.chatId === state.adminChatInspecionado);
+      const ultimo = msgs[msgs.length - 1] || {};
+
+      const novaMsg = {
+        chatId: state.adminChatInspecionado,
+        remetenteId: 'admin_comunidade',
+        remetenteNome: 'Administrador (Comunidade)',
+        remetenteFoto: '',
+        remetentePapel: 'admin',
+        destinatarioId: ultimo.remetenteId || 'participante',
+        destinatarioNome: ultimo.remetenteNome || 'Participante',
+        texto: '📢 [AVISO DO ADMINISTRADOR]: ' + texto,
+        timestamp: new Date().toISOString()
+      };
+
+      input.value = '';
+      try {
+        await db.collection('chat_mensagens').add(novaMsg);
+        soundAlarm.playChime();
+      } catch(err) {
+        alert('Erro ao enviar mensagem como administrador: ' + err.message);
       }
     }
 
@@ -1840,6 +2077,25 @@
       const jaPegaramCarona = passageirosEsperando.filter(u => u.jaPegouCaronaHoje === true);
       const faltandoCarona = passageirosEsperando.filter(u => !u.jaPegouCaronaHoje);
 
+      // Agrupa todas as mensagens do chat por conversa para o Administrador monitorar
+      const conversasPorChatId = {};
+      state.todasMensagensAdmin.forEach(msg => {
+        const cId = msg.chatId || 'geral';
+        if (!conversasPorChatId[cId]) {
+          conversasPorChatId[cId] = {
+            chatId: cId,
+            mensagens: [],
+            participantes: new Set(),
+            ultimoTimestamp: msg.timestamp || ''
+          };
+        }
+        conversasPorChatId[cId].mensagens.push(msg);
+        if (msg.remetenteNome) conversasPorChatId[cId].participantes.add(`${msg.remetenteNome} (${msg.remetentePapel === 'motorista' ? '🚗 Motorista' : (msg.remetentePapel === 'admin' ? '🛡️ Admin' : '🙋 Passageiro')})`);
+        if (msg.destinatarioNome) conversasPorChatId[cId].participantes.add(msg.destinatarioNome);
+        conversasPorChatId[cId].ultimoTimestamp = msg.timestamp;
+      });
+      const listaConversas = Object.values(conversasPorChatId).sort((a, b) => new Date(b.ultimoTimestamp).getTime() - new Date(a.ultimoTimestamp).getTime());
+
       return `
         <!-- Banner de Administrador Ativo -->
         <div style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 16px; padding: 12px 16px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
@@ -2000,6 +2256,98 @@
               🔄 Reiniciar Status de Todos (Novo Encontro/Dia)
             </button>
           </div>
+        </div>
+
+        <!-- SEÇÃO: TRANSMITIR COMUNICADO OFICIAL DA COMUNIDADE (COM ALARME SONORO) -->
+        <div style="background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(15, 23, 42, 0.95)); border: 2px solid #f59e0b; border-radius: 20px; padding: 18px; margin-bottom: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+            <span style="font-size: 1.35rem;">📢</span>
+            <div>
+              <span class="badge-tag badge-yellow" style="font-size: 0.68rem; margin-bottom: 2px;">TRANSMISSÃO OFICIAL EM TEMPO REAL</span>
+              <h3 style="font-size: 1.15rem; font-weight: 800; color: #f8fafc; letter-spacing: -0.01em;">
+                Transmitir Comunicado para Toda a Comunidade
+              </h3>
+            </div>
+          </div>
+          <p style="font-size: 0.77rem; color: #cbd5e1; margin-bottom: 14px; line-height: 1.4;">
+            Poste avisos do encontro de oração, louvor ou caronas. Ao clicar em publicar, <strong>o alarme sonoro toca imediatamente no celular de todos os participantes</strong> conectados no aplicativo!
+          </p>
+
+          <form onsubmit="publicarComunicadoAdmin(event)" style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" style="font-size: 0.76rem;">Título do Comunicado</label>
+              <input type="text" id="comunicadoTituloInput" class="form-input" placeholder="Ex: Encontro de Oração Hoje às 19:30 no Javé Nissi" required />
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" style="font-size: 0.76rem;">Mensagem / Instruções para os Participantes</label>
+              <textarea id="comunicadoMsgInput" class="form-input" rows="3" placeholder="Digite as orientações, horários das caronas e pontos de encontro..." style="resize: vertical; font-size: 0.84rem;" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-warning" style="padding: 12px; font-weight: 800; font-size: 0.88rem; display: flex; align-items: center; justify-content: center; gap: 8px;">
+              📢 Publicar e Disparar Alarme Sonoro para Todos!
+            </button>
+          </form>
+        </div>
+
+        <!-- SEÇÃO: CENTRAL DE MONITORAMENTO DE CHAT (VER MENSAGENS ENTRE PASSAGEIRO E MOTORISTA) -->
+        <div style="background: linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(30, 58, 138, 0.35)); border: 2px solid #3b82f6; border-radius: 20px; padding: 18px; margin-bottom: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 1.35rem;">🕵️</span>
+              <div>
+                <span class="badge-tag badge-blue" style="font-size: 0.68rem; margin-bottom: 2px;">TRANSPARÊNCIA E SEGURANÇA DA COMUNIDADE</span>
+                <h3 style="font-size: 1.15rem; font-weight: 800; color: #f8fafc; letter-spacing: -0.01em;">
+                  Monitor de Mensagens: Passageiros ↔ Motoristas
+                </h3>
+              </div>
+            </div>
+            <span class="badge-tag badge-green" style="font-size: 0.72rem;">${listaConversas.length} conversas</span>
+          </div>
+          <p style="font-size: 0.77rem; color: #cbd5e1; margin-bottom: 14px; line-height: 1.4;">
+            O Administrador consegue ver todas as mensagens trocadas no aplicativo para garantir a segurança dos membros e a correta organização das caronas.
+          </p>
+
+          ${listaConversas.length === 0 ? `
+            <div style="background: rgba(10, 15, 28, 0.6); padding: 16px; border-radius: 12px; text-align: center; color: #94a3b8; font-size: 0.8rem; border: 1px solid rgba(255,255,255,0.06);">
+              💬 Nenhuma mensagem foi trocada ainda no chat interno.
+            </div>
+          ` : `
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+              ${listaConversas.map(c => {
+                const parts = Array.from(c.participantes).join(' ↔ ') || 'Conversa';
+                const ultimaMsg = c.mensagens[c.mensagens.length - 1];
+                const horaUltima = ultimaMsg && ultimaMsg.timestamp ? new Date(ultimaMsg.timestamp).toLocaleString('pt-BR') : '';
+
+                return `
+                  <div style="background: rgba(10, 15, 28, 0.8); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 14px; padding: 12px 14px;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                      <strong style="color: #93c5fd; font-size: 0.9rem; font-weight: 800;">
+                        💬 ${escapeHtml(parts)}
+                      </strong>
+                      <span class="badge-tag badge-blue" style="font-size: 0.68rem;">
+                        ${c.mensagens.length} ${c.mensagens.length === 1 ? 'msg' : 'msgs'}
+                      </span>
+                    </div>
+
+                    ${ultimaMsg ? `
+                      <div style="font-size: 0.78rem; color: #cbd5e1; margin-top: 6px; background: rgba(0,0,0,0.3); padding: 6px 10px; border-radius: 8px;">
+                        <span style="color: #fde68a; font-weight: 700;">${escapeHtml(ultimaMsg.remetenteNome || 'Membro')}:</span>
+                        <span>"${escapeHtml(ultimaMsg.texto)}"</span>
+                      </div>
+                      <div style="font-size: 0.68rem; color: #64748b; margin-top: 4px; text-align: right;">
+                        ${horaUltima}
+                      </div>
+                    ` : ''}
+
+                    <div style="margin-top: 10px; display: flex; gap: 8px;">
+                      <button class="btn btn-primary btn-sm" style="flex: 1; padding: 8px; font-size: 0.78rem; font-weight: 700;" onclick="inspecionarConversaAdmin('${c.chatId}')">
+                        👁️ Ver Todas as Mensagens Desta Conversa (${c.mensagens.length})
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
         </div>
 
         <!-- SEÇÃO 1: CADASTROS AGUARDANDO APROVAÇÃO -->
@@ -2203,32 +2551,102 @@
       // MODAL DE ALARME SONORO NO CELULAR DO PASSAGEIRO OU MOTORISTAS
       if (state.activeAlarm) {
         const isResgate = state.activeAlarm.tipo === 'resgate_carona';
+        const isPedidoCarona = state.activeAlarm.tipo === 'pedido_carona';
+        const isComunicado = state.activeAlarm.tipo === 'comunicado_admin';
+
+        let badgeTexto = 'ALARME TOCANDO NO SEU CELULAR';
+        let badgeClass = 'badge-yellow';
+        let icone = '🚗💨';
+
+        if (isPedidoCarona) {
+          badgeTexto = '🚗🙋 NOVO PEDIDO DE CARONA!';
+          badgeClass = 'badge-green';
+          icone = '🔔🙋';
+        } else if (isComunicado) {
+          badgeTexto = '📢 COMUNICADO OFICIAL DO ADMINISTRADOR';
+          badgeClass = 'badge-yellow';
+          icone = '📢';
+        } else if (isResgate) {
+          badgeTexto = '🚨 CHAMADO URGENTE DO ADMINISTRADOR';
+          badgeClass = 'badge-red';
+          icone = '🚨';
+        }
+
         html += `
           <div class="alarm-overlay">
-            <div class="alarm-card" style="${isResgate ? 'border: 2px solid #ef4444; box-shadow: 0 0 45px rgba(239, 68, 68, 0.45);' : ''}">
-              <div class="alarm-car-icon">${isResgate ? '🚨' : '🚗💨'}</div>
-              <span class="badge-tag ${isResgate ? 'badge-red' : 'badge-yellow'}" style="margin-bottom:12px; font-size:0.82rem; padding:5px 14px;">
-                ${isResgate ? '🚨 CHAMADO URGENTE DO ADMINISTRADOR' : 'ALARME TOCANDO NO SEU CELULAR'}
+            <div class="alarm-card" style="${isResgate ? 'border: 2px solid #ef4444; box-shadow: 0 0 45px rgba(239, 68, 68, 0.45);' : (isPedidoCarona ? 'border: 2px solid #10b981; box-shadow: 0 0 45px rgba(16, 185, 129, 0.45);' : '')}">
+              <div class="alarm-car-icon">${icone}</div>
+              <span class="badge-tag ${badgeClass}" style="margin-bottom:12px; font-size:0.82rem; padding:5px 14px;">
+                ${badgeTexto}
               </span>
               <h2 style="font-size:1.3rem; font-weight:800; color:#f8fafc; margin-bottom:8px;">
                 ${escapeHtml(state.activeAlarm.titulo)}
               </h2>
-              <div style="background:#0f172a; border:2px dashed ${isResgate ? '#ef4444' : '#f59e0b'}; border-radius:16px; padding:12px; margin-bottom:16px; text-align:center;">
-                <span style="font-size:0.75rem; color:#fde68a; font-weight:800; display:block; margin-bottom:3px;">ENDEREÇO / PONTO EM SÃO LOURENÇO:</span>
-                <span style="font-size:1rem; font-weight:800; color:#fff;">${escapeHtml(state.activeAlarm.endereco)}</span>
-              </div>
+              ${state.activeAlarm.endereco ? `
+                <div style="background:#0f172a; border:2px dashed ${isResgate ? '#ef4444' : (isPedidoCarona ? '#10b981' : '#f59e0b')}; border-radius:16px; padding:12px; margin-bottom:16px; text-align:center;">
+                  <span style="font-size:0.75rem; color:#fde68a; font-weight:800; display:block; margin-bottom:3px;">ENDEREÇO / PONTO EM SÃO LOURENÇO:</span>
+                  <span style="font-size:1rem; font-weight:800; color:#fff;">${escapeHtml(state.activeAlarm.endereco)}</span>
+                </div>
+              ` : ''}
               <p style="color:#cbd5e1; font-size:0.88rem; margin-bottom:20px; line-height:1.45;">
                 ${escapeHtml(state.activeAlarm.mensagem)}
               </p>
-              <button class="btn btn-success" onclick="pararAlarme()" style="padding:14px; font-size:1rem; font-weight:800;">
-                ${isResgate ? '✓ ENTENDI / VOU VERIFICAR AGORA' : '✓ JÁ ESTOU NO PONTO AGUARDANDO!'}
-              </button>
+              
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                ${isPedidoCarona ? `
+                  <button class="btn btn-success" style="padding:13px; font-size:0.92rem; font-weight:800;" onclick="pararAlarme(); avisarMotoristaIndoBuscar('${escapeHtml(state.activeAlarm.passageiro || 'Passageiro')}', '${escapeHtml(state.activeAlarm.endereco)}', '${(state.currentUser && state.currentUser.nome) || 'Motorista Voluntário'}');">
+                    🚗💨 Aceitar e Avisar que Já Estou Indo Buscar!
+                  </button>
+                  ${state.activeAlarm.passageiroId ? `
+                    <button class="btn btn-primary" style="padding:11px; font-size:0.86rem;" onclick="pararAlarme(); abrirChatCom('${state.activeAlarm.passageiroId}', '${escapeHtml(state.activeAlarm.passageiro || 'Passageiro')}', '', 'passageiro');">
+                      💬 Abrir Chat com ${state.activeAlarm.passageiro ? escapeHtml(state.activeAlarm.passageiro.split(' ')[0]) : 'Passageiro'}
+                    </button>
+                  ` : ''}
+                  <button class="btn btn-outline" style="padding:8px; font-size:0.8rem; border-color:rgba(255,255,255,0.2); color:#cbd5e1;" onclick="pararAlarme()">
+                    ✕ Fechar Aviso
+                  </button>
+                ` : (isComunicado ? `
+                  <button class="btn btn-primary" onclick="pararAlarme()" style="padding:14px; font-size:0.95rem; font-weight:800;">
+                    ✓ Confirmar Leitura / Fechar Aviso
+                  </button>
+                ` : `
+                  <button class="btn btn-success" onclick="pararAlarme()" style="padding:14px; font-size:1rem; font-weight:800;">
+                    ${isResgate ? '✓ ENTENDI / VOU VERIFICAR AGORA' : '✓ JÁ ESTOU NO PONTO AGUARDANDO!'}
+                  </button>
+                `)}
+              </div>
             </div>
           </div>
         `;
       }
 
       html += `<div class="screen-content">`;
+
+      // MURAL DE COMUNICADOS DO ADMINISTRADOR (VISÍVEL NO TOPO PARA TODOS OS MEMBROS)
+      if (state.comunicados && state.comunicados.length > 0) {
+        const comRecente = state.comunicados[0];
+        html += `
+          <div style="background:linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(15, 23, 42, 0.95)); border:2px solid #f59e0b; border-radius:18px; padding:14px 16px; margin-bottom:16px; box-shadow:0 8px 25px rgba(245,158,11,0.2);">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:1.35rem;">📢</span>
+                <div>
+                  <span class="badge-tag badge-yellow" style="font-size:0.67rem; margin-bottom:2px;">COMUNICADO DO ADMINISTRADOR</span>
+                  <strong style="font-size:0.95rem; color:#fde68a; display:block;">
+                    ${escapeHtml(comRecente.titulo)}
+                  </strong>
+                </div>
+              </div>
+              <button class="btn btn-outline btn-sm" style="font-size:0.68rem; padding:4px 8px; border-color:rgba(245,158,11,0.4); color:#fde68a;" onclick="soundAlarm.playChime()">
+                🔊 Som
+              </button>
+            </div>
+            <p style="font-size:0.82rem; color:#cbd5e1; margin-top:8px; line-height:1.45; background:rgba(0,0,0,0.3); padding:8px 12px; border-radius:10px;">
+              ${escapeHtml(comRecente.mensagem)}
+            </p>
+          </div>
+        `;
+      }
 
       // GATING DE SEGURANÇA: SE NÃO ESTIVER APROVADO E NÃO FOR ADMIN, NÃO CONSEGUE VER AS CARONAS!
       if (!isAprovado) {
@@ -2403,8 +2821,11 @@
                           🔄 Sou eu mas hoje meu carro quebrou ("Preciso de carona!")
                         </button>
                       ` : `
-                        <button class="btn btn-primary" style="padding:12px; font-size:0.88rem; width:100%; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="abrirChatCom('${m.id}', '${nome.replace(/'/g, "\\'")}', '${m.fotoUrl || ''}', 'motorista')">
-                          💬 Chamar ${nome.split(' ')[0]} no Chat Interno (Pedir Carona)
+                        <button class="btn btn-success" style="padding:12px; font-size:0.88rem; width:100%; font-weight:800; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="pedirCaronaParaMotorista('${m.id}', '${nome.replace(/'/g, "\\'")}', '${veiculo}')">
+                          🔔🚗 Pedir Carona para ${nome.split(' ')[0]} (Tocar no Celular Dele Já!)
+                        </button>
+                        <button class="btn btn-primary" style="padding:10px; font-size:0.84rem; width:100%; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="abrirChatCom('${m.id}', '${nome.replace(/'/g, "\\'")}', '${m.fotoUrl || ''}', 'motorista')">
+                          💬 Conversar no Chat com ${nome.split(' ')[0]}
                         </button>
                       `}
                     </div>
@@ -2886,6 +3307,61 @@
                 <input type="text" id="chatInputText" class="chat-input" placeholder="Digite uma mensagem..." autocomplete="off" required />
                 <button type="submit" class="chat-send-btn" title="Enviar Mensagem">
                   ➤
+                </button>
+              </form>
+            </div>
+          </div>
+        `;
+      }
+
+      // MODAL DE INSPEÇÃO DE MENSAGENS PELO ADMINISTRADOR
+      if (state.adminChatInspecionado && state.isAdminLogado) {
+        const cId = state.adminChatInspecionado;
+        const msgs = state.todasMensagensAdmin.filter(m => m.chatId === cId);
+        const participantes = new Set();
+        msgs.forEach(m => {
+          if (m.remetenteNome) participantes.add(m.remetenteNome);
+          if (m.destinatarioNome) participantes.add(m.destinatarioNome);
+        });
+        const nomesParticipantes = Array.from(participantes).join(' ↔ ') || 'Conversa Entre Membros';
+
+        html += `
+          <div class="chat-overlay" id="adminInspectOverlay" onclick="if(event.target === this) fecharInspecaoAdmin()">
+            <div class="chat-modal" style="border: 2px solid #f59e0b; box-shadow: 0 0 50px rgba(245,158,11,0.35);">
+              <div class="chat-header" style="background:#0f172a; border-bottom:2px solid #f59e0b;">
+                <div>
+                  <span class="badge-tag badge-yellow" style="font-size:0.68rem; margin-bottom:2px;">🕵️ INSPEÇÃO ADMINISTRATIVA</span>
+                  <div style="font-weight:800; color:#f8fafc; font-size:0.95rem;">${escapeHtml(nomesParticipantes)}</div>
+                  <div style="font-size:0.72rem; color:#fde68a;">Chat ID: ${cId} • Total: ${msgs.length} mensagens</div>
+                </div>
+                <button type="button" onclick="fecharInspecaoAdmin()" style="background:rgba(255,255,255,0.08); border:none; color:#cbd5e1; width:34px; height:34px; border-radius:50%; font-size:1.1rem; cursor:pointer;">✕</button>
+              </div>
+
+              <div class="chat-body" id="adminInspectMessagesContainer" style="background:#070d19;">
+                ${msgs.length === 0 ? `
+                  <div style="text-align:center; padding:30px; color:#94a3b8; margin:auto;">
+                    Nenhuma mensagem registrada nesta conversa.
+                  </div>
+                ` : msgs.map(msg => {
+                  const hora = msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+                  const isMotorista = msg.remetentePapel === 'motorista';
+                  const isAdmin = msg.remetentePapel === 'admin';
+                  return `
+                    <div class="chat-bubble ${isMotorista ? 'chat-bubble-me' : 'chat-bubble-other'}" style="max-width:92%; ${isAdmin ? 'background:linear-gradient(135deg, #b45309, #d97706);' : (isMotorista ? 'background:linear-gradient(135deg, #059669, #10b981);' : 'background:#1e293b;')}">
+                      <div style="font-weight:800; font-size:0.73rem; margin-bottom:3px; color:#fff; display:flex; justify-content:space-between; gap:8px;">
+                        <span>${escapeHtml(msg.remetenteNome || 'Participante')} (${isAdmin ? '🛡️ Administrador' : (isMotorista ? '🚗 Motorista' : '🙋 Passageiro')})</span>
+                        <span style="opacity:0.75; font-size:0.67rem;">${hora}</span>
+                      </div>
+                      <div style="color:#f8fafc; font-size:0.88rem;">${escapeHtml(msg.texto)}</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+
+              <form class="chat-footer" onsubmit="enviarMensagemAdminNoChat(event)">
+                <input type="text" id="adminChatInputText" class="chat-input" placeholder="Enviar mensagem oficial nesta conversa como Administrador..." autocomplete="off" required />
+                <button type="submit" class="chat-send-btn" style="background:linear-gradient(135deg, #d97706, #f59e0b);" title="Enviar como Admin">
+                  📢
                 </button>
               </form>
             </div>
