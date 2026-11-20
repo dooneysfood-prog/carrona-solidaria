@@ -177,6 +177,48 @@
       "Ilha Antônio Dutra"
     ];
 
+    // Coordenadas geográficas dos bairros em São Lourenço - MG para cálculo de proximidade real
+    const COORDENADAS_BAIRROS = {
+      "Centro (São Lourenço)": { lat: -22.1165, lng: -45.0535 },
+      "São Lourenço Velho": { lat: -22.1070, lng: -45.0640 },
+      "Bairro Federal": { lat: -22.1120, lng: -45.0430 },
+      "Nossa Senhora de Fátima": { lat: -22.1220, lng: -45.0560 },
+      "Vale dos Garcias": { lat: -22.1280, lng: -45.0450 },
+      "Solar dos Lagos": { lat: -22.1330, lng: -45.0390 },
+      "Santa Mônica": { lat: -22.1260, lng: -45.0620 },
+      "Vila Carioca": { lat: -22.1050, lng: -45.0400 },
+      "Bairro das Embaúbas": { lat: -22.1020, lng: -45.0510 },
+      "Santa Tereza": { lat: -22.1190, lng: -45.0670 },
+      "Bairro Ramon": { lat: -22.1240, lng: -45.0490 },
+      "Bairro Palmela": { lat: -22.1180, lng: -45.0350 },
+      "Bairro Canaã": { lat: -22.1080, lng: -45.0710 },
+      "Bairro Esperança": { lat: -22.1140, lng: -45.0740 },
+      "Bairro São Mateus": { lat: -22.1210, lng: -45.0730 },
+      "Vila Nova": { lat: -22.1030, lng: -45.0580 },
+      "Jardim das Acácias": { lat: -22.1300, lng: -45.0520 },
+      "Nossa Senhora de Lourdes": { lat: -22.1110, lng: -45.0480 },
+      "Cohab": { lat: -22.1270, lng: -45.0700 },
+      "Ilha Antônio Dutra": { lat: -22.1145, lng: -45.0585 }
+    };
+
+    // Função para calcular a distância em km entre dois bairros de São Lourenço
+    function calcularDistanciaKm(b1, b2) {
+      if (!b1 || !b2) return 1.0;
+      if (b1 === b2) return 0.2; // Mesmo bairro!
+      const c1 = COORDENADAS_BAIRROS[b1];
+      const c2 = COORDENADAS_BAIRROS[b2];
+      if (!c1 || !c2) return 1.5;
+
+      const R = 6371;
+      const dLat = (c2.lat - c1.lat) * (Math.PI / 180);
+      const dLng = (c2.lng - c1.lng) * (Math.PI / 180);
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(c1.lat * Math.PI / 180) * Math.cos(c2.lat * Math.PI / 180) *
+                Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return Math.round(R * c * 10) / 10;
+    }
+
     // 4. ESTADO GLOBAL
     const state = {
       users: [],
@@ -184,7 +226,9 @@
       selectedRoleCadastro: 'motorista', // 'motorista' | 'passageiro'
       activeAlarm: null,
       lastAlarmTimestamp: Date.now() - 5000,
-      uploadedPhotoBase64: ''
+      uploadedPhotoBase64: '',
+      meuBairroAtual: localStorage.getItem('sl_meu_bairro') || "Centro (São Lourenço)",
+      filtroApenasMeuBairro: false
     };
 
     function ensureAudioUnlocked() {
@@ -359,6 +403,34 @@
       render();
     }
 
+    function setMeuBairro(bairro) {
+      state.meuBairroAtual = bairro;
+      localStorage.setItem('sl_meu_bairro', bairro);
+      render();
+    }
+
+    function toggleFiltroMeuBairro() {
+      state.filtroApenasMeuBairro = !state.filtroApenasMeuBairro;
+      render();
+    }
+
+    // Motorista escolhe: "Hoje preciso de carona" (não vai dirigir hoje) ou volta a oferecer carona
+    async function alternarPrecisoCaronaHoje(userId, precisa) {
+      try {
+        await db.collection('usuarios').doc(userId).update({
+          precisaCaronaHoje: precisa,
+          atualizadoEm: new Date().toISOString()
+        });
+        if (precisa) {
+          alert('✓ Status atualizado no Firebase!\nVocê marcou: "Hoje preciso de carona".\nSeu endereço e perfil foram ativados na lista de passageiros para os motoristas vizinhos te darem carona!');
+        } else {
+          alert('✓ Status atualizado no Firebase!\nVocê voltou a oferecer carona ativa com seu veículo.');
+        }
+      } catch(err) {
+        alert('Erro ao atualizar status no Firebase: ' + err.message);
+      }
+    }
+
     // 9. RENDERIZAÇÃO
     function render() {
       const container = document.getElementById('app-container');
@@ -434,25 +506,62 @@
           </div>
       `;
 
-      // 1. ABA DE MOTORISTAS: MOSTRA FOTO DO MOTORISTA, VEÍCULO, VAGAS, ENDEREÇO DE SAÍDA E WHATSAPP
+      // 1. ABA DE MOTORISTAS: MOSTRA FOTO DO MOTORISTA, VEÍCULO, VAGAS, ENDEREÇO DE ONDE MORA, DISTÂNCIA/PROXIMIDADE E WHATSAPP
       if (state.currentTab === 'motoristas') {
+        let listaMotoristas = [...motoristas];
+        if (state.filtroApenasMeuBairro) {
+          listaMotoristas = listaMotoristas.filter(m => m.bairro === state.meuBairroAtual);
+        } else {
+          // Ordena pelos motoristas mais perto do endereço/bairro do usuário
+          listaMotoristas.sort((a, b) => {
+            const dA = calcularDistanciaKm(state.meuBairroAtual, a.bairro);
+            const dB = calcularDistanciaKm(state.meuBairroAtual, b.bairro);
+            return dA - dB;
+          });
+        }
+
         html += `
-          <div style="background:linear-gradient(135deg, #064e3b, #1e293b); border:1px solid #10b981; border-radius:16px; padding:14px 16px; margin-bottom:16px;">
-            <span class="badge-tag badge-green" style="margin-bottom:4px;">MOTORISTAS VOLUNTÁRIOS - SÃO LOURENÇO MG</span>
-            <h2 style="font-size:1.15rem; font-weight:800; color:#f8fafc;">Motoristas e Veículos</h2>
+          <div style="background:linear-gradient(135deg, #064e3b, #1e293b); border:1px solid #10b981; border-radius:16px; padding:14px 16px; margin-bottom:14px;">
+            <span class="badge-tag badge-green" style="margin-bottom:4px;">SÃO LOURENÇO - MG</span>
+            <h2 style="font-size:1.15rem; font-weight:800; color:#f8fafc;">Motoristas e Proximidade</h2>
             <p style="font-size:0.78rem; color:#a7f3d0; margin-top:2px;">
-              Veja a foto do motorista, veículo, quantas vagas disponíveis no carro e endereço de saída em São Lourenço!
+              Encontre o motorista mais perto de você em São Lourenço pelo endereço e bairro onde ele mora!
             </p>
           </div>
 
-          ${motoristas.length === 0 ? `
-            <div class="card" style="text-align:center; padding:24px; color:#94a3b8;">
-              <p>Nenhum motorista voluntário cadastrado ainda.</p>
-              <button class="btn btn-success btn-sm" style="margin:12px auto 0 auto;" onclick="setTab('cadastro')">
-                ➕ Cadastrar Primeiro Motorista
+          <!-- SELETOR DE LOCALIZAÇÃO DO USUÁRIO (PARA VER QUEM ESTÁ MAIS PERTO) -->
+          <div style="background:#0f172a; border:1px solid #334155; border-radius:14px; padding:12px; margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <label style="font-size:0.8rem; font-weight:700; color:#60a5fa; display:flex; align-items:center; gap:5px;">
+                📍 Seu Bairro / Onde você está:
+              </label>
+              <span class="badge-tag badge-blue" style="font-size:0.68rem;">ORDENADO POR PROXIMIDADE</span>
+            </div>
+            <select class="form-select" onchange="setMeuBairro(this.value)" style="margin-bottom:8px; font-weight:700; background:#1e293b; border-color:#3b82f6; font-size:0.88rem;">
+              ${BAIRROS_SAO_LOURENCO.map(b => `<option value="${b}" ${b === state.meuBairroAtual ? 'selected' : ''}>${b === state.meuBairroAtual ? '📍 Meu Bairro: ' + b : b}</option>`).join('')}
+            </select>
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.75rem;">
+              <span style="color:#94a3b8;">Mais perto de: <strong style="color:#f8fafc;">${state.meuBairroAtual}</strong></span>
+              <button class="btn btn-sm ${state.filtroApenasMeuBairro ? 'btn-primary' : 'btn-outline'}" onclick="toggleFiltroMeuBairro()" style="padding:4px 9px; font-size:0.72rem;">
+                ${state.filtroApenasMeuBairro ? '✓ Só Meu Bairro' : '🔍 Filtrar Só Meu Bairro'}
               </button>
             </div>
-          ` : motoristas.map(m => {
+          </div>
+
+          ${listaMotoristas.length === 0 ? `
+            <div class="card" style="text-align:center; padding:24px; color:#94a3b8;">
+              <p>Nenhum motorista encontrado ${state.filtroApenasMeuBairro ? 'no bairro ' + state.meuBairroAtual : 'cadastrado ainda'}.</p>
+              ${state.filtroApenasMeuBairro ? `
+                <button class="btn btn-outline btn-sm" style="margin:10px auto 0 auto;" onclick="toggleFiltroMeuBairro()">
+                  Ver Motoristas de Outros Bairros Próximos
+                </button>
+              ` : `
+                <button class="btn btn-success btn-sm" style="margin:12px auto 0 auto;" onclick="setTab('cadastro')">
+                  ➕ Cadastrar Primeiro Motorista
+                </button>
+              `}
+            </div>
+          ` : listaMotoristas.map(m => {
             const nome = m.nome || 'Motorista';
             const zap = m.whatsapp || '';
             const bairro = m.bairro || 'Centro (São Lourenço)';
@@ -461,21 +570,31 @@
             const vagas = m.vagasTotal || 4;
             const hora = m.horarioSaida || '18:50';
             const foto = m.fotoUrl;
+            const precisaCarona = m.precisaCaronaHoje === true;
+
+            const dist = calcularDistanciaKm(state.meuBairroAtual, bairro);
+            const mesmoBairro = dist <= 0.25 || bairro === state.meuBairroAtual;
 
             return `
-              <div class="card" style="border:2px solid #10b981; margin-bottom:14px;">
-                <div style="display:flex; gap:12px; align-items:flex-start;">
+              <div class="card" style="border:2px solid ${precisaCarona ? '#ef4444' : (mesmoBairro ? '#10b981' : '#334155')}; margin-bottom:14px; position:relative; overflow:hidden;">
+                ${mesmoBairro ? `
+                  <div style="background:#059669; color:#fff; font-size:0.7rem; font-weight:800; padding:3px 10px; position:absolute; top:0; right:0; border-bottom-left-radius:10px;">
+                    ⭐ MAIS PERTO DE VOCÊ (MESMO BAIRRO)
+                  </div>
+                ` : ''}
+
+                <div style="display:flex; gap:12px; align-items:flex-start; margin-top:${mesmoBairro ? '8px' : '0'};">
                   ${foto ? `
-                    <img src="${foto}" class="driver-avatar-img" alt="${nome}" />
+                    <img src="${foto}" class="driver-avatar-img" alt="${nome}" style="border-color:${precisaCarona ? '#ef4444' : (mesmoBairro ? '#10b981' : '#3b82f6')};" />
                   ` : `
-                    <div class="user-avatar-placeholder" style="border:2px solid #10b981;">🚗</div>
+                    <div class="user-avatar-placeholder" style="border:2px solid ${precisaCarona ? '#ef4444' : '#10b981'};">🚗</div>
                   `}
 
                   <div style="flex:1;">
                     <div style="display:flex; justify-content:space-between; align-items:flex-start;">
                       <strong style="font-size:1.05rem; color:#f8fafc;">${nome}</strong>
-                      <span class="badge-tag badge-green" style="font-size:0.75rem;">
-                        🚗 ${vagas} Vagas no Carro
+                      <span class="badge-tag ${mesmoBairro ? 'badge-green' : 'badge-yellow'}" style="font-size:0.73rem;">
+                        ${mesmoBairro ? '🟢 No seu Bairro' : `📍 ~${dist} km de você`}
                       </span>
                     </div>
 
@@ -483,12 +602,14 @@
                       🚙 ${veiculo}
                     </div>
 
-                    <div style="color:#60a5fa; font-size:0.8rem; margin-top:2px;">
-                      📍 Saída: <strong>${bairro}</strong> às <strong>${hora}</strong>
-                    </div>
-
-                    <div style="color:#cbd5e1; font-size:0.78rem; margin-top:4px; background:#0f172a; padding:6px 8px; border-radius:8px;">
-                      🏠 <strong>Endereço de Saída:</strong> ${endereco}
+                    <!-- ENDEREÇO ONDE O MOTORISTA MORA E LOCAL DE SAÍDA -->
+                    <div style="color:#cbd5e1; font-size:0.79rem; margin-top:6px; background:#0f172a; padding:8px; border-radius:8px; border:1px solid #334155;">
+                      <div>🏠 <strong>Onde o motorista mora:</strong> <span style="color:#fde68a;">${endereco}</span></div>
+                      <div style="margin-top:2px;">📍 <strong>Bairro de residência/saída:</strong> <span style="color:#60a5fa; font-weight:700;">${bairro}</span></div>
+                      <div style="margin-top:2px; display:flex; justify-content:space-between;">
+                        <span>⏰ Saída prevista: <strong>${hora}</strong></span>
+                        <span style="color:#34d399; font-weight:700;">👥 ${vagas} Vagas</span>
+                      </div>
                     </div>
 
                     <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
@@ -499,27 +620,94 @@
                   </div>
                 </div>
 
-                <div style="border-top:1px solid #334155; padding-top:10px; margin-top:12px;">
-                  <button class="btn btn-success" style="padding:11px; font-size:0.85rem;" onclick="avisarMotoristaIndoBuscar('Passageiros do Bairro ${bairro}', '${endereco}', '${nome}')">
-                    🚗💨 Avisar Passageiros que Estou Indo (Ficar no Ponto Já!)
-                  </button>
-                </div>
+                <!-- SE O MOTORISTA PRECISAR DE CARONA HOJE -->
+                ${precisaCarona ? `
+                  <div style="background:rgba(239, 68, 68, 0.15); border:1px solid #ef4444; border-radius:10px; padding:8px 10px; margin-top:10px;">
+                    <span style="color:#fca5a5; font-size:0.78rem; font-weight:800; display:block;">
+                      🙋🚨 STATUS: HOJE PRECISA DE CARONA (Sem carro hoje)
+                    </span>
+                    <p style="color:#cbd5e1; font-size:0.74rem; margin:2px 0 6px 0;">
+                      Este motorista está a pé hoje e foi adicionado à lista de passageiros em São Lourenço para um vizinho dar carona a ele!
+                    </p>
+                    <button class="btn btn-outline btn-sm" style="width:100%; border-color:#10b981; color:#6ee7b7; font-size:0.75rem;" onclick="alternarPrecisoCaronaHoje('${m.id}', false)">
+                      ↩️ Voltar a Oferecer Carona (Carro Rodando)
+                    </button>
+                  </div>
+                ` : `
+                  <div style="border-top:1px solid #334155; padding-top:10px; margin-top:12px; display:flex; flex-direction:column; gap:8px;">
+                    <button class="btn btn-success" style="padding:11px; font-size:0.85rem;" onclick="avisarMotoristaIndoBuscar('Passageiros do Bairro ${bairro}', '${endereco}', '${nome}')">
+                      🚗💨 Avisar Passageiros que Estou Indo (Ficar no Ponto Já!)
+                    </button>
+                    <!-- BOTÃO PARA O MOTORISTA MARCAR QUE HOJE PRECISA DE CARONA -->
+                    <button class="btn btn-warning btn-sm" onclick="alternarPrecisoCaronaHoje('${m.id}', true)" style="font-size:0.77rem; padding:8px;">
+                      🔄 Sou motorista mas "Hoje preciso de carona!"
+                    </button>
+                  </div>
+                `}
               </div>
             `;
           }).join('')}
         `;
       } else if (state.currentTab === 'passageiros') {
-        // 2. ABA DE PASSAGEIROS: MOSTRA FOTO, QUANTIDADE DE PESSOAS, ACOMPANHANTES E ENDEREÇO
+        // 2. ABA DE PASSAGEIROS: MOSTRA FOTO, QUANTIDADE DE PESSOAS, ACOMPANHANTES, ENDEREÇO E MOTORISTAS QUE HOJE PRECISAM DE CARONA
+        const motoristasPrecisandoCarona = motoristas.filter(m => m.precisaCaronaHoje === true);
+        
+        let listaPassageiros = [...passageiros];
+        listaPassageiros.sort((a, b) => {
+          const dA = calcularDistanciaKm(state.meuBairroAtual, a.bairro);
+          const dB = calcularDistanciaKm(state.meuBairroAtual, b.bairro);
+          return dA - dB;
+        });
+
         html += `
-          <div style="background:linear-gradient(135deg, #1e3a8a, #0f172a); border:1px solid #3b82f6; border-radius:16px; padding:14px 16px; margin-bottom:16px;">
+          <div style="background:linear-gradient(135deg, #1e3a8a, #0f172a); border:1px solid #3b82f6; border-radius:16px; padding:14px 16px; margin-bottom:14px;">
             <span class="badge-tag badge-blue" style="margin-bottom:4px;">PASSAGEIROS - SÃO LOURENÇO MG</span>
             <h2 style="font-size:1.15rem; font-weight:800; color:#f8fafc;">Passageiros nos Bairros</h2>
             <p style="font-size:0.78rem; color:#bfdbfe; margin-top:2px;">
-              Foto do participante, quantas pessoas vão com ele, endereço completo e ponto de referência.
+              Veja quem precisa de carona mais perto da sua rota em São Lourenço - MG!
             </p>
           </div>
 
-          ${passageiros.map(u => {
+          <!-- MOTORISTAS QUE HOJE PRECISARAM DE CARONA -->
+          ${motoristasPrecisandoCarona.length > 0 ? `
+            <div style="margin-bottom:16px;">
+              <span class="badge-tag badge-red" style="margin-bottom:6px; font-size:0.72rem; padding:4px 8px;">
+                🚗🙋 MOTORISTAS QUE HOJE PRECISAM DE CARONA (${motoristasPrecisandoCarona.length})
+              </span>
+              ${motoristasPrecisandoCarona.map(mc => {
+                const distM = calcularDistanciaKm(state.meuBairroAtual, mc.bairro);
+                return `
+                  <div class="card" style="border:2px dashed #f59e0b; background:#1e1b4b; margin-bottom:10px;">
+                    <div style="display:flex; gap:10px; align-items:flex-start;">
+                      ${mc.fotoUrl ? `
+                        <img src="${mc.fotoUrl}" class="driver-avatar-img" style="border-color:#f59e0b;" alt="${mc.nome}" />
+                      ` : `
+                        <div class="user-avatar-placeholder" style="border:2px solid #f59e0b;">🚗</div>
+                      `}
+                      <div style="flex:1;">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                          <strong style="font-size:0.98rem; color:#fde68a;">${mc.nome}</strong>
+                          <span class="badge-tag badge-yellow" style="font-size:0.7rem;">Motorista a pé hoje</span>
+                        </div>
+                        <div style="color:#cbd5e1; font-size:0.78rem; margin-top:2px;">
+                          📍 Mora no bairro: <strong style="color:#60a5fa;">${mc.bairro}</strong> (~${distM} km de você)
+                        </div>
+                        <div style="color:#cbd5e1; font-size:0.76rem; background:#0f172a; padding:6px; border-radius:6px; margin-top:4px;">
+                          🏠 <strong>Ponto/Endereço:</strong> ${mc.enderecoCompleto}
+                        </div>
+                      </div>
+                    </div>
+                    <button class="btn btn-success" style="margin-top:10px; padding:10px; font-size:0.84rem;" onclick="avisarMotoristaIndoBuscar('${mc.nome.replace(/'/g, "\\'")}', '${mc.enderecoCompleto.replace(/'/g, "\\'")}', 'Motorista Vizinho')">
+                      🚗💨 Avisar que Vou te Buscar no seu Bairro!
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
+
+          <!-- LISTA DOS PASSAGEIROS -->
+          ${listaPassageiros.map(u => {
             const nome = u.nome || 'Participante';
             const zap = u.whatsapp || '';
             const bairro = u.bairro || 'São Lourenço';
@@ -527,9 +715,11 @@
             const qtd = u.qtdPessoas || 1;
             const acompanhantes = u.nomesAcompanhantes ? `• Acompanhantes: ${u.nomesAcompanhantes}` : '';
             const foto = u.fotoUrl;
+            const dist = calcularDistanciaKm(state.meuBairroAtual, bairro);
+            const mesmoBairro = dist <= 0.25 || bairro === state.meuBairroAtual;
 
             return `
-              <div class="card" style="border:1px solid #334155; margin-bottom:14px;">
+              <div class="card" style="border:1px solid ${mesmoBairro ? '#3b82f6' : '#334155'}; margin-bottom:14px;">
                 <div style="display:flex; gap:12px; align-items:flex-start;">
                   ${foto ? `
                     <img src="${foto}" class="user-avatar-img" alt="${nome}" />
@@ -540,13 +730,13 @@
                   <div style="flex:1;">
                     <div style="display:flex; justify-content:space-between; align-items:flex-start;">
                       <strong style="font-size:1rem; color:#f8fafc;">${nome}</strong>
-                      <span class="badge-tag badge-blue" style="font-size:0.75rem;">
-                        👥 ${qtd} ${qtd === 1 ? 'Pessoa' : 'Pessoas'}
+                      <span class="badge-tag ${mesmoBairro ? 'badge-green' : 'badge-blue'}" style="font-size:0.72rem;">
+                        ${mesmoBairro ? '🟢 No seu Bairro' : `~${dist} km`}
                       </span>
                     </div>
 
                     <div style="color:#60a5fa; font-size:0.82rem; margin-top:2px;">
-                      📍 Bairro: <strong>${bairro}</strong>
+                      📍 Bairro: <strong>${bairro}</strong> • 👥 ${qtd} ${qtd === 1 ? 'Pessoa' : 'Pessoas'}
                     </div>
 
                     ${acompanhantes ? `
