@@ -6,30 +6,20 @@
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>Carona da Comunidade</title>
-  <!-- Google Fonts & Tailwind CDN -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <!-- React, ReactDOM, Babel & Lucide Icons via CDN para funcionar direto sem precisar de build -->
-  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-  <link rel="stylesheet" href="/src/styles/app.css">
   <style>
-    /* Estilos inline de fallback para funcionar perfeitamente mesmo abrindo via file:/// */
     @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
     :root {
       --primary: #2563eb;
-      --bg-dark: #0f172a;
+      --bg-dark: #0b1120;
       --bg-card: #1e293b;
       --border: #334155;
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; -webkit-tap-highlight-color: transparent; }
-    body { background-color: var(--bg-dark); color: var(--text-main); min-height: 100vh; display: flex; justify-content: center; }
-    #root { width: 100%; max-width: 480px; min-height: 100vh; background-color: #0b1120; display: flex; flex-direction: column; position: relative; box-shadow: 0 0 50px rgba(0,0,0,0.8); }
-    .app-header { position: sticky; top: 0; z-index: 40; background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background-color: #030712; color: var(--text-main); min-height: 100vh; display: flex; justify-content: center; overflow-x: hidden; }
+    #app-container { width: 100%; max-width: 480px; min-height: 100vh; background-color: var(--bg-dark); display: flex; flex-direction: column; position: relative; box-shadow: 0 0 50px rgba(0,0,0,0.8); }
+    .app-header { position: sticky; top: 0; z-index: 40; background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; }
     .brand-title { font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 8px; color: #60a5fa; }
     .screen-content { flex: 1; padding: 18px 16px 80px 16px; overflow-y: auto; }
     .card { background: var(--bg-card); border-radius: 16px; padding: 16px; border: 1px solid var(--border); margin-bottom: 14px; box-shadow: 0 8px 20px rgba(0,0,0,0.3); }
@@ -61,33 +51,26 @@
   </style>
 </head>
 <body>
-  <div id="root">
-    <div style="padding: 40px 20px; text-align: center; color: #94a3b8;">
-      <h2 style="color: #60a5fa; margin-bottom: 10px;">Carregando Carona da Comunidade...</h2>
-      <p>Iniciando o aplicativo no seu dispositivo.</p>
-    </div>
-  </div>
+  <div id="app-container"></div>
 
-  <script type="text/babel">
-    const { useState, useEffect } = React;
-
-    // Sintetizador de Áudio e Alarme Sonoro
-    class AudioAlertEngine {
+  <script>
+    // Sintetizador Sonoro de Alarme para o Celular
+    class AudioAlarm {
       constructor() {
         this.ctx = null;
         this.interval = null;
-        this.playing = false;
+        this.isPlaying = false;
       }
       play() {
-        if (this.playing) return;
-        this.playing = true;
+        if (this.isPlaying) return;
+        this.isPlaying = true;
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!this.ctx && AudioCtx) this.ctx = new AudioCtx();
         if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
         if ('vibrate' in navigator) navigator.vibrate([400, 200, 400, 200, 800]);
 
         const beep = () => {
-          if (!this.playing || !this.ctx) return;
+          if (!this.isPlaying || !this.ctx) return;
           try {
             const now = this.ctx.currentTime;
             const osc = this.ctx.createOscillator();
@@ -107,15 +90,15 @@
         this.interval = setInterval(beep, 1000);
       }
       stop() {
-        this.playing = false;
+        this.isPlaying = false;
         if (this.interval) clearInterval(this.interval);
         if ('vibrate' in navigator) navigator.vibrate(0);
       }
     }
-    const audioAlert = new AudioAlertEngine();
+    const alarm = new AudioAlarm();
 
-    // Dados Iniciais e Persistência
-    const INITIAL_BAIRROS = ["Centro", "Jardim América", "Vila Nova", "Parque das Flores", "Bela Vista", "Planalto", "Santa Rita"];
+    // Dados Iniciais e Banco de Dados Local
+    const BAIRROS = ["Centro", "Jardim América", "Vila Nova", "Parque das Flores", "Bela Vista", "Planalto", "Santa Rita"];
     const INITIAL_USERS = [
       { id: "usr_admin", nome: "Administrador Geral", whatsapp: "11999990001", senha: "admin", bairro: "Centro", tipoPerfil: "admin", status: "aprovado", papelPadrao: "motorista" },
       { id: "usr_mot", nome: "Carlos Eduardo (Motorista)", whatsapp: "11988881111", senha: "123", bairro: "Jardim América", tipoPerfil: "participante", status: "aprovado", papelPadrao: "motorista", veiculo: "Onix Prata - ABC1234", vagas: 4 },
@@ -124,8 +107,8 @@
       { id: "usr_pend", nome: "Fernanda Lima (Pendente)", whatsapp: "11955554444", senha: "123", bairro: "Parque das Flores", tipoPerfil: "participante", status: "pendente", papelPadrao: "passageiro" }
     ];
     const INITIAL_EVENTS = [
-      { id: "evt_1", titulo: "Encontro Geral da Comunidade", descricao: "Reunião mensal com todos os grupos.", data: "2026-11-23", horario: "19:30", local: "Sede Central - Rua das Palmeiras, 100", status: "agendado" },
-      { id: "evt_2", titulo: "Ação Comunitária e Social", descricao: "Arrecadação e distribuição de alimentos.", data: "2026-11-28", horario: "08:30", local: "Ginásio Comunitário - Bairro Planalto", status: "agendado" }
+      { id: "evt_1", titulo: "Encontro Geral da Comunidade", descricao: "Reunião mensal com todos os grupos.", data: "2026-11-23", horario: "19:30", local: "Sede Central - Rua das Palmeiras, 100" },
+      { id: "evt_2", titulo: "Ação Comunitária e Social", descricao: "Arrecadação e distribuição de alimentos.", data: "2026-11-28", horario: "08:30", local: "Ginásio Comunitário - Bairro Planalto" }
     ];
     const INITIAL_OFFERS = [
       { id: "ofr_1", eventoId: "evt_1", motoristaId: "usr_mot", motoristaNome: "Carlos Eduardo", motoristaWhatsapp: "11988881111", veiculo: "Onix Prata - ABC1234", bairroSaida: "Jardim América", bairrosAtendidos: ["Jardim América", "Centro"], vagasTotal: 4, vagasDisponiveis: 3, horarioSaida: "18:50", passageirosConfirmados: [{ participanteId: "usr_pas1", nome: "Mariana Souza", whatsapp: "11977772222", bairro: "Jardim América", pontoEncontro: "Em frente à Padaria" }] }
@@ -134,640 +117,635 @@
       { id: "req_1", eventoId: "evt_1", participanteId: "usr_pas2", participanteNome: "Lucas Pereira", participanteWhatsapp: "11966663333", bairro: "Vila Nova", pontoEncontro: "Praça Matriz", observacoes: "Sozinho, pronto às 18:40", status: "esperando" }
     ];
 
-    function App() {
-      const [users, setUsers] = useState(() => JSON.parse(localStorage.getItem('carona_users') || JSON.stringify(INITIAL_USERS)));
-      const [events, setEvents] = useState(() => JSON.parse(localStorage.getItem('carona_events') || JSON.stringify(INITIAL_EVENTS)));
-      const [offers, setOffers] = useState(() => JSON.parse(localStorage.getItem('carona_offers') || JSON.stringify(INITIAL_OFFERS)));
-      const [requests, setRequests] = useState(() => JSON.parse(localStorage.getItem('carona_requests') || JSON.stringify(INITIAL_REQUESTS)));
-      const [alerts, setAlerts] = useState(() => JSON.parse(localStorage.getItem('carona_alerts') || '[]'));
-      const [currentUser, setCurrentUser] = useState(() => JSON.parse(localStorage.getItem('carona_session') || 'null'));
-      const [authScreen, setAuthScreen] = useState('login'); // 'login' | 'register'
-      const [activeAlarm, setActiveAlarm] = useState(null);
+    // Estado da Aplicação
+    const state = {
+      users: JSON.parse(localStorage.getItem('carona_users') || JSON.stringify(INITIAL_USERS)),
+      events: JSON.parse(localStorage.getItem('carona_events') || JSON.stringify(INITIAL_EVENTS)),
+      offers: JSON.parse(localStorage.getItem('carona_offers') || JSON.stringify(INITIAL_OFFERS)),
+      requests: JSON.parse(localStorage.getItem('carona_requests') || JSON.stringify(INITIAL_REQUESTS)),
+      currentUser: JSON.parse(localStorage.getItem('carona_session') || 'null'),
+      authScreen: 'login', // 'login' | 'register'
+      adminTab: 'approval', // 'approval' | 'events' | 'broadcast'
+      participantMode: 'passageiro', // 'passageiro' | 'motorista'
+      selectedEventId: 'evt_1',
+      activeAlarm: null
+    };
 
-      // Salva no LocalStorage
-      useEffect(() => { localStorage.setItem('carona_users', JSON.stringify(users)); }, [users]);
-      useEffect(() => { localStorage.setItem('carona_events', JSON.stringify(events)); }, [events]);
-      useEffect(() => { localStorage.setItem('carona_offers', JSON.stringify(offers)); }, [offers]);
-      useEffect(() => { localStorage.setItem('carona_requests', JSON.stringify(requests)); }, [requests]);
-      useEffect(() => { localStorage.setItem('carona_alerts', JSON.stringify(alerts)); }, [alerts]);
-      useEffect(() => {
-        if (currentUser) localStorage.setItem('carona_session', JSON.stringify(currentUser));
-        else localStorage.removeItem('carona_session');
-      }, [currentUser]);
-
-      // Login
-      const handleLogin = (whatsapp, senha) => {
-        const clean = whatsapp.replace(/\D/g, '');
-        const found = users.find(u => u.whatsapp.replace(/\D/g, '') === clean);
-        if (!found) { alert('Nenhum cadastro encontrado com este WhatsApp.'); return; }
-        if (found.senha !== senha) { alert('Senha incorreta.'); return; }
-        setCurrentUser(found);
-      };
-
-      // Cadastro
-      const handleRegister = (dados) => {
-        const clean = dados.whatsapp.replace(/\D/g, '');
-        if (clean.length < 10) { alert('Digite o WhatsApp com DDD.'); return; }
-        if (users.find(u => u.whatsapp.replace(/\D/g, '') === clean)) { alert('Este WhatsApp já está cadastrado.'); return; }
-        const newUser = {
-          id: 'usr_' + Date.now(),
-          nome: dados.nome,
-          whatsapp: clean,
-          senha: dados.senha,
-          bairro: dados.bairro,
-          tipoPerfil: 'participante',
-          status: 'pendente', // Obrigatório começar pendente até o administrador aprovar
-          papelPadrao: dados.papelPadrao || 'passageiro'
-        };
-        const updated = [...users, newUser];
-        setUsers(updated);
-        setCurrentUser(newUser);
-      };
-
-      // Disparador de Alarme Sonoro
-      const triggerAlarm = (titulo, mensagem) => {
-        audioAlert.play();
-        setActiveAlarm({ titulo, mensagem });
-        const newAlt = { id: 'alt_' + Date.now(), titulo, mensagem, data: new Date().toISOString() };
-        setAlerts([newAlt, ...alerts]);
-      };
-
-      const dismissAlarm = () => {
-        audioAlert.stop();
-        setActiveAlarm(null);
-      };
-
-      return (
-        <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-          {/* Header Superior */}
-          <header className="app-header">
-            <div className="brand-title">
-              <span>🚗 CaronaComunidade</span>
-            </div>
-            {currentUser && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <button
-                  onClick={() => triggerAlarm("Alerta Sonoro de Teste", "Seu celular está configurado! Quando a liderança postar uma data, o alarme tocará assim.")}
-                  title="Testar alarme sonoro"
-                  style={{ background: 'rgba(239,68,68,0.2)', border: '1px solid #ef4444', color: '#fca5a5', borderRadius: '50%', width: 34, height: 34, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem' }}
-                >
-                  🔔
-                </button>
-                <span className={`badge-tag ${currentUser.tipoPerfil === 'admin' ? 'badge-yellow' : 'badge-blue'}`}>
-                  {currentUser.tipoPerfil === 'admin' ? 'Admin' : currentUser.bairro}
-                </span>
-                <button
-                  onClick={() => setCurrentUser(null)}
-                  style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '0.85rem' }}
-                >
-                  Sair
-                </button>
-              </div>
-            )}
-          </header>
-
-          {/* Modal de Alerta Sonoro Trocando */}
-          {activeAlarm && (
-            <div className="alarm-overlay">
-              <div className="alarm-card">
-                <div style={{ fontSize: '3rem', marginBottom: 12 }}>🔔</div>
-                <span className="badge-tag badge-red" style={{ marginBottom: 12 }}>ALERTA DA LIDERANÇA TOCANDO</span>
-                <h2 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#f8fafc', marginBottom: 8 }}>{activeAlarm.titulo}</h2>
-                <p style={{ color: '#cbd5e1', fontSize: '0.9rem', marginBottom: 20 }}>{activeAlarm.mensagem}</p>
-                <button className="btn btn-danger" onClick={dismissAlarm}>
-                  🔕 Parar Toque e Confirmar Ciente
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Telas */}
-          {!currentUser ? (
-            authScreen === 'login' ? (
-              <LoginView onLogin={handleLogin} onGoRegister={() => setAuthScreen('register')} />
-            ) : (
-              <RegisterView onRegister={handleRegister} onGoLogin={() => setAuthScreen('login')} />
-            )
-          ) : currentUser.status === 'pendente' ? (
-            <PendingView user={currentUser} onLogout={() => setCurrentUser(null)} />
-          ) : currentUser.tipoPerfil === 'admin' ? (
-            <AdminView
-              users={users}
-              events={events}
-              offers={offers}
-              requests={requests}
-              alerts={alerts}
-              onApprove={(id) => {
-                const u = users.map(x => x.id === id ? { ...x, status: 'aprovado' } : x);
-                setUsers(u);
-              }}
-              onReject={(id) => {
-                const u = users.map(x => x.id === id ? { ...x, status: 'rejeitado' } : x);
-                setUsers(u);
-              }}
-              onCreateEvent={(ev) => setEvents([ev, ...events])}
-              onBroadcast={(tit, msg) => triggerAlarm(tit, msg)}
-            />
-          ) : (
-            <ParticipantView
-              user={currentUser}
-              events={events}
-              offers={offers}
-              requests={requests}
-              alerts={alerts}
-              onCreateOffer={(o) => setOffers([o, ...offers.filter(x => !(x.eventoId === o.eventoId && x.motoristaId === o.motoristaId))])}
-              onRequestRide={(r) => setRequests([r, ...requests])}
-              onAcceptPassenger={(offerId, reqId) => {
-                const off = offers.find(o => o.id === offerId);
-                const req = requests.find(r => r.id === reqId);
-                if (!off || !req) return;
-                req.status = 'atendido';
-                req.motoristaNome = off.motoristaNome;
-                req.caronaOfertaId = off.id;
-                off.passageirosConfirmados.push({
-                  participanteId: req.participanteId,
-                  nome: req.participanteNome,
-                  whatsapp: req.participanteWhatsapp,
-                  bairro: req.bairro,
-                  pontoEncontro: req.pontoEncontro
-                });
-                off.vagasDisponiveis = Math.max(0, off.vagasDisponiveis - 1);
-                setOffers([...offers]);
-                setRequests([...requests]);
-                triggerAlarm("Carona Confirmada!", `${off.motoristaNome} aceitou buscar ${req.participanteNome}!`);
-              }}
-            />
-          )}
-        </div>
-      );
+    function saveState() {
+      localStorage.setItem('carona_users', JSON.stringify(state.users));
+      localStorage.setItem('carona_events', JSON.stringify(state.events));
+      localStorage.setItem('carona_offers', JSON.stringify(state.offers));
+      localStorage.setItem('carona_requests', JSON.stringify(state.requests));
+      if (state.currentUser) localStorage.setItem('carona_session', JSON.stringify(state.currentUser));
+      else localStorage.removeItem('carona_session');
     }
 
-    // Tela de Login
-    function LoginView({ onLogin, onGoRegister }) {
-      const [zap, setZap] = useState('');
-      const [pwd, setPwd] = useState('');
-
-      return (
-        <div className="screen-content" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-          <div style={{ textAlign: 'center', marginBottom: 24 }}>
-            <div style={{ fontSize: '3rem', marginBottom: 8 }}>🚗</div>
-            <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#f8fafc' }}>Carona da Comunidade</h1>
-            <p style={{ color: '#94a3b8', fontSize: '0.88rem' }}>Sem grupos de WhatsApp: caronas organizadas por bairros</p>
-          </div>
-
-          <div className="card">
-            <form onSubmit={(e) => { e.preventDefault(); onLogin(zap, pwd); }}>
-              <div className="form-group">
-                <label className="form-label">Número do WhatsApp (com DDD)</label>
-                <input type="tel" className="form-input" placeholder="(11) 98888-1111" value={zap} onChange={e => setZap(e.target.value)} required />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Sua Senha</label>
-                <input type="password" className="form-input" placeholder="Digite sua senha" value={pwd} onChange={e => setPwd(e.target.value)} required />
-              </div>
-              <button type="submit" className="btn btn-primary" style={{ marginTop: 6 }}>Entrar no Aplicativo</button>
-            </form>
-            <div style={{ marginTop: 14, textAlign: 'center' }}>
-              <button type="button" className="btn btn-outline" onClick={onGoRegister}>Não tem conta? Cadastrar-se</button>
-            </div>
-          </div>
-
-          {/* Atalhos para testar */}
-          <div style={{ background: '#111827', padding: 12, borderRadius: 12, border: '1px dashed #374151' }}>
-            <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#9ca3af', marginBottom: 6 }}>Acesso Rápido para Testar:</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-              <button type="button" onClick={() => { setZap('11999990001'); setPwd('admin'); }} style={{ background: '#1e293b', border: '1px solid #f59e0b', color: '#fde68a', padding: '6px', borderRadius: 8, fontSize: '0.75rem', cursor: 'pointer' }}>👑 Admin (Aprovar/Avisos)</button>
-              <button type="button" onClick={() => { setZap('11988881111'); setPwd('123'); }} style={{ background: '#1e293b', border: '1px solid #10b981', color: '#6ee7b7', padding: '6px', borderRadius: 8, fontSize: '0.75rem', cursor: 'pointer' }}>🚗 Motorista Voluntário</button>
-              <button type="button" onClick={() => { setZap('11966663333'); setPwd('123'); }} style={{ background: '#1e293b', border: '1px solid #3b82f6', color: '#93c5fd', padding: '6px', borderRadius: 8, fontSize: '0.75rem', cursor: 'pointer' }}>🙋 Preciso de Carona</button>
-              <button type="button" onClick={() => { setZap('11955554444'); setPwd('123'); }} style={{ background: '#1e293b', border: '1px solid #ef4444', color: '#fca5a5', padding: '6px', borderRadius: 8, fontSize: '0.75rem', cursor: 'pointer' }}>⏳ Cadastro Pendente</button>
-            </div>
-          </div>
-        </div>
-      );
+    function triggerAlarm(titulo, mensagem) {
+      alarm.play();
+      state.activeAlarm = { titulo, mensagem };
+      render();
     }
 
-    // Tela de Cadastro
-    function RegisterView({ onRegister, onGoLogin }) {
-      const [nome, setNome] = useState('');
-      const [zap, setZap] = useState('');
-      const [pwd, setPwd] = useState('');
-      const [bairro, setBairro] = useState('Jardim América');
-      const [papel, setPapel] = useState('passageiro');
-
-      return (
-        <div className="screen-content">
-          <button onClick={onGoLogin} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', marginBottom: 14 }}>← Voltar para o Login</button>
-          <h2 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: 4 }}>Cadastro de Participante</h2>
-          <p style={{ color: '#94a3b8', fontSize: '0.85rem', marginBottom: 16 }}>Após o cadastro, o administrador com senha irá aprovar seu acesso.</p>
-
-          <div className="card">
-            <form onSubmit={(e) => { e.preventDefault(); onRegister({ nome, whatsapp: zap, senha: pwd, bairro, papelPadrao: papel }); }}>
-              <div className="form-group">
-                <label className="form-label">Nome Completo</label>
-                <input type="text" className="form-input" placeholder="Seu nome" value={nome} onChange={e => setNome(e.target.value)} required />
-              </div>
-              <div className="form-group">
-                <label className="form-label">WhatsApp (com DDD)</label>
-                <input type="tel" className="form-input" placeholder="(11) 98765-4321" value={zap} onChange={e => setZap(e.target.value)} required />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Crie uma Senha</label>
-                <input type="password" className="form-input" placeholder="Mínimo 3 caracteres" value={pwd} onChange={e => setPwd(e.target.value)} required />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Seu Bairro / Região</label>
-                <select className="form-select" value={bairro} onChange={e => setBairro(e.target.value)}>
-                  {INITIAL_BAIRROS.map(b => <option key={b} value={b}>{b}</option>)}
-                </select>
-              </div>
-              <div className="form-group">
-                <label className="form-label">Principal Participação</label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  <button type="button" onClick={() => setPapel('passageiro')} style={{ padding: 10, borderRadius: 10, border: papel === 'passageiro' ? '2px solid #3b82f6' : '1px solid #334155', background: papel === 'passageiro' ? '#1e3a8a' : '#0f172a', color: '#fff', cursor: 'pointer', fontWeight: 700 }}>🙋 Preciso Carona</button>
-                  <button type="button" onClick={() => setPapel('motorista')} style={{ padding: 10, borderRadius: 10, border: papel === 'motorista' ? '2px solid #10b981' : '1px solid #334155', background: papel === 'motorista' ? '#064e3b' : '#0f172a', color: '#fff', cursor: 'pointer', fontWeight: 700 }}>🚗 Motorista Voluntário</button>
-                </div>
-              </div>
-              <div style={{ background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.3)', padding: 10, borderRadius: 8, fontSize: '0.78rem', color: '#fde68a', marginBottom: 14 }}>
-                🔒 <strong>Segurança do Grupo:</strong> O administrador aprovará seu cadastro antes de liberar o acesso.
-              </div>
-              <button type="submit" className="btn btn-primary">Concluir Cadastro</button>
-            </form>
-          </div>
-        </div>
-      );
+    function dismissAlarm() {
+      alarm.stop();
+      state.activeAlarm = null;
+      render();
     }
 
-    // Tela de Espera de Aprovação
-    function PendingView({ user, onLogout }) {
-      return (
-        <div className="screen-content" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'center' }}>
-          <div style={{ fontSize: '3.5rem', marginBottom: 14 }}>⏳</div>
-          <span className="badge-tag badge-yellow" style={{ margin: '0 auto 10px auto' }}>AGUARDANDO APROVAÇÃO</span>
-          <h2 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: 8 }}>Cadastro em Análise</h2>
-          <p style={{ color: '#94a3b8', fontSize: '0.9rem', lineHeight: 1.5, marginBottom: 20 }}>
-            Olá <strong>{user.nome}</strong>! Sua solicitação foi recebida. O administrador do grupo precisa aprovar o seu cadastro com a senha de gestão para que você possa participar das caronas.
-          </p>
-          <div className="card" style={{ textAlign: 'left', marginBottom: 20 }}>
-            <div style={{ fontSize: '0.85rem', color: '#cbd5e1' }}><strong>WhatsApp:</strong> {user.whatsapp}</div>
-            <div style={{ fontSize: '0.85rem', color: '#cbd5e1', marginTop: 4 }}><strong>Bairro:</strong> {user.bairro}</div>
-          </div>
-          <button className="btn btn-outline" onClick={onLogout}>Sair da Conta</button>
-        </div>
-      );
+    function quickLogin(zap, pwd) {
+      const clean = zap.replace(/\D/g, '');
+      const user = state.users.find(u => u.whatsapp.replace(/\D/g, '') === clean && u.senha === pwd);
+      if (user) {
+        state.currentUser = user;
+        state.participantMode = user.papelPadrao || 'passageiro';
+        saveState();
+        render();
+      }
     }
 
-    // Painel do Administrador
-    function AdminView({ users, events, offers, requests, alerts, onApprove, onReject, onCreateEvent, onBroadcast }) {
-      const [tab, setTab] = useState('approval');
-      const [titEvt, setTitEvt] = useState('');
-      const [dataEvt, setDataEvt] = useState('');
-      const [horaEvt, setHoraEvt] = useState('19:30');
-      const [localEvt, setLocalEvt] = useState('');
-      const [titAlerta, setTitAlerta] = useState('');
-      const [msgAlerta, setMsgAlerta] = useState('');
+    function render() {
+      const container = document.getElementById('app-container');
+      const user = state.currentUser;
 
-      const pendingUsers = users.filter(u => u.status === 'pendente' && u.tipoPerfil !== 'admin');
+      let html = '';
 
-      return (
-        <div className="screen-content">
-          <div style={{ background: 'linear-gradient(135deg, #78350f, #1e293b)', border: '1px solid #f59e0b', borderRadius: 16, padding: 16, marginBottom: 16 }}>
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc' }}>Painel da Liderança</h2>
-            <p style={{ fontSize: '0.8rem', color: '#fde68a' }}>Gestão de membros, datas e alertas sonoros</p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginTop: 12 }}>
-              <div style={{ background: 'rgba(0,0,0,0.4)', padding: 8, borderRadius: 8, textAlign: 'center' }}>
-                <div style={{ fontSize: '1.2rem', fontWeight: 800, color: pendingUsers.length > 0 ? '#ef4444' : '#10b981' }}>{pendingUsers.length}</div>
-                <div style={{ fontSize: '0.7rem', color: '#cbd5e1' }}>Pendentes</div>
-              </div>
-              <div style={{ background: 'rgba(0,0,0,0.4)', padding: 8, borderRadius: 8, textAlign: 'center' }}>
-                <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#60a5fa' }}>{events.length}</div>
-                <div style={{ fontSize: '0.7rem', color: '#cbd5e1' }}>Eventos</div>
-              </div>
-              <div style={{ background: 'rgba(0,0,0,0.4)', padding: 8, borderRadius: 8, textAlign: 'center' }}>
-                <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#34d399' }}>{offers.length}</div>
-                <div style={{ fontSize: '0.7rem', color: '#cbd5e1' }}>Caronas</div>
-              </div>
+      // Header
+      html += `
+        <header class="app-header">
+          <div class="brand-title">
+            <span>🚗 CaronaComunidade</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button onclick="triggerAlarm('Teste de Alarme Sonoro', 'O alarme do seu celular está funcionando! Quando a liderança postar uma data, seu celular tocará assim.')" style="background:rgba(239,68,68,0.2); border:1px solid #ef4444; color:#fca5a5; border-radius:50%; width:34px; height:34px; cursor:pointer; font-size:1.1rem; display:flex; align-items:center; justify-content:center;" title="Testar toque sonoro">🔔</button>
+            ${user ? `
+              <span class="badge-tag ${user.tipoPerfil === 'admin' ? 'badge-yellow' : 'badge-blue'}">${user.tipoPerfil === 'admin' ? 'Admin' : user.bairro}</span>
+              <button onclick="logout()" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:0.85rem;">Sair</button>
+            ` : ''}
+          </div>
+        </header>
+      `;
+
+      // Modal de Alarme Sonoro
+      if (state.activeAlarm) {
+        html += `
+          <div class="alarm-overlay">
+            <div class="alarm-card">
+              <div style="font-size:3rem; margin-bottom:12px;">🔔</div>
+              <span class="badge-tag badge-red" style="margin-bottom:12px;">ALERTA DA LIDERANÇA TOCANDO</span>
+              <h2 style="font-size:1.3rem; font-weight:800; color:#f8fafc; margin-bottom:8px;">${state.activeAlarm.titulo}</h2>
+              <p style="color:#cbd5e1; font-size:0.9rem; margin-bottom:20px; line-height:1.5;">${state.activeAlarm.mensagem}</p>
+              <button class="btn btn-danger" onclick="dismissAlarm()">🔕 Parar Toque e Confirmar Ciente</button>
             </div>
           </div>
+        `;
+      }
 
-          <div className="tabs-container">
-            <button className={`tab-btn ${tab === 'approval' ? 'active' : ''}`} onClick={() => setTab('approval')}>
-              Aprovar ({pendingUsers.length})
-            </button>
-            <button className={`tab-btn ${tab === 'events' ? 'active' : ''}`} onClick={() => setTab('events')}>
-              Eventos
-            </button>
-            <button className={`tab-btn ${tab === 'broadcast' ? 'active' : ''}`} onClick={() => setTab('broadcast')}>
-              Avisos Sonoros
-            </button>
-          </div>
+      // Conteúdo Principal
+      if (!user) {
+        // Telas de Login / Cadastro
+        if (state.authScreen === 'login') {
+          html += `
+            <div class="screen-content" style="display:flex; flex-direction:column; justify-content:center;">
+              <div style="text-align:center; margin-bottom:24px;">
+                <div style="font-size:3rem; margin-bottom:8px;">🚗</div>
+                <h1 style="font-size:1.6rem; font-weight:800; color:#f8fafc;">Carona da Comunidade</h1>
+                <p style="color:#94a3b8; fontSize:0.88rem;">Sem grupos de WhatsApp: caronas organizadas por bairros</p>
+              </div>
 
-          {tab === 'approval' && (
-            <div>
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 12 }}>Membros Aguardando Aprovação</h3>
-              {pendingUsers.length === 0 ? (
-                <div className="card" style={{ textAlign: 'center', padding: 24, color: '#94a3b8' }}>
-                  <p>Todos os cadastros foram aprovados!</p>
-                </div>
-              ) : (
-                pendingUsers.map(u => (
-                  <div key={u.id} className="card" style={{ borderLeft: '4px solid #f59e0b' }}>
-                    <div style={{ fontWeight: 700, fontSize: '1rem' }}>{u.nome}</div>
-                    <div style={{ color: '#60a5fa', fontSize: '0.85rem' }}>📍 Bairro: {u.bairro}</div>
-                    <div style={{ color: '#34d399', fontSize: '0.82rem', marginTop: 2 }}>📱 WhatsApp: {u.whatsapp}</div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12 }}>
-                      <button className="btn btn-success" onClick={() => onApprove(u.id)}>✓ Aprovar</button>
-                      <button className="btn btn-danger" onClick={() => onReject(u.id)}>✕ Recusar</button>
-                    </div>
+              <div class="card">
+                <form id="loginForm" onsubmit="handleLoginSubmit(event)">
+                  <div class="form-group">
+                    <label class="form-label">Número do WhatsApp (com DDD)</label>
+                    <input type="tel" id="loginZap" class="form-input" placeholder="(11) 98888-1111" required />
                   </div>
-                ))
-              )}
-            </div>
-          )}
-
-          {tab === 'events' && (
-            <div>
-              <div className="card">
-                <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 12, color: '#93c5fd' }}>Programar Nova Data / Evento</h3>
-                <form onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!titEvt || !dataEvt || !localEvt) return;
-                  onCreateEvent({ id: 'evt_' + Date.now(), titulo: titEvt, data: dataEvt, horario: horaEvt, local: localEvt });
-                  onBroadcast(`Novo Evento: ${titEvt}`, `Marcado para ${dataEvt} às ${horaEvt} no ${localEvt}. Organizem as caronas por bairros no app!`);
-                  setTitEvt(''); setDataEvt(''); setLocalEvt('');
-                }}>
-                  <div className="form-group">
-                    <label className="form-label">Nome do Evento</label>
-                    <input type="text" className="form-input" placeholder="Ex: Encontro Geral / Culto de Celebração" value={titEvt} onChange={e => setTitEvt(e.target.value)} required />
+                  <div class="form-group">
+                    <label class="form-label">Sua Senha</label>
+                    <input type="password" id="loginPwd" class="form-input" placeholder="Digite sua senha" required />
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                    <div className="form-group">
-                      <label className="form-label">Data</label>
-                      <input type="date" className="form-input" value={dataEvt} onChange={e => setDataEvt(e.target.value)} required />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Horário</label>
-                      <input type="time" className="form-input" value={horaEvt} onChange={e => setHoraEvt(e.target.value)} required />
-                    </div>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Local</label>
-                    <input type="text" className="form-input" placeholder="Ex: Sede Central - Rua das Palmeiras, 100" value={localEvt} onChange={e => setLocalEvt(e.target.value)} required />
-                  </div>
-                  <button type="submit" className="btn btn-primary">Salvar e Disparar Aviso Sonoro</button>
+                  <button type="submit" class="btn btn-primary" style="margin-top:6px;">Entrar no Aplicativo</button>
                 </form>
+                <div style="margin-top:14px; text-align:center;">
+                  <button type="button" class="btn btn-outline" onclick="goToRegister()">Não tem conta? Cadastrar-se</button>
+                </div>
               </div>
 
-              <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: '16px 0 8px 0' }}>Eventos Cadastrados</h3>
-              {events.map(ev => (
-                <div key={ev.id} className="card">
-                  <div style={{ fontWeight: 800, fontSize: '1.05rem' }}>{ev.titulo}</div>
-                  <div style={{ color: '#60a5fa', fontSize: '0.85rem', marginTop: 4 }}>📅 {ev.data} às {ev.horario}</div>
-                  <div style={{ color: '#cbd5e1', fontSize: '0.82rem' }}>📍 {ev.local}</div>
+              <div style="background:#111827; padding:12px; border-radius:12px; border:1px dashed #374151;">
+                <div style="font-size:0.78rem; font-weight:700; color:#9ca3af; margin-bottom:6px;">Acesso Rápido para Testar com 1 Clique:</div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+                  <button type="button" onclick="quickLogin('11999990001','admin')" style="background:#1e293b; border:1px solid #f59e0b; color:#fde68a; padding:6px; border-radius:8px; font-size:0.75rem; cursor:pointer;">👑 Admin (Liderança)</button>
+                  <button type="button" onclick="quickLogin('11988881111','123')" style="background:#1e293b; border:1px solid #10b981; color:#6ee7b7; padding:6px; border-radius:8px; font-size:0.75rem; cursor:pointer;">🚗 Motorista Voluntário</button>
+                  <button type="button" onclick="quickLogin('11966663333','123')" style="background:#1e293b; border:1px solid #3b82f6; color:#93c5fd; padding:6px; border-radius:8px; font-size:0.75rem; cursor:pointer;">🙋 Preciso de Carona</button>
+                  <button type="button" onclick="quickLogin('11955554444','123')" style="background:#1e293b; border:1px solid #ef4444; color:#fca5a5; padding:6px; border-radius:8px; font-size:0.75rem; cursor:pointer;">⏳ Cadastro Pendente</button>
                 </div>
-              ))}
+              </div>
             </div>
-          )}
+          `;
+        } else {
+          // Cadastro
+          html += `
+            <div class="screen-content">
+              <button onclick="goToLogin()" style="background:none; border:none; color:#94a3b8; cursor:pointer; margin-bottom:14px;">← Voltar para o Login</button>
+              <h2 style="font-size:1.4rem; font-weight:800; margin-bottom:4px;">Cadastro de Participante</h2>
+              <p style="color:#94a3b8; font-size:0.85rem; margin-bottom:16px;">Após o cadastro, o administrador com senha irá aprovar seu acesso.</p>
 
-          {tab === 'broadcast' && (
-            <div>
-              <div className="card" style={{ border: '2px solid #ef4444' }}>
-                <h3 style={{ fontSize: '1rem', fontWeight: 800, color: '#fca5a5', marginBottom: 6 }}>Disparador de Alerta Sonoro</h3>
-                <p style={{ color: '#94a3b8', fontSize: '0.82rem', marginBottom: 12 }}>Faz o aplicativo tocar alarme sonoro em tela cheia no celular de todos os participantes.</p>
-                <form onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!titAlerta || !msgAlerta) return;
-                  onBroadcast(titAlerta, msgAlerta);
-                  setTitAlerta(''); setMsgAlerta('');
-                }}>
-                  <div className="form-group">
-                    <label className="form-label">Título do Aviso</label>
-                    <input type="text" className="form-input" placeholder="Ex: Saída das caronas em 30 minutos!" value={titAlerta} onChange={e => setTitAlerta(e.target.value)} required />
+              <div class="card">
+                <form id="regForm" onsubmit="handleRegisterSubmit(event)">
+                  <div class="form-group">
+                    <label class="form-label">Nome Completo</label>
+                    <input type="text" id="regNome" class="form-input" placeholder="Seu nome" required />
                   </div>
-                  <div className="form-group">
-                    <label className="form-label">Mensagem</label>
-                    <textarea className="form-textarea" rows="2" placeholder="Ex: Motoristas voluntários, passem nos pontos de encontro agora..." value={msgAlerta} onChange={e => setMsgAlerta(e.target.value)} required />
+                  <div class="form-group">
+                    <label class="form-label">WhatsApp (com DDD)</label>
+                    <input type="tel" id="regZap" class="form-input" placeholder="(11) 98765-4321" required />
                   </div>
-                  <button type="submit" className="btn btn-danger">🔔 Disparar Toque Sonoro no Celular de Todos</button>
+                  <div class="form-group">
+                    <label class="form-label">Crie uma Senha</label>
+                    <input type="password" id="regPwd" class="form-input" placeholder="Mínimo 3 caracteres" required />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Seu Bairro / Região</label>
+                    <select id="regBairro" class="form-select">
+                      ${BAIRROS.map(b => `<option value="${b}">${b}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Principal Participação</label>
+                    <select id="regPapel" class="form-select">
+                      <option value="passageiro">🙋 Preciso de Carona</option>
+                      <option value="motorista">🚗 Sou Motorista Voluntário</option>
+                    </select>
+                  </div>
+                  <div style="background:rgba(245, 158, 11, 0.1); border:1px solid rgba(245, 158, 11, 0.3); padding:10px; border-radius:8px; font-size:0.78rem; color:#fde68a; margin-bottom:14px;">
+                    🔒 <strong>Segurança da Comunidade:</strong> O administrador aprovará seu cadastro antes de liberar o acesso.
+                  </div>
+                  <button type="submit" class="btn btn-primary">Concluir Cadastro</button>
                 </form>
               </div>
             </div>
-          )}
-        </div>
-      );
-    }
-
-    // Área do Participante (Motorista Voluntário ou Passageiro)
-    function ParticipantView({ user, events, offers, requests, alerts, onCreateOffer, onRequestRide, onAcceptPassenger }) {
-      const [mode, setMode] = useState(user.papelPadrao || 'passageiro'); // 'passageiro' | 'motorista'
-      const [selectedEventId, setSelectedEventId] = useState(events[0]?.id || '');
-      const [veiculo, setVeiculo] = useState('Carro de Passeio');
-      const [vagas, setVagas] = useState(4);
-      const [horarioSaida, setHorarioSaida] = useState('18:50');
-      const [ponto, setPonto] = useState('');
-      const [obs, setObs] = useState('');
-
-      const event = events.find(e => e.id === selectedEventId) || events[0];
-      const myOffer = offers.find(o => o.eventoId === event?.id && o.motoristaId === user.id);
-      const myRequest = requests.find(r => r.eventoId === event?.id && r.participanteId === user.id && r.status !== 'cancelado');
-      const waitingInNeighborhood = requests.filter(r => r.eventoId === event?.id && r.status === 'esperando');
-
-      return (
-        <div className="screen-content">
-          {/* Banner do Próximo Evento */}
-          {event && (
-            <div style={{ background: 'linear-gradient(135deg, #1e3a8a, #0f172a)', border: '1px solid #3b82f6', borderRadius: 16, padding: 14, marginBottom: 16 }}>
-              <span className="badge-tag badge-blue" style={{ marginBottom: 4 }}>PRÓXIMA DATA DO GRUPO</span>
-              <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc' }}>{event.titulo}</h2>
-              <div style={{ color: '#cbd5e1', fontSize: '0.85rem', marginTop: 4 }}>📅 {event.data} às <strong>{event.horario}</strong></div>
-              <div style={{ color: '#94a3b8', fontSize: '0.82rem' }}>📍 {event.local}</div>
+          `;
+        }
+      } else if (user.status === 'pendente') {
+        // Tela de Aguardo de Aprovação
+        html += `
+          <div class="screen-content" style="display:flex; flex-direction:column; justify-content:center; text-align:center;">
+            <div style="font-size:3.5rem; margin-bottom:14px;">⏳</div>
+            <span class="badge-tag badge-yellow" style="margin:0 auto 10px auto;">AGUARDANDO APROVAÇÃO</span>
+            <h2 style="font-size:1.4rem; font-weight:800; margin-bottom:8px;">Cadastro em Análise</h2>
+            <p style="color:#94a3b8; font-size:0.9rem; line-height:1.5; margin-bottom:20px;">
+              Olá <strong>${user.nome}</strong>! Sua solicitação foi recebida. O administrador do grupo precisa aprovar o seu cadastro com a senha de gestão para que você possa participar das caronas.
+            </p>
+            <div class="card" style="text-align:left; margin-bottom:20px;">
+              <div style="font-size:0.85rem; color:#cbd5e1;"><strong>WhatsApp:</strong> ${user.whatsapp}</div>
+              <div style="font-size:0.85rem; color:#cbd5e1; margin-top:4px;"><strong>Bairro:</strong> ${user.bairro}</div>
             </div>
-          )}
-
-          {/* Alternador Motorista x Passageiro */}
-          <div style={{ display: 'flex', background: '#1e293b', border: '1px solid #334155', borderRadius: 12, padding: 4, marginBottom: 16 }}>
-            <button
-              onClick={() => setMode('passageiro')}
-              style={{ flex: 1, padding: 10, borderRadius: 8, border: 'none', background: mode === 'passageiro' ? '#2563eb' : 'transparent', color: mode === 'passageiro' ? '#fff' : '#94a3b8', fontWeight: 700, cursor: 'pointer' }}
-            >
-              🙋 Preciso de Carona
-            </button>
-            <button
-              onClick={() => setMode('motorista')}
-              style={{ flex: 1, padding: 10, borderRadius: 8, border: 'none', background: mode === 'motorista' ? '#059669' : 'transparent', color: mode === 'motorista' ? '#fff' : '#94a3b8', fontWeight: 700, cursor: 'pointer' }}
-            >
-              🚗 Sou Motorista Voluntário
-            </button>
+            <button class="btn btn-outline" onclick="logout()">Sair da Conta</button>
           </div>
-
-          {mode === 'motorista' ? (
-            <div>
-              {myOffer ? (
-                <div className="card" style={{ border: '2px solid #10b981' }}>
-                  <span className="badge-tag badge-green" style={{ marginBottom: 6 }}>SUA CARONA ESTÁ ATIVA</span>
-                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800 }}>{myOffer.veiculo}</h3>
-                  <div style={{ color: '#cbd5e1', fontSize: '0.85rem', marginTop: 4 }}>
-                    Saída às <strong>{myOffer.horarioSaida}</strong> saindo de <strong>{myOffer.bairroSaida}</strong>
-                  </div>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 800, color: myOffer.vagasDisponiveis > 0 ? '#34d399' : '#ef4444', margin: '8px 0' }}>
-                    {myOffer.vagasDisponiveis} de {myOffer.vagasTotal} vagas livres
-                  </div>
-
-                  <div style={{ borderTop: '1px solid #334155', paddingTop: 8, marginTop: 8 }}>
-                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#cbd5e1', marginBottom: 6 }}>Passageiros Confirmados:</div>
-                    {myOffer.passageirosConfirmados.length === 0 ? (
-                      <p style={{ color: '#64748b', fontSize: '0.78rem' }}>Nenhum passageiro ainda. Aceite os participantes abaixo!</p>
-                    ) : (
-                      myOffer.passageirosConfirmados.map(p => (
-                        <div key={p.participanteId} style={{ background: '#0f172a', padding: 8, borderRadius: 8, marginBottom: 4, fontSize: '0.82rem' }}>
-                          <strong>{p.nome}</strong> ({p.bairro}) - 📍 Ponto: {p.pontoEncontro}
-                        </div>
-                      ))
-                    )}
-                  </div>
+        `;
+      } else if (user.tipoPerfil === 'admin') {
+        // Painel do Administrador
+        const pending = state.users.filter(u => u.status === 'pendente' && u.tipoPerfil !== 'admin');
+        html += `
+          <div class="screen-content">
+            <div style="background:linear-gradient(135deg, #78350f, #1e293b); border:1px solid #f59e0b; border-radius:16px; padding:16px; margin-bottom:16px;">
+              <h2 style="font-size:1.2rem; font-weight:800; color:#f8fafc;">Painel da Liderança</h2>
+              <p style="font-size:0.8rem; color:#fde68a;">Gestão de membros, datas e alertas sonoros</p>
+              <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:12px;">
+                <div style="background:rgba(0,0,0,0.4); padding:8px; border-radius:8px; text-align:center;">
+                  <div style="font-size:1.2rem; font-weight:800; color:${pending.length > 0 ? '#ef4444' : '#10b981'};">${pending.length}</div>
+                  <div style="font-size:0.7rem; color:#cbd5e1;">Pendentes</div>
                 </div>
-              ) : (
-                <div className="card">
-                  <h3 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: 12 }}>Cadastrar Vagas do Carro</h3>
-                  <form onSubmit={(e) => {
-                    e.preventDefault();
-                    onCreateOffer({
-                      id: 'ofr_' + Date.now(),
-                      eventoId: event.id,
-                      motoristaId: user.id,
-                      motoristaNome: user.nome,
-                      motoristaWhatsapp: user.whatsapp,
-                      veiculo,
-                      bairroSaida: user.bairro,
-                      bairrosAtendidos: [user.bairro, 'Centro'],
-                      vagasTotal: vagas,
-                      vagasDisponiveis: vagas,
-                      horarioSaida,
-                      passageirosConfirmados: []
-                    });
-                  }}>
-                    <div className="form-group">
-                      <label className="form-label">Modelo e Cor do Veículo</label>
-                      <input type="text" className="form-input" value={veiculo} onChange={e => setVeiculo(e.target.value)} required />
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                      <div className="form-group">
-                        <label className="form-label">Vagas</label>
-                        <select className="form-select" value={vagas} onChange={e => setVagas(Number(e.target.value))}>
-                          {[1,2,3,4,5,6].map(n => <option key={n} value={n}>{n} vagas</option>)}
-                        </select>
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Horário de Saída</label>
-                        <input type="time" className="form-input" value={horarioSaida} onChange={e => setHorarioSaida(e.target.value)} required />
-                      </div>
-                    </div>
-                    <button type="submit" className="btn btn-success">Publicar Vagas Voluntárias</button>
-                  </form>
+                <div style="background:rgba(0,0,0,0.4); padding:8px; border-radius:8px; text-align:center;">
+                  <div style="font-size:1.2rem; font-weight:800; color:#60a5fa;">${state.events.length}</div>
+                  <div style="font-size:0.7rem; color:#cbd5e1;">Eventos</div>
                 </div>
-              )}
-
-              <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: '16px 0 8px 0' }}>Participantes Aguardando nos Bairros ({waitingInNeighborhood.length})</h3>
-              {waitingInNeighborhood.length === 0 ? (
-                <div className="card" style={{ textAlign: 'center', padding: 20, color: '#64748b' }}>
-                  <p>Nenhum participante aguardando carona no momento.</p>
+                <div style="background:rgba(0,0,0,0.4); padding:8px; border-radius:8px; text-align:center;">
+                  <div style="font-size:1.2rem; font-weight:800; color:#34d399;">${state.offers.length}</div>
+                  <div style="font-size:0.7rem; color:#cbd5e1;">Caronas</div>
                 </div>
-              ) : (
-                waitingInNeighborhood.map(req => (
-                  <div key={req.id} className="card" style={{ borderLeft: '4px solid #3b82f6' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <strong style={{ fontSize: '0.95rem' }}>{req.participanteNome}</strong>
-                      <span className="badge-tag badge-blue">{req.bairro}</span>
-                    </div>
-                    <div style={{ color: '#cbd5e1', fontSize: '0.82rem', marginTop: 4 }}>📍 Ponto: {req.pontoEncontro}</div>
-                    {req.observacoes && <div style={{ color: '#94a3b8', fontSize: '0.78rem' }}>💬 {req.observacoes}</div>}
-                    <button
-                      className="btn btn-success"
-                      style={{ marginTop: 10, padding: 8 }}
-                      onClick={() => {
-                        if (!myOffer) { alert('Publique as vagas do seu carro primeiro!'); return; }
-                        onAcceptPassenger(myOffer.id, req.id);
-                      }}
-                    >
-                      ✓ Aceitar Buscar este Participante
-                    </button>
-                  </div>
-                ))
-              )}
+              </div>
             </div>
-          ) : (
-            <div>
-              {myRequest && myRequest.status === 'atendido' ? (
-                <div className="card" style={{ border: '2px solid #10b981', background: 'linear-gradient(135deg, #064e3b, #1e293b)' }}>
-                  <span className="badge-tag badge-green" style={{ marginBottom: 6 }}>CARONA CONFIRMADA!</span>
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 800 }}>Você tem carona garantida!</h3>
-                  <div style={{ background: '#0f172a', padding: 12, borderRadius: 10, marginTop: 10, fontSize: '0.85rem' }}>
-                    <div>🚗 <strong>Motorista:</strong> {myRequest.motoristaNome}</div>
-                    <div style={{ marginTop: 4 }}>📍 <strong>Seu Ponto:</strong> {myRequest.pontoEncontro} ({myRequest.bairro})</div>
-                  </div>
-                </div>
-              ) : myRequest && myRequest.status === 'esperando' ? (
-                <div className="card" style={{ border: '2px solid #f59e0b' }}>
-                  <span className="badge-tag badge-yellow" style={{ marginBottom: 6 }}>AGUARDANDO MOTORISTA</span>
-                  <h3 style={{ fontSize: '1.05rem', fontWeight: 800 }}>Pedido Registrado!</h3>
-                  <p style={{ color: '#cbd5e1', fontSize: '0.82rem', marginTop: 4 }}>Os motoristas voluntários do bairro <strong>{myRequest.bairro}</strong> já podem ver seu pedido.</p>
-                  <div style={{ background: '#0f172a', padding: 10, borderRadius: 8, marginTop: 8, fontSize: '0.82rem' }}>
-                    📍 Ponto: {myRequest.pontoEncontro}
-                  </div>
-                </div>
-              ) : (
-                <div className="card">
-                  <h3 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: 12 }}>Pedir Carona para o Grupo</h3>
-                  <form onSubmit={(e) => {
-                    e.preventDefault();
-                    onRequestRide({
-                      id: 'req_' + Date.now(),
-                      eventoId: event.id,
-                      participanteId: user.id,
-                      participanteNome: user.nome,
-                      participanteWhatsapp: user.whatsapp,
-                      bairro: user.bairro,
-                      pontoEncontro: ponto || 'Em frente de casa',
-                      observacoes: obs,
-                      status: 'esperando'
-                    });
-                  }}>
-                    <div className="form-group">
-                      <label className="form-label">Seu Bairro</label>
-                      <input type="text" className="form-input" value={user.bairro} readOnly style={{ opacity: 0.8 }} />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Ponto de Encontro / Referência</label>
-                      <input type="text" className="form-input" placeholder="Ex: Em frente à padaria / Na esquina da minha rua" value={ponto} onChange={e => setPonto(e.target.value)} required />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Observação (opcional)</label>
-                      <input type="text" className="form-input" placeholder="Ex: Estou com 1 bolsa / Estarei com minha mãe" value={obs} onChange={e => setObs(e.target.value)} />
-                    </div>
-                    <button type="submit" className="btn btn-primary">Pedir Carona no Meu Bairro</button>
-                  </form>
-                </div>
-              )}
 
-              <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: '16px 0 8px 0' }}>Motoristas Voluntários Cadastrados ({offers.length})</h3>
-              {offers.map(o => (
-                <div key={o.id} className="card" style={{ marginBottom: 8 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <strong>{o.motoristaNome}</strong>
-                    <span className="badge-tag badge-green">{o.vagasDisponiveis} vagas livres</span>
+            <div class="tabs-container">
+              <button class="tab-btn ${state.adminTab === 'approval' ? 'active' : ''}" onclick="setAdminTab('approval')">
+                Aprovar (${pending.length})
+              </button>
+              <button class="tab-btn ${state.adminTab === 'events' ? 'active' : ''}" onclick="setAdminTab('events')">
+                Eventos
+              </button>
+              <button class="tab-btn ${state.adminTab === 'broadcast' ? 'active' : ''}" onclick="setAdminTab('broadcast')">
+                Avisos Sonoros
+              </button>
+            </div>
+        `;
+
+        if (state.adminTab === 'approval') {
+          html += `
+            <h3 style="font-size:1rem; font-weight:700; margin-bottom:12px;">Membros Aguardando Aprovação</h3>
+            ${pending.length === 0 ? `
+              <div class="card" style="text-align:center; padding:24px; color:#94a3b8;">
+                <p>Todos os cadastros foram aprovados!</p>
+              </div>
+            ` : pending.map(u => `
+              <div class="card" style="border-left:4px solid #f59e0b;">
+                <div style="font-weight:700; font-size:1rem;">${u.nome}</div>
+                <div style="color:#60a5fa; font-size:0.85rem;">📍 Bairro: ${u.bairro}</div>
+                <div style="color:#34d399; font-size:0.82rem; margin-top:2px;">📱 WhatsApp: ${u.whatsapp}</div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px;">
+                  <button class="btn btn-success" onclick="approveUser('${u.id}')">✓ Aprovar</button>
+                  <button class="btn btn-danger" onclick="rejectUser('${u.id}')">✕ Recusar</button>
+                </div>
+              </div>
+            `).join('')}
+          `;
+        } else if (state.adminTab === 'events') {
+          html += `
+            <div class="card">
+              <h3 style="font-size:1rem; font-weight:700; margin-bottom:12px; color:#93c5fd;">Programar Nova Data / Evento</h3>
+              <form onsubmit="handleCreateEventSubmit(event)">
+                <div class="form-group">
+                  <label class="form-label">Nome do Evento</label>
+                  <input type="text" id="evNome" class="form-input" placeholder="Ex: Encontro Geral / Culto de Celebração" required />
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                  <div class="form-group">
+                    <label class="form-label">Data</label>
+                    <input type="date" id="evData" class="form-input" required />
                   </div>
-                  <div style={{ color: '#94a3b8', fontSize: '0.8rem', marginTop: 4 }}>
-                    🚗 {o.veiculo} • Saída: <strong>{o.horarioSaida}</strong> ({o.bairroSaida})
+                  <div class="form-group">
+                    <label class="form-label">Horário</label>
+                    <input type="time" id="evHora" class="form-input" value="19:30" required />
                   </div>
                 </div>
-              ))}
+                <div class="form-group">
+                  <label class="form-label">Local</label>
+                  <input type="text" id="evLocal" class="form-input" placeholder="Ex: Sede Central - Rua das Palmeiras, 100" required />
+                </div>
+                <button type="submit" class="btn btn-primary">Salvar e Disparar Aviso Sonoro</button>
+              </form>
             </div>
-          )}
-        </div>
-      );
+
+            <h3 style="font-size:0.95rem; font-weight:700; margin:16px 0 8px 0;">Eventos Cadastrados</h3>
+            ${state.events.map(ev => `
+              <div class="card">
+                <div style="font-weight:800; font-size:1.05rem;">${ev.titulo}</div>
+                <div style="color:#60a5fa; font-size:0.85rem; margin-top:4px;">📅 ${ev.data} às ${ev.horario}</div>
+                <div style="color:#cbd5e1; font-size:0.82rem;">📍 ${ev.local}</div>
+              </div>
+            `).join('')}
+          `;
+        } else {
+          html += `
+            <div class="card" style="border:2px solid #ef4444;">
+              <h3 style="font-size:1rem; font-weight:800; color:#fca5a5; margin-bottom:6px;">Disparador de Alerta Sonoro</h3>
+              <p style="color:#94a3b8; font-size:0.82rem; margin-bottom:12px;">Faz o aplicativo tocar alarme sonoro em tela cheia no celular de todos os participantes.</p>
+              <form onsubmit="handleBroadcastSubmit(event)">
+                <div class="form-group">
+                  <label class="form-label">Título do Aviso</label>
+                  <input type="text" id="altTit" class="form-input" placeholder="Ex: Saída das caronas em 30 minutos!" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Mensagem</label>
+                  <textarea id="altMsg" class="form-textarea" rows="2" placeholder="Ex: Motoristas voluntários, passem nos pontos de encontro agora..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-danger">🔔 Disparar Toque Sonoro no Celular de Todos</button>
+              </form>
+            </div>
+          `;
+        }
+        html += `</div>`;
+      } else {
+        // Área do Participante (Motorista Voluntário ou Passageiro)
+        const event = state.events.find(e => e.id === state.selectedEventId) || state.events[0];
+        const myOffer = state.offers.find(o => o.eventoId === event?.id && o.motoristaId === user.id);
+        const myRequest = state.requests.find(r => r.eventoId === event?.id && r.participanteId === user.id && r.status !== 'cancelado');
+        const waitingInNeighborhood = state.requests.filter(r => r.eventoId === event?.id && r.status === 'esperando');
+
+        html += `
+          <div class="screen-content">
+            ${event ? `
+              <div style="background:linear-gradient(135deg, #1e3a8a, #0f172a); border:1px solid #3b82f6; border-radius:16px; padding:14px; margin-bottom:16px;">
+                <span class="badge-tag badge-blue" style="margin-bottom:4px;">PRÓXIMA DATA DO GRUPO</span>
+                <h2 style="font-size:1.2rem; font-weight:800; color:#f8fafc;">${event.titulo}</h2>
+                <div style="color:#cbd5e1; font-size:0.85rem; margin-top:4px;">📅 ${event.data} às <strong>${event.horario}</strong></div>
+                <div style="color:#94a3b8; font-size:0.82rem;">📍 ${event.local}</div>
+              </div>
+            ` : ''}
+
+            <!-- Alternador Motorista x Passageiro -->
+            <div style="display:flex; background:#1e293b; border:1px solid #334155; border-radius:12px; padding:4px; margin-bottom:16px;">
+              <button onclick="setParticipantMode('passageiro')" style="flex:1; padding:10px; border-radius:8px; border:none; background:${state.participantMode === 'passageiro' ? '#2563eb' : 'transparent'}; color:${state.participantMode === 'passageiro' ? '#fff' : '#94a3b8'}; font-weight:700; cursor:pointer;">
+                🙋 Preciso de Carona
+              </button>
+              <button onclick="setParticipantMode('motorista')" style="flex:1; padding:10px; border-radius:8px; border:none; background:${state.participantMode === 'motorista' ? '#059669' : 'transparent'}; color:${state.participantMode === 'motorista' ? '#fff' : '#94a3b8'}; font-weight:700; cursor:pointer;">
+                🚗 Sou Motorista Voluntário
+              </button>
+            </div>
+        `;
+
+        if (state.participantMode === 'motorista') {
+          html += `
+            ${myOffer ? `
+              <div class="card" style="border:2px solid #10b981;">
+                <span class="badge-tag badge-green" style="margin-bottom:6px;">SUA CARONA ESTÁ ATIVA</span>
+                <h3 style="font-size:1.1rem; font-weight:800;">${myOffer.veiculo}</h3>
+                <div style="color:#cbd5e1; font-size:0.85rem; margin-top:4px;">
+                  Saída às <strong>${myOffer.horarioSaida}</strong> saindo de <strong>${myOffer.bairroSaida}</strong>
+                </div>
+                <div style="font-size:1.1rem; font-weight:800; color:${myOffer.vagasDisponiveis > 0 ? '#34d399' : '#ef4444'}; margin:8px 0;">
+                  ${myOffer.vagasDisponiveis} de ${myOffer.vagasTotal} vagas livres
+                </div>
+                <div style="border-top:1px solid #334155; padding-top:8px; margin-top:8px;">
+                  <div style="font-size:0.82rem; font-weight:700; color:#cbd5e1; margin-bottom:6px;">Passageiros Confirmados:</div>
+                  ${myOffer.passageirosConfirmados.length === 0 ? `
+                    <p style="color:#64748b; font-size:0.78rem;">Nenhum passageiro ainda. Aceite os participantes abaixo!</p>
+                  ` : myOffer.passageirosConfirmados.map(p => `
+                    <div style="background:#0f172a; padding:8px; border-radius:8px; margin-bottom:4px; font-size:0.82rem;">
+                      <strong>${p.nome}</strong> (${p.bairro}) - 📍 Ponto: ${p.pontoEncontro}
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : `
+              <div class="card">
+                <h3 style="font-size:1rem; font-weight:800; margin-bottom:12px;">Cadastrar Vagas do Carro</h3>
+                <form onsubmit="handleCreateOfferSubmit(event)">
+                  <div class="form-group">
+                    <label class="form-label">Modelo e Cor do Veículo</label>
+                    <input type="text" id="offVeiculo" class="form-input" placeholder="Ex: Onix Prata / Palio Branco" required />
+                  </div>
+                  <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                    <div class="form-group">
+                      <label class="form-label">Vagas</label>
+                      <select id="offVagas" class="form-select">
+                        <option value="1">1 vaga</option>
+                        <option value="2">2 vagas</option>
+                        <option value="3">3 vagas</option>
+                        <option value="4" selected>4 vagas</option>
+                        <option value="5">5 vagas</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label">Horário de Saída</label>
+                      <input type="time" id="offHora" class="form-input" value="18:50" required />
+                    </div>
+                  </div>
+                  <button type="submit" class="btn btn-success">Publicar Vagas Voluntárias</button>
+                </form>
+              </div>
+            `}
+
+            <h3 style="font-size:0.95rem; font-weight:700; margin:16px 0 8px 0;">Participantes Aguardando nos Bairros (${waitingInNeighborhood.length})</h3>
+            ${waitingInNeighborhood.length === 0 ? `
+              <div class="card" style="text-align:center; padding:20px; color:#64748b;">
+                <p>Nenhum participante aguardando carona no momento.</p>
+              </div>
+            ` : waitingInNeighborhood.map(req => `
+              <div class="card" style="border-left:4px solid #3b82f6;">
+                <div style="display:flex; justify-content:space-between;">
+                  <strong style="font-size:0.95rem;">${req.participanteNome}</strong>
+                  <span class="badge-tag badge-blue">${req.bairro}</span>
+                </div>
+                <div style="color:#cbd5e1; font-size:0.82rem; margin-top:4px;">📍 Ponto: ${req.pontoEncontro}</div>
+                ${req.observacoes ? `<div style="color:#94a3b8; font-size:0.78rem;">💬 ${req.observacoes}</div>` : ''}
+                <button class="btn btn-success" style="margin-top:10px; padding:8px;" onclick="acceptPassenger('${req.id}')">
+                  ✓ Aceitar Buscar este Participante
+                </button>
+              </div>
+            `).join('')}
+          `;
+        } else {
+          // Modo Passageiro
+          html += `
+            ${myRequest && myRequest.status === 'atendido' ? `
+              <div class="card" style="border:2px solid #10b981; background:linear-gradient(135deg, #064e3b, #1e293b);">
+                <span class="badge-tag badge-green" style="margin-bottom:6px;">CARONA CONFIRMADA!</span>
+                <h3 style="font-size:1.15rem; font-weight:800;">Você tem carona garantida!</h3>
+                <div style="background:#0f172a; padding:12px; border-radius:10px; margin-top:10px; font-size:0.85rem;">
+                  <div>🚗 <strong>Motorista:</strong> ${myRequest.motoristaNome}</div>
+                  <div style="margin-top:4px;">📍 <strong>Seu Ponto:</strong> ${myRequest.pontoEncontro} (${myRequest.bairro})</div>
+                </div>
+              </div>
+            ` : myRequest && myRequest.status === 'esperando' ? `
+              <div class="card" style="border:2px solid #f59e0b;">
+                <span class="badge-tag badge-yellow" style="margin-bottom:6px;">AGUARDANDO MOTORISTA</span>
+                <h3 style="font-size:1.05rem; font-weight:800;">Pedido Registrado!</h3>
+                <p style="color:#cbd5e1; font-size:0.82rem; margin-top:4px;">Os motoristas voluntários do bairro <strong>${myRequest.bairro}</strong> já podem ver seu pedido.</p>
+                <div style="background:#0f172a; padding:10px; border-radius:8px; margin-top:8px; font-size:0.82rem;">
+                  📍 Ponto: ${myRequest.pontoEncontro}
+                </div>
+              </div>
+            ` : `
+              <div class="card">
+                <h3 style="font-size:1rem; font-weight:800; margin-bottom:12px;">Pedir Carona para o Grupo</h3>
+                <form onsubmit="handleRequestRideSubmit(event)">
+                  <div class="form-group">
+                    <label class="form-label">Seu Bairro</label>
+                    <input type="text" class="form-input" value="${user.bairro}" readonly style="opacity:0.8;" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Ponto de Encontro / Referência</label>
+                    <input type="text" id="reqPonto" class="form-input" placeholder="Ex: Em frente à padaria / Na esquina da minha rua" required />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Observação (opcional)</label>
+                    <input type="text" id="reqObs" class="form-input" placeholder="Ex: Estou com 1 bolsa / Estarei com minha mãe" />
+                  </div>
+                  <button type="submit" class="btn btn-primary">Pedir Carona no Meu Bairro</button>
+                </form>
+              </div>
+            `}
+
+            <h3 style="font-size:0.95rem; font-weight:700; margin:16px 0 8px 0;">Motoristas Voluntários Cadastrados (${state.offers.length})</h3>
+            ${state.offers.map(o => `
+              <div class="card" style="margin-bottom:8px;">
+                <div style="display:flex; justify-content:space-between;">
+                  <strong>${o.motoristaNome}</strong>
+                  <span class="badge-tag badge-green">${o.vagasDisponiveis} vagas livres</span>
+                </div>
+                <div style="color:#94a3b8; font-size:0.8rem; margin-top:4px;">
+                  🚗 ${o.veiculo} • Saída: <strong>${o.horarioSaida}</strong> (${o.bairroSaida})
+                </div>
+              </div>
+            `).join('')}
+          `;
+        }
+        html += `</div>`;
+      }
+
+      container.innerHTML = html;
     }
 
-    // Renderiza a Aplicação
-    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    // Handlers
+    function goToRegister() { state.authScreen = 'register'; render(); }
+    function goToLogin() { state.authScreen = 'login'; render(); }
+    function logout() { state.currentUser = null; saveState(); render(); }
+    function setAdminTab(tab) { state.adminTab = tab; render(); }
+    function setParticipantMode(mode) { state.participantMode = mode; render(); }
+
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      const zap = document.getElementById('loginZap').value;
+      const pwd = document.getElementById('loginPwd').value;
+      const clean = zap.replace(/\D/g, '');
+      const user = state.users.find(u => u.whatsapp.replace(/\D/g, '') === clean);
+      if (!user) { alert('Nenhum cadastro encontrado com este WhatsApp.'); return; }
+      if (user.senha !== pwd) { alert('Senha incorreta.'); return; }
+      state.currentUser = user;
+      state.participantMode = user.papelPadrao || 'passageiro';
+      saveState();
+      render();
+    }
+
+    function handleRegisterSubmit(e) {
+      e.preventDefault();
+      const nome = document.getElementById('regNome').value;
+      const zap = document.getElementById('regZap').value;
+      const pwd = document.getElementById('regPwd').value;
+      const bairro = document.getElementById('regBairro').value;
+      const papel = document.getElementById('regPapel').value;
+      const clean = zap.replace(/\D/g, '');
+
+      if (clean.length < 10) { alert('Digite o WhatsApp com DDD.'); return; }
+      if (state.users.find(u => u.whatsapp.replace(/\D/g, '') === clean)) { alert('Este WhatsApp já está cadastrado.'); return; }
+
+      const newUser = {
+        id: 'usr_' + Date.now(),
+        nome,
+        whatsapp: clean,
+        senha: pwd,
+        bairro,
+        tipoPerfil: 'participante',
+        status: 'pendente',
+        papelPadrao: papel
+      };
+      state.users.push(newUser);
+      state.currentUser = newUser;
+      saveState();
+      render();
+    }
+
+    function approveUser(id) {
+      const u = state.users.find(x => x.id === id);
+      if (u) {
+        u.status = 'aprovado';
+        saveState();
+        render();
+      }
+    }
+
+    function rejectUser(id) {
+      const u = state.users.find(x => x.id === id);
+      if (u) {
+        u.status = 'rejeitado';
+        saveState();
+        render();
+      }
+    }
+
+    function handleCreateEventSubmit(e) {
+      e.preventDefault();
+      const titulo = document.getElementById('evNome').value;
+      const data = document.getElementById('evData').value;
+      const horario = document.getElementById('evHora').value;
+      const local = document.getElementById('evLocal').value;
+
+      const newEv = { id: 'evt_' + Date.now(), titulo, data, horario, local };
+      state.events.unshift(newEv);
+      saveState();
+      triggerAlarm(`Novo Evento: ${titulo}`, `Marcado para ${data} às ${horario} no ${local}. Organizem as caronas por bairros no app!`);
+    }
+
+    function handleBroadcastSubmit(e) {
+      e.preventDefault();
+      const tit = document.getElementById('altTit').value;
+      const msg = document.getElementById('altMsg').value;
+      triggerAlarm(tit, msg);
+    }
+
+    function handleCreateOfferSubmit(e) {
+      e.preventDefault();
+      const veiculo = document.getElementById('offVeiculo').value;
+      const vagas = parseInt(document.getElementById('offVagas').value);
+      const horarioSaida = document.getElementById('offHora').value;
+      const event = state.events.find(ev => ev.id === state.selectedEventId) || state.events[0];
+
+      const newOffer = {
+        id: 'ofr_' + Date.now(),
+        eventoId: event.id,
+        motoristaId: state.currentUser.id,
+        motoristaNome: state.currentUser.nome,
+        motoristaWhatsapp: state.currentUser.whatsapp,
+        veiculo,
+        bairroSaida: state.currentUser.bairro,
+        bairrosAtendidos: [state.currentUser.bairro, 'Centro'],
+        vagasTotal: vagas,
+        vagasDisponiveis: vagas,
+        horarioSaida,
+        passageirosConfirmados: []
+      };
+
+      state.offers = [newOffer, ...state.offers.filter(o => !(o.eventoId === event.id && o.motoristaId === state.currentUser.id))];
+      saveState();
+      render();
+    }
+
+    function handleRequestRideSubmit(e) {
+      e.preventDefault();
+      const ponto = document.getElementById('reqPonto').value;
+      const obs = document.getElementById('reqObs').value;
+      const event = state.events.find(ev => ev.id === state.selectedEventId) || state.events[0];
+
+      const newReq = {
+        id: 'req_' + Date.now(),
+        eventoId: event.id,
+        participanteId: state.currentUser.id,
+        participanteNome: state.currentUser.nome,
+        participanteWhatsapp: state.currentUser.whatsapp,
+        bairro: state.currentUser.bairro,
+        pontoEncontro: ponto,
+        observacoes: obs,
+        status: 'esperando'
+      };
+
+      state.requests.unshift(newReq);
+      saveState();
+      render();
+    }
+
+    function acceptPassenger(reqId) {
+      const event = state.events.find(ev => ev.id === state.selectedEventId) || state.events[0];
+      const myOffer = state.offers.find(o => o.eventoId === event.id && o.motoristaId === state.currentUser.id);
+      if (!myOffer) {
+        alert('Você precisa cadastrar as vagas do seu carro primeiro!');
+        return;
+      }
+      if (myOffer.vagasDisponiveis <= 0) {
+        alert('Seu veículo já está lotado!');
+        return;
+      }
+      const req = state.requests.find(r => r.id === reqId);
+      if (!req) return;
+
+      req.status = 'atendido';
+      req.motoristaNome = myOffer.motoristaNome;
+      req.caronaOfertaId = myOffer.id;
+
+      myOffer.passageirosConfirmados.push({
+        participanteId: req.participanteId,
+        nome: req.participanteNome,
+        whatsapp: req.participanteWhatsapp,
+        bairro: req.bairro,
+        pontoEncontro: req.pontoEncontro
+      });
+      myOffer.vagasDisponiveis = Math.max(0, myOffer.vagasDisponiveis - 1);
+
+      saveState();
+      triggerAlarm("Carona Confirmada!", `${myOffer.motoristaNome} aceitou buscar ${req.participanteNome} no bairro ${req.bairro}!`);
+    }
+
+    // Inicialização direta imediata
+    window.addEventListener('DOMContentLoaded', render);
+    render();
   </script>
 </body>
 </html>
