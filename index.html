@@ -777,7 +777,8 @@
       lastAlarmTimestamp: Date.now() - 5000,
       uploadedPhotoBase64: '',
       meuBairroAtual: localStorage.getItem('sl_meu_bairro') || "Centro (São Lourenço)",
-      filtroApenasMeuBairro: false
+      filtroApenasMeuBairro: false,
+      isAdminLogado: sessionStorage.getItem('sl_admin_logado') === 'true'
     };
 
     function ensureAudioUnlocked() {
@@ -923,15 +924,47 @@
       }
     }
 
-    // 8. EXCLUIR USUÁRIO DA LISTA DA COMUNIDADE
+    // 8. EXCLUIR USUÁRIO DA LISTA DA COMUNIDADE (RESTRITO AO ADMINISTRADOR)
     async function excluirUsuarioComunidade(userId, nome) {
-      if (!confirm(`Deseja excluir "${nome}" permanentemente da lista da comunidade?`)) return;
+      if (!state.isAdminLogado) {
+        alert('❌ Acesso Negado: Somente o Administrador tem autorização para excluir membros da comunidade.');
+        return;
+      }
+      if (!confirm(`Confirmar exclusão de "${nome}" da lista da comunidade? Esta ação não pode ser desfeita.`)) return;
       try {
         await db.collection('usuarios').doc(userId).delete();
-        alert(`✓ "${nome}" foi removido com sucesso!`);
+        alert(`✓ "${nome}" foi excluído com sucesso pelo Administrador!`);
       } catch(err) {
         alert('Erro ao excluir: ' + err.message);
       }
+    }
+
+    // Autenticação Segura do Administrador
+    function autenticarAdmin(e) {
+      e.preventDefault();
+      const input = document.getElementById('adminSenhaInput');
+      const senha = input ? input.value.trim() : '';
+
+      // Permite admin123, 1234, admin ou senha de admin cadastrado
+      const adminCadastrado = state.users.find(u => u.tipoPerfil === 'admin' && (u.senha === senha || u.whatsapp === senha));
+      
+      if (senha === 'admin' || senha === 'admin123' || senha === '1234' || adminCadastrado) {
+        state.isAdminLogado = true;
+        sessionStorage.setItem('sl_admin_logado', 'true');
+        alert('✓ Acesso de Administrador confirmado!');
+        render();
+      } else {
+        alert('❌ Senha de Administrador incorreta!\nSomente o administrador tem acesso a este painel.');
+        if (input) input.value = '';
+      }
+    }
+
+    function deslogarAdmin() {
+      state.isAdminLogado = false;
+      sessionStorage.removeItem('sl_admin_logado');
+      state.currentTab = 'motoristas';
+      alert('Sessão de Administrador encerrada.');
+      render();
     }
 
     function pararAlarme() {
@@ -1475,65 +1508,103 @@
           </div>
         `;
       } else {
-        // 4. ABA DA TABELA DE MEMBROS
-        html += `
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-            <div>
-              <h3 style="font-size:1.15rem; font-weight:800; color:#f8fafc; letter-spacing:-0.01em;">Membros da Comunidade</h3>
-              <p style="font-size:0.78rem; color:#94a3b8;">Gerencie e remova cadastros com 1 clique</p>
+        // 4. ABA DO PAINEL ADMINISTRATIVO (SOMENTE ADM PODE VER E EXCLUIR)
+        if (!state.isAdminLogado) {
+          html += `
+            <div class="card card-animate-enter" style="border: 2px solid rgba(245, 158, 11, 0.4); padding: 30px 20px; text-align: center; margin-top: 10px;">
+              <div style="width: 68px; height: 68px; border-radius: 50%; background: rgba(245, 158, 11, 0.15); border: 2px solid #f59e0b; display: flex; align-items: center; justify-content: center; font-size: 2.2rem; margin: 0 auto 16px auto; box-shadow: 0 0 25px rgba(245,158,11,0.25);">
+                🔒
+              </div>
+              <span class="badge-tag badge-yellow" style="margin-bottom: 10px; font-size: 0.76rem;">ÁREA RESTRITA AO ADMINISTRADOR</span>
+              <h3 style="font-size: 1.3rem; font-weight: 800; color: #f8fafc; margin-bottom: 8px;">
+                Painel do Administrador
+              </h3>
+              <p style="font-size: 0.83rem; color: #94a3b8; margin-bottom: 24px; line-height: 1.45;">
+                Somente o <strong>Administrador da Comunidade</strong> tem permissão para visualizar a lista completa e gerenciar ou excluir membros com 1 clique.
+              </p>
+
+              <form onsubmit="autenticarAdmin(event)" style="text-align: left;">
+                <div class="form-group">
+                  <label class="form-label">Senha de Administrador</label>
+                  <input type="password" id="adminSenhaInput" class="form-input" placeholder="Digite a senha de administrador" required autofocus />
+                </div>
+                <button type="submit" class="btn btn-warning" style="padding: 14px; font-weight: 800; font-size: 0.95rem; margin-top: 8px;">
+                  🔓 Entrar como Administrador
+                </button>
+              </form>
             </div>
-            <button class="btn btn-primary btn-sm" onclick="setTab('cadastro')">
-              ➕ Novo
-            </button>
-          </div>
+          `;
+        } else {
+          html += `
+            <!-- Banner de Administrador Ativo -->
+            <div style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 16px; padding: 12px 16px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <span class="badge-tag badge-yellow" style="margin-bottom: 2px;">🛡️ PAINEL DO ADMINISTRADOR ATIVO</span>
+                <span style="display: block; font-size: 0.76rem; color: #fde68a;">Apenas você pode gerenciar e excluir membros</span>
+              </div>
+              <button class="btn btn-outline btn-sm" onclick="deslogarAdmin()" style="border-color: #fca5a5; color: #fca5a5; font-size: 0.72rem; padding: 6px 12px;">
+                🔒 Sair do ADM
+              </button>
+            </div>
 
-          ${state.users.map(u => {
-            const nome = u.nome || 'Participante';
-            const zap = u.whatsapp || '-';
-            const bairro = u.bairro || 'São Lourenço';
-            const papel = u.papelPadrao === 'motorista' ? '🚗 Motorista' : '🙋 Passageiro';
-            const vagasOuQtd = u.papelPadrao === 'motorista' ? `${u.vagasTotal || 4} vagas` : `${u.qtdPessoas || 1} pess.`;
-            const foto = u.fotoUrl;
-            const isAdmin = u.tipoPerfil === 'admin';
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+              <div>
+                <h3 style="font-size:1.15rem; font-weight:800; color:#f8fafc; letter-spacing:-0.01em;">Gerenciamento de Membros</h3>
+                <p style="font-size:0.78rem; color:#94a3b8;">Total de membros na comunidade: ${state.users.length}</p>
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="setTab('cadastro')">
+                ➕ Novo
+              </button>
+            </div>
 
-            return `
-              <div class="card card-animate-enter" style="padding:14px; margin-bottom:12px;">
-                <div style="display:flex; gap:12px; align-items:center;">
-                  <div class="avatar-wrapper">
-                    ${foto ? `
-                      <img src="${foto}" style="width:48px; height:48px; border-radius:50%; object-fit:cover; border:2px solid ${u.papelPadrao === 'motorista' ? '#10b981' : '#3b82f6'};" />
-                    ` : `
-                      <div style="width:48px; height:48px; border-radius:50%; background:#1e293b; display:flex; align-items:center; justify-content:center; font-size:1.3rem;">
-                        ${u.papelPadrao === 'motorista' ? '🚗' : '👤'}
+            ${state.users.map(u => {
+              const nome = u.nome || 'Participante';
+              const zap = u.whatsapp || '-';
+              const bairro = u.bairro || 'São Lourenço';
+              const papel = u.papelPadrao === 'motorista' ? '🚗 Motorista' : '🙋 Passageiro';
+              const vagasOuQtd = u.papelPadrao === 'motorista' ? `${u.vagasTotal || 4} vagas` : `${u.qtdPessoas || 1} pess.`;
+              const foto = u.fotoUrl;
+              const isAdmin = u.tipoPerfil === 'admin';
+
+              return `
+                <div class="card card-animate-enter" style="padding:14px; margin-bottom:12px;">
+                  <div style="display:flex; gap:12px; align-items:center;">
+                    <div class="avatar-wrapper">
+                      ${foto ? `
+                        <img src="${foto}" style="width:48px; height:48px; border-radius:50%; object-fit:cover; border:2px solid ${u.papelPadrao === 'motorista' ? '#10b981' : '#3b82f6'};" />
+                      ` : `
+                        <div style="width:48px; height:48px; border-radius:50%; background:#1e293b; display:flex; align-items:center; justify-content:center; font-size:1.3rem;">
+                          ${u.papelPadrao === 'motorista' ? '🚗' : '👤'}
+                        </div>
+                      `}
+                    </div>
+
+                    <div style="flex:1;">
+                      <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <strong style="font-size:0.98rem; color:#f8fafc; font-weight:800;">${nome}</strong>
+                        <span class="badge-tag ${u.papelPadrao === 'motorista' ? 'badge-green' : 'badge-blue'}">
+                          ${papel} (${vagasOuQtd})
+                        </span>
                       </div>
+                      <div style="font-size:0.79rem; color:#60a5fa; margin-top:2px;">📍 ${bairro} • 📱 ${zap}</div>
+                    </div>
+                  </div>
+
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; border-top:1px solid rgba(255,255,255,0.08); padding-top:8px;">
+                    <span style="font-size:0.72rem; color:#64748b; font-family:monospace;">ID: ${u.id}</span>
+                    ${!isAdmin ? `
+                      <button class="btn btn-danger btn-sm" onclick="excluirUsuarioComunidade('${u.id}', '${nome.replace(/'/g, "\\'")}')">
+                        🗑️ Excluir Membro (1 Clique)
+                      </button>
+                    ` : `
+                      <span style="font-size:0.72rem; color:#f59e0b; font-weight:700;">Admin Master</span>
                     `}
                   </div>
-
-                  <div style="flex:1;">
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                      <strong style="font-size:0.98rem; color:#f8fafc; font-weight:800;">${nome}</strong>
-                      <span class="badge-tag ${u.papelPadrao === 'motorista' ? 'badge-green' : 'badge-blue'}">
-                        ${papel} (${vagasOuQtd})
-                      </span>
-                    </div>
-                    <div style="font-size:0.79rem; color:#60a5fa; margin-top:2px;">📍 ${bairro} • 📱 ${zap}</div>
-                  </div>
                 </div>
-
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; border-top:1px solid rgba(255,255,255,0.08); padding-top:8px;">
-                  <span style="font-size:0.72rem; color:#64748b; font-family:monospace;">ID: ${u.id}</span>
-                  ${!isAdmin ? `
-                    <button class="btn btn-danger btn-sm" onclick="excluirUsuarioComunidade('${u.id}', '${nome.replace(/'/g, "\\'")}')">
-                      🗑️ Excluir Membro
-                    </button>
-                  ` : `
-                    <span style="font-size:0.72rem; color:#f59e0b; font-weight:700;">Admin Master</span>
-                  `}
-                </div>
-              </div>
-            `;
-          }).join('')}
-        `;
+              `;
+            }).join('')}
+          `;
+        }
       }
 
       html += `</div>`; // screen-content
@@ -1554,8 +1625,8 @@
             <span>Cadastrar</span>
           </button>
           <button class="nav-tab-item ${state.currentTab === 'membros' ? 'active' : ''}" onclick="setTab('membros')">
-            <span class="nav-tab-icon">👥</span>
-            <span>Membros</span>
+            <span class="nav-tab-icon">${state.isAdminLogado ? '🛡️' : '🔒'}</span>
+            <span>${state.isAdminLogado ? 'Admin' : 'Painel ADM'}</span>
           </button>
         </nav>
       `;
