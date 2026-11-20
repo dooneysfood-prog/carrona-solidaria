@@ -979,11 +979,83 @@
       chatAtivo: null, // { chatId, outroId, outroNome, outroFoto, outroPapel }
       chatMensagens: [],
       chatToast: null,
-      lastMsgTimestamp: Date.now() - 5000,
+      lastMsgTimestamp: 0,
       todasMensagensAdmin: [],
       adminChatInspecionado: null,
       comunicados: []
     };
+
+    // SINCRONIZAÇÃO INSTANTÂNEA E DISPARO SEM LATÊNCIA
+    const seenAlarmDocIds = new Set();
+    const seenChatDocIds = new Set();
+    const caronaBroadcast = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('carona_sao_lourenco_sync') : null;
+
+    function processarAlarmeRecebido(data, docId) {
+      if (!data) return;
+      const meuId = state.currentUser ? state.currentUser.id : null;
+      // Se tiver destinatarioId específico, só toca para aquele usuário ou se for admin
+      const ehParaMim = !data.destinatarioId || (meuId && String(data.destinatarioId) === String(meuId)) || state.isAdminLogado;
+
+      if (ehParaMim) {
+        soundAlarm.play();
+        state.activeAlarm = {
+          tipo: data.tipo || 'alarme',
+          titulo: data.titulo || '🚗 O MOTORISTA ESTÁ A CAMINHO!',
+          mensagem: data.mensagem || 'Fique no ponto de encontro já!',
+          endereco: data.endereco || 'Ponto em São Lourenço - MG',
+          passageiro: data.passageiro || '',
+          passageiroId: data.passageiroId || '',
+          motoristaId: data.motoristaId || '',
+          bairro: data.bairro || ''
+        };
+        render();
+      }
+    }
+
+    function processarMensagemRecebida(m, docId) {
+      if (!m) return;
+      const meuId = state.currentUser ? state.currentUser.id : (state.isAdminLogado ? 'admin_comunidade' : null);
+      const meuZap = state.currentUser ? state.currentUser.whatsapp : null;
+
+      const ehParaMim = meuId && (m.destinatarioId === meuId || (meuZap && m.destinatarioId === meuZap) || (state.isAdminLogado && m.destinatarioId === 'admin_comunidade'));
+      const naoEhMinha = meuId && m.remetenteId !== meuId;
+
+      if (ehParaMim && naoEhMinha) {
+        // Se a conversa aberta for exatamente com este contato, atualiza a tela na hora
+        if (state.chatAtivo && state.chatAtivo.chatId === m.chatId) {
+          soundAlarm.playChime();
+          const jaTem = state.chatMensagens.some(item => item.id === docId || (item.remetenteId === m.remetenteId && item.texto === m.texto && Math.abs(new Date(item.timestamp) - new Date(m.timestamp)) < 2000));
+          if (!jaTem) {
+            state.chatMensagens.push({ id: docId, ...m });
+            state.chatMensagens.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+            renderChatMensagensApenas();
+          }
+        } else {
+          // Se estiver em outra aba ou tela, mostra toast com som e vibração imediatamente
+          mostrarToastMensagem(m);
+        }
+      }
+    }
+
+    if (caronaBroadcast) {
+      caronaBroadcast.onmessage = (event) => {
+        const payload = event.data;
+        if (!payload) return;
+        if (payload.type === 'NOVO_ALARME' && payload.data) {
+          const id = payload.id || ('bc_' + Date.now());
+          if (!seenAlarmDocIds.has(id)) {
+            seenAlarmDocIds.add(id);
+            processarAlarmeRecebido(payload.data, id);
+          }
+        } else if (payload.type === 'NOVA_MENSAGEM' && payload.data) {
+          const id = payload.id || ('bc_' + Date.now());
+          if (!seenChatDocIds.has(id)) {
+            seenChatDocIds.add(id);
+            processarMensagemRecebida(payload.data, id);
+          }
+        }
+      };
+    }
 
     function ensureAudioUnlocked() {
       soundAlarm.unlock();
@@ -996,37 +1068,25 @@
     function setupRealtimeListeners() {
       if (!db) return;
 
-      // Escuta toques sonoros com suporte a chamadas diretas de carona, avisos do ADM e resgate
-      db.collection('toques_alarmes').orderBy('timestamp', 'desc').limit(1).onSnapshot((snapshot) => {
+      let isFirstAlarmSnapshot = true;
+      // Escuta toques sonoros com suporte a chamadas diretas de carona, avisos do ADM e resgate (0ms de latência)
+      db.collection('toques_alarmes').orderBy('timestamp', 'desc').limit(20).onSnapshot((snapshot) => {
+        if (isFirstAlarmSnapshot) {
+          snapshot.forEach(doc => seenAlarmDocIds.add(doc.id));
+          isFirstAlarmSnapshot = false;
+          return;
+        }
+
         snapshot.docChanges().forEach(change => {
           if (change.type === 'added') {
+            const docId = change.doc.id;
+            if (seenAlarmDocIds.has(docId)) return;
+            seenAlarmDocIds.add(docId);
             const data = change.doc.data();
-            const time = data.timestamp ? new Date(data.timestamp).getTime() : Date.now();
-            
-            if (time > state.lastAlarmTimestamp && (Date.now() - time) < 25000) {
-              const meuId = state.currentUser ? state.currentUser.id : null;
-              // Se tiver destinatarioId específico, só toca para aquele usuário ou se for admin
-              const ehParaMim = !data.destinatarioId || (meuId && data.destinatarioId === meuId) || state.isAdminLogado;
-
-              if (ehParaMim) {
-                state.lastAlarmTimestamp = time;
-                soundAlarm.play();
-                state.activeAlarm = {
-                  tipo: data.tipo || 'alarme',
-                  titulo: data.titulo || '🚗 O MOTORISTA ESTÁ A CAMINHO!',
-                  mensagem: data.mensagem || 'Fique no ponto de encontro já!',
-                  endereco: data.endereco || 'Ponto em São Lourenço - MG',
-                  passageiro: data.passageiro || '',
-                  passageiroId: data.passageiroId || '',
-                  motoristaId: data.motoristaId || '',
-                  bairro: data.bairro || ''
-                };
-                render();
-              }
-            }
+            processarAlarmeRecebido(data, docId);
           }
         });
-      });
+      }, (err) => console.warn('Alarmes listener:', err.message));
 
       // Escuta comunicados oficiais do Administrador para o Mural da Comunidade
       db.collection('comunicados_admin').orderBy('timestamp', 'desc').limit(3).onSnapshot((snapshot) => {
@@ -1036,33 +1096,28 @@
         render();
       }, (err) => console.warn('Comunicados listener:', err.message));
 
-      // Escuta global de todas as mensagens do chat (para notificações em tempo real e inspeção do Administrador)
+      let isFirstChatSnapshot = true;
+      // Escuta global de todas as mensagens do chat (tempo real instantâneo para passageiro, motorista e administrador)
       db.collection('chat_mensagens').onSnapshot((snapshot) => {
         const msgs = [];
         snapshot.forEach(doc => msgs.push({ id: doc.id, ...doc.data() }));
         msgs.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
         state.todasMensagensAdmin = msgs;
 
-        // Detecta novas mensagens destinadas ao usuário conectado para alertar com som e notificação
-        const meuId = state.currentUser ? state.currentUser.id : (state.isAdminLogado ? 'admin_comunidade' : null);
-        const meuZap = state.currentUser ? state.currentUser.whatsapp : null;
-
-        snapshot.docChanges().forEach(change => {
-          if (change.type === 'added') {
-            const m = change.doc.data();
-            const mTime = m.timestamp ? new Date(m.timestamp).getTime() : Date.now();
-            
-            const ehParaMim = meuId && (m.destinatarioId === meuId || (meuZap && m.destinatarioId === meuZap) || (state.isAdminLogado && m.destinatarioId === 'admin_comunidade'));
-            const naoEhMinha = meuId && m.remetenteId !== meuId;
-
-            if (ehParaMim && naoEhMinha && mTime > state.lastMsgTimestamp) {
-              state.lastMsgTimestamp = mTime;
-              if (!state.chatAtivo || state.chatAtivo.chatId !== m.chatId) {
-                mostrarToastMensagem(m);
-              }
+        if (isFirstChatSnapshot) {
+          snapshot.forEach(doc => seenChatDocIds.add(doc.id));
+          isFirstChatSnapshot = false;
+        } else {
+          snapshot.docChanges().forEach(change => {
+            if (change.type === 'added') {
+              const docId = change.doc.id;
+              if (seenChatDocIds.has(docId)) return;
+              seenChatDocIds.add(docId);
+              const m = change.doc.data();
+              processarMensagemRecebida(m, docId);
             }
-          }
-        });
+          });
+        }
 
         if (state.adminChatInspecionado) {
           renderMensagensInspecionadasApenas();
@@ -1275,20 +1330,29 @@
       }
     }
 
-    // 7. MOTORISTA AVISA QUE JÁ ESTÁ INDO BUSCAR (DISPARA O TOQUE SONORO NO CELULAR)
-    async function avisarMotoristaIndoBuscar(passageiroNome, enderecoCompleto, motoristaNome) {
+    // 7. MOTORISTA AVISA QUE JÁ ESTÁ INDO BUSCAR (DISPARA O TOQUE SONORO NO CELULAR EM TEMPO REAL)
+    async function avisarMotoristaIndoBuscar(passageiroNome, enderecoCompleto, motoristaNome, passageiroId) {
       soundAlarm.unlock();
       alert(`✓ Aviso disparado para ${passageiroNome}!\nO celular dele em São Lourenço vai tocar o alarme e vibrar para ficar no ponto agora.`);
 
+      const alarmeData = {
+        tipo: 'motorista_a_caminho',
+        destinatarioId: passageiroId || null,
+        titulo: '🚗 O MOTORISTA JÁ ESTÁ INDO TE BUSCAR!',
+        mensagem: `Atenção ${passageiroNome}! O motorista voluntário ${motoristaNome || 'da comunidade'} já está a caminho do seu endereço em São Lourenço: "${enderecoCompleto}". Fique no ponto já!`,
+        endereco: enderecoCompleto,
+        passageiro: passageiroNome,
+        passageiroId: passageiroId || null,
+        timestamp: new Date().toISOString()
+      };
+
+      if (caronaBroadcast) {
+        caronaBroadcast.postMessage({ type: 'NOVO_ALARME', data: alarmeData, id: 'temp_al_' + Date.now() });
+      }
+
       try {
-        await db.collection('toques_alarmes').add({
-          tipo: 'motorista_a_caminho',
-          titulo: '🚗 O MOTORISTA JÁ ESTÁ INDO TE BUSCAR!',
-          mensagem: `Atenção ${passageiroNome}! O motorista voluntário ${motoristaNome || 'da comunidade'} já está a caminho do seu endereço em São Lourenço: "${enderecoCompleto}". Fique no ponto já!`,
-          endereco: enderecoCompleto,
-          passageiro: passageiroNome,
-          timestamp: new Date().toISOString()
-        });
+        const ref = await db.collection('toques_alarmes').add(alarmeData);
+        seenAlarmDocIds.add(ref.id);
       } catch(err) {
         console.error('Erro ao avisar:', err);
       }
@@ -1332,22 +1396,29 @@
       soundAlarm.unlock();
       if (!confirm(`🚨 DISPARAR ALERTA GERAL DE BUSCA?\n\nPassageiro: ${nomePassageiro}\nBairro: ${bairro}\nEndereço: ${endereco}\n\nIsso vai tocar o ALARME no celular de todos os motoristas voluntários conectados para que alguém vá buscá-lo imediatamente!`)) return;
 
+      const alarmeData = {
+        tipo: 'resgate_carona',
+        titulo: `🚨 URGENTE: ALGUÉM ESTÁ FALTANDO!`,
+        mensagem: `Atenção motoristas da Comunidade Javé Nissi! O Administrador solicita apoio imediato para buscar ${nomePassageiro} que ainda está aguardando no bairro ${bairro} (${endereco}). Algum irmão motorista disponível pode ir buscar agora?`,
+        endereco: endereco,
+        passageiro: nomePassageiro,
+        bairro: bairro,
+        whatsapp: zap,
+        timestamp: new Date().toISOString()
+      };
+
+      if (caronaBroadcast) {
+        caronaBroadcast.postMessage({ type: 'NOVO_ALARME', data: alarmeData, id: 'temp_al_' + Date.now() });
+      }
+
       try {
         await db.collection('usuarios').doc(userId).update({
           alertaBuscaAcionado: true,
           alertaBuscaEm: new Date().toISOString()
         });
 
-        await db.collection('toques_alarmes').add({
-          tipo: 'resgate_carona',
-          titulo: `🚨 URGENTE: ALGUÉM ESTÁ FALTANDO!`,
-          mensagem: `Atenção motoristas da Comunidade Javé Nissi! O Administrador solicita apoio imediato para buscar ${nomePassageiro} que ainda está aguardando no bairro ${bairro} (${endereco}). Algum irmão motorista disponível pode ir buscar agora?`,
-          endereco: endereco,
-          passageiro: nomePassageiro,
-          bairro: bairro,
-          whatsapp: zap,
-          timestamp: new Date().toISOString()
-        });
+        const ref = await db.collection('toques_alarmes').add(alarmeData);
+        seenAlarmDocIds.add(ref.id);
 
         soundAlarm.play();
         alert(`🚨 ALERTA SONORO DISPARADO COM SUCESSO!\n\nTodos os motoristas da comunidade receberam o chamado para buscar ${nomePassageiro} no bairro ${bairro}.`);
@@ -1384,7 +1455,7 @@
       }
     }
 
-    // 8.2 SOLICITAR CARONA PARA MOTORISTA ESPECÍFICO (DISPARA O ALARME NO CELULAR DELE E CHAT)
+    // 8.2 SOLICITAR CARONA PARA MOTORISTA ESPECÍFICO (DISPARA O ALARME NO CELULAR DELE E CHAT EM TEMPO REAL)
     async function pedirCaronaParaMotorista(motoristaId, motoristaNome, veiculoInfo) {
       soundAlarm.unlock();
       const meuId = state.currentUser ? state.currentUser.id : null;
@@ -1413,8 +1484,7 @@
         const timestamp = new Date().toISOString();
         const chatId = gerarChatId(meuId, motoristaId);
 
-        // 1. Dispara o toque sonoro no celular do motorista
-        await db.collection('toques_alarmes').add({
+        const alarmeData = {
           tipo: 'pedido_carona',
           destinatarioId: motoristaId,
           motoristaId: motoristaId,
@@ -1429,10 +1499,12 @@
           titulo: `🚗🙋 NOVO PEDIDO DE CARONA DE ${meuNome.toUpperCase()}!`,
           mensagem: `Atenção ${motoristaNome}! ${meuNome} (${qtdPessoas} pess.) está pedindo carona com você para o encontro de hoje no bairro ${meuBairro} (${meuEndereco}). Fique atento!`,
           timestamp: timestamp
-        });
+        };
 
-        // 2. Envia mensagem automática no chat interno entre eles
-        await db.collection('chat_mensagens').add({
+        const msgTexto = `Olá ${motoristaNome}! Acabei de solicitar uma vaga de carona com você no app. Meu ponto de encontro é: "${meuEndereco}" no bairro ${meuBairro}. Você tem vaga disponível?`;
+        const tempMsgId = 'temp_msg_' + Date.now();
+        const msgData = {
+          id: tempMsgId,
           chatId: chatId,
           remetenteId: meuId,
           remetenteNome: meuNome,
@@ -1440,9 +1512,34 @@
           remetentePapel: 'passageiro',
           destinatarioId: motoristaId,
           destinatarioNome: motoristaNome,
-          texto: `Olá ${motoristaNome}! Acabei de solicitar uma vaga de carona com você no app. Meu ponto de encontro é: "${meuEndereco}" no bairro ${meuBairro}. Você tem vaga disponível?`,
+          texto: msgTexto,
           timestamp: timestamp
-        });
+        };
+
+        // Disparo Instantâneo Local
+        if (caronaBroadcast) {
+          caronaBroadcast.postMessage({ type: 'NOVO_ALARME', data: alarmeData, id: 'temp_al_' + Date.now() });
+          caronaBroadcast.postMessage({ type: 'NOVA_MENSAGEM', data: msgData, id: tempMsgId });
+        }
+
+        // 1. Dispara o toque sonoro no celular do motorista
+        // 2. Envia mensagem automática no chat interno entre eles
+        const [refAlarme, refMsg] = await Promise.all([
+          db.collection('toques_alarmes').add(alarmeData),
+          db.collection('chat_mensagens').add({
+            chatId: chatId,
+            remetenteId: meuId,
+            remetenteNome: meuNome,
+            remetenteFoto: meuFoto,
+            remetentePapel: 'passageiro',
+            destinatarioId: motoristaId,
+            destinatarioNome: motoristaNome,
+            texto: msgTexto,
+            timestamp: timestamp
+          })
+        ]);
+        seenAlarmDocIds.add(refAlarme.id);
+        seenChatDocIds.add(refMsg.id);
 
         soundAlarm.playChime();
         alert(`✓ Pedido de carona enviado para ${motoristaNome}!\nO celular do motorista está tocando o alarme sonoro agora com o seu endereço.\nUma conversa foi aberta automaticamente no Chat Interno.`);
@@ -1452,7 +1549,7 @@
       }
     }
 
-    // 8.3 PUBLICAR COMUNICADO OFICIAL DO ADMINISTRADOR (AVISA TODOS COM ALARME)
+    // 8.3 PUBLICAR COMUNICADO OFICIAL DO ADMINISTRADOR (AVISA TODOS COM ALARME EM TEMPO REAL)
     async function publicarComunicadoAdmin(e) {
       e.preventDefault();
       const tituloInput = document.getElementById('comunicadoTituloInput');
@@ -1469,22 +1566,33 @@
 
       try {
         const timestamp = new Date().toISOString();
-        // 1. Salva no banco de comunicados
-        await db.collection('comunicados_admin').add({
-          titulo,
-          mensagem,
-          autor: 'Administrador (Comunidade Javé Nissi)',
-          timestamp
-        });
-
-        // 2. Dispara o toque sonoro e alerta para TODOS os participantes
-        await db.collection('toques_alarmes').add({
+        const alarmeData = {
           tipo: 'comunicado_admin',
           titulo: '📢 COMUNICADO OFICIAL: ' + titulo,
           mensagem: mensagem,
           endereco: 'Comunidade Javé Nissi • São Lourenço/MG',
           timestamp
-        });
+        };
+
+        if (caronaBroadcast) {
+          caronaBroadcast.postMessage({ type: 'NOVO_ALARME', data: alarmeData, id: 'temp_al_' + Date.now() });
+        }
+
+        // 1. Salva no banco de comunicados
+        // 2. Dispara o toque sonoro e alerta para TODOS os participantes
+        const [refCom, refAl] = await Promise.all([
+          db.collection('comunicados_admin').add({
+            titulo,
+            mensagem,
+            autor: 'Administrador (Comunidade Javé Nissi)',
+            timestamp
+          }),
+          db.collection('toques_alarmes').add(alarmeData)
+        ]);
+        seenAlarmDocIds.add(refAl.id);
+
+        soundAlarm.play();
+        alert('✓ Comunicado transmitido com sucesso!\nO alarme sonoro foi acionado para todos os participantes da comunidade.');
 
         soundAlarm.play();
         alert('✓ Comunicado transmitido com sucesso!\nO alarme sonoro foi acionado para todos os participantes da comunidade.');
@@ -1655,33 +1763,7 @@
     let chatGlobalListenerUnsub = null;
 
     function setupChatGlobalListener() {
-      if (!db) return;
-      if (chatGlobalListenerUnsub) {
-        chatGlobalListenerUnsub();
-        chatGlobalListenerUnsub = null;
-      }
-
-      const meuId = state.currentUser ? state.currentUser.id : (state.isAdminLogado ? 'admin_comunidade' : null);
-      if (!meuId) return;
-
-      chatGlobalListenerUnsub = db.collection('chat_mensagens')
-        .where('destinatarioId', '==', meuId)
-        .onSnapshot((snapshot) => {
-          snapshot.docChanges().forEach(change => {
-            if (change.type === 'added') {
-              const msg = change.doc.data();
-              const msgTime = msg.timestamp ? new Date(msg.timestamp).getTime() : Date.now();
-              if (msgTime > state.lastMsgTimestamp) {
-                state.lastMsgTimestamp = msgTime;
-                if (!state.chatAtivo || state.chatAtivo.chatId !== msg.chatId) {
-                  mostrarToastMensagem(msg);
-                }
-              }
-            }
-          });
-        }, (err) => {
-          console.warn('Chat global listener:', err.message);
-        });
+      // O listener mestre em setupRealtimeListeners já gerencia todas as mensagens em tempo real instantâneo
     }
 
     function gerarChatId(id1, id2) {
@@ -1723,9 +1805,21 @@
           .where('chatId', '==', chatId)
           .onSnapshot((snapshot) => {
             const msgs = [];
+            const docIds = new Set();
             snapshot.forEach(doc => {
+              docIds.add(doc.id);
+              seenChatDocIds.add(doc.id);
               msgs.push({ id: doc.id, ...doc.data() });
             });
+
+            // Preserva mensagens otimistas recém-enviadas antes do retorno do servidor
+            state.chatMensagens.forEach(m => {
+              if (m.id && m.id.startsWith('temp_') && !docIds.has(m.id)) {
+                const jaTem = msgs.some(real => real.remetenteId === m.remetenteId && real.texto === m.texto && Math.abs(new Date(real.timestamp) - new Date(m.timestamp)) < 2500);
+                if (!jaTem) msgs.push(m);
+              }
+            });
+
             msgs.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
             state.chatMensagens = msgs;
             renderChatMensagensApenas();
@@ -1758,6 +1852,9 @@
       const meuFoto = (state.currentUser && state.currentUser.fotoUrl) ? state.currentUser.fotoUrl : '';
       const meuPapel = state.currentUser ? (state.currentUser.papelPadrao || 'participante') : (state.isAdminLogado ? 'admin' : 'participante');
 
+      const timestamp = new Date().toISOString();
+      const tempId = 'temp_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
+
       const novaMsg = {
         chatId: state.chatAtivo.chatId,
         remetenteId: meuId,
@@ -1767,16 +1864,31 @@
         destinatarioId: state.chatAtivo.outroId,
         destinatarioNome: state.chatAtivo.outroNome,
         texto,
-        timestamp: new Date().toISOString()
+        timestamp
       };
 
       input.value = '';
       input.focus();
 
+      // 1. ATUALIZAÇÃO OTIMISTA INSTANTÂNEA (ZERO DELAY): aparece imediatamente na conversa
+      const msgOtimista = { id: tempId, ...novaMsg };
+      state.chatMensagens.push(msgOtimista);
+      seenChatDocIds.add(tempId);
+      renderChatMensagensApenas();
+      scrollChatToBottom();
+
+      // 2. Transmissão imediata local (0ms) entre abas e janelas
+      if (caronaBroadcast) {
+        caronaBroadcast.postMessage({ type: 'NOVA_MENSAGEM', data: novaMsg, id: tempId });
+      }
+
+      // 3. Gravação em segundo plano no Firestore
       try {
-        await db.collection('chat_mensagens').add(novaMsg);
-        scrollChatToBottom();
+        const ref = await db.collection('chat_mensagens').add(novaMsg);
+        seenChatDocIds.add(ref.id);
+        msgOtimista.id = ref.id;
       } catch(err) {
+        console.error('Erro ao salvar mensagem:', err);
         alert('Erro ao enviar mensagem: ' + err.message);
       }
     }
@@ -2667,7 +2779,7 @@
               
               <div style="display:flex; flex-direction:column; gap:8px;">
                 ${isPedidoCarona ? `
-                  <button class="btn btn-success" style="padding:13px; font-size:0.92rem; font-weight:800;" onclick="pararAlarme(); avisarMotoristaIndoBuscar('${escapeHtml(state.activeAlarm.passageiro || 'Passageiro')}', '${escapeHtml(state.activeAlarm.endereco)}', '${(state.currentUser && state.currentUser.nome) || 'Motorista Voluntário'}');">
+                  <button class="btn btn-success" style="padding:13px; font-size:0.92rem; font-weight:800;" onclick="pararAlarme(); avisarMotoristaIndoBuscar('${escapeHtml(state.activeAlarm.passageiro || 'Passageiro')}', '${escapeHtml(state.activeAlarm.endereco)}', '${(state.currentUser && state.currentUser.nome) || 'Motorista Voluntário'}', '${state.activeAlarm.passageiroId || ''}');">
                     🚗💨 Aceitar e Avisar que Já Estou Indo Buscar!
                   </button>
                   ${state.activeAlarm.passageiroId ? `
@@ -3019,7 +3131,7 @@
                           ` : ''}
                         `}
                         ${(state.isAdminLogado || (state.currentUser && state.currentUser.papelPadrao === 'motorista')) ? `
-                          <button class="btn btn-outline" style="padding:10px 12px; font-size:0.84rem; width:100%; border-color:#10b981; color:#6ee7b7; display:flex; align-items:center; justify-content:center; gap:6px;" onclick="avisarMotoristaIndoBuscar('${mc.nome.replace(/'/g, "\\'")}', '${mc.enderecoCompleto.replace(/'/g, "\\'")}', 'Motorista Vizinho')">
+                          <button class="btn btn-outline" style="padding:10px 12px; font-size:0.84rem; width:100%; border-color:#10b981; color:#6ee7b7; display:flex; align-items:center; justify-content:center; gap:6px;" onclick="avisarMotoristaIndoBuscar('${mc.nome.replace(/'/g, "\\'")}', '${mc.enderecoCompleto.replace(/'/g, "\\'")}', 'Motorista Vizinho', '${mc.id}')">
                             🚗💨 Avisar que Vou te Buscar no seu Bairro!
                           </button>
                         ` : ''}
@@ -3134,7 +3246,7 @@
                     `}
 
                     ${(state.isAdminLogado || (state.currentUser && state.currentUser.papelPadrao === 'motorista')) ? `
-                      <button class="btn btn-outline" style="padding:10px 14px; font-size:0.84rem; width:100%; border-color:#10b981; color:#6ee7b7; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="avisarMotoristaIndoBuscar('${nome.replace(/'/g, "\\'")}', '${endereco.replace(/'/g, "\\'")}', '${(state.currentUser && state.currentUser.nome) || 'Motorista Voluntário'}')">
+                      <button class="btn btn-outline" style="padding:10px 14px; font-size:0.84rem; width:100%; border-color:#10b981; color:#6ee7b7; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="avisarMotoristaIndoBuscar('${nome.replace(/'/g, "\\'")}', '${endereco.replace(/'/g, "\\'")}', '${(state.currentUser && state.currentUser.nome) || 'Motorista Voluntário'}', '${u.id}')">
                         🚗💨 Avisar que Já Estou Indo Buscar (Ficar no Ponto Já!)
                       </button>
                     ` : ''}
