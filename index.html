@@ -1773,18 +1773,26 @@
                       <p style="color:#cbd5e1; font-size:0.75rem; margin:3px 0 8px 0;">
                         Este motorista está a pé hoje e foi adicionado à lista de passageiros em São Lourenço para um vizinho dar carona a ele!
                       </p>
-                      <button class="btn btn-outline btn-sm" style="width:100%; border-color:#10b981; color:#6ee7b7; font-size:0.77rem;" onclick="alternarPrecisoCaronaHoje('${m.id}', false)">
-                        ↩️ Voltar a Oferecer Carona (Carro Rodando)
-                      </button>
+                      ${(state.isAdminLogado || (state.currentUser && (state.currentUser.id === m.id || state.currentUser.whatsapp === m.whatsapp))) ? `
+                        <button class="btn btn-outline btn-sm" style="width:100%; border-color:#10b981; color:#6ee7b7; font-size:0.77rem;" onclick="alternarPrecisoCaronaHoje('${m.id}', false)">
+                          ↩️ Voltar a Oferecer Carona (Carro Rodando)
+                        </button>
+                      ` : ''}
                     </div>
                   ` : `
                     <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px; margin-top:14px; display:flex; flex-direction:column; gap:8px;">
-                      <button class="btn btn-success" style="padding:12px; font-size:0.88rem;" onclick="avisarMotoristaIndoBuscar('Passageiros do Bairro ${bairro}', '${endereco}', '${nome}')">
-                        🚗💨 Avisar Passageiros que Estou Indo (Ficar no Ponto Já!)
-                      </button>
-                      <button class="btn btn-warning btn-sm" onclick="alternarPrecisoCaronaHoje('${m.id}', true)" style="font-size:0.78rem; padding:9px;">
-                        🔄 Sou motorista mas "Hoje preciso de carona!"
-                      </button>
+                      ${(state.isAdminLogado || (state.currentUser && (state.currentUser.id === m.id || state.currentUser.whatsapp === m.whatsapp))) ? `
+                        <button class="btn btn-success" style="padding:12px; font-size:0.88rem;" onclick="avisarMotoristaIndoBuscar('Passageiros do Bairro ${bairro}', '${endereco}', '${nome}')">
+                          🚗💨 Avisar Passageiros que Estou Indo (Ficar no Ponto Já!)
+                        </button>
+                        <button class="btn btn-warning btn-sm" onclick="alternarPrecisoCaronaHoje('${m.id}', true)" style="font-size:0.78rem; padding:9px;">
+                          🔄 Sou eu mas hoje meu carro quebrou ("Preciso de carona!")
+                        </button>
+                      ` : `
+                        <a href="https://wa.me/55${zap}?text=${encodeURIComponent('Olá ' + nome + ', vi seu carro no app Carona São João Paulo II. Você tem vaga para carona hoje?')}" target="_blank" class="btn btn-success" style="padding:12px; font-size:0.88rem; text-decoration:none; text-align:center;">
+                          💬 Pedir Vaga de Carona no WhatsApp de ${nome.split(' ')[0]}
+                        </a>
+                      `}
                     </div>
                   `}
                 </div>
@@ -1851,9 +1859,15 @@
                           </div>
                         </div>
                       </div>
-                      <button class="btn btn-success" style="margin-top:12px; padding:11px; font-size:0.86rem;" onclick="avisarMotoristaIndoBuscar('${mc.nome.replace(/'/g, "\\'")}', '${mc.enderecoCompleto.replace(/'/g, "\\'")}', 'Motorista Vizinho')">
-                        🚗💨 Avisar que Vou te Buscar no seu Bairro!
-                      </button>
+                      ${(state.isAdminLogado || (state.currentUser && state.currentUser.papelPadrao === 'motorista')) ? `
+                        <button class="btn btn-success" style="margin-top:12px; padding:11px; font-size:0.86rem;" onclick="avisarMotoristaIndoBuscar('${mc.nome.replace(/'/g, "\\'")}', '${mc.enderecoCompleto.replace(/'/g, "\\'")}', 'Motorista Vizinho')">
+                          🚗💨 Avisar que Vou te Buscar no seu Bairro!
+                        </button>
+                      ` : `
+                        <div style="margin-top:10px; padding:8px 10px; background:rgba(245,158,11,0.1); border-radius:8px; font-size:0.75rem; color:#fde68a; text-align:center;">
+                          🚗 Motorista a pé hoje aguardando carona
+                        </div>
+                      `}
                     </div>
                   `;
                 }).join('')}
@@ -1928,10 +1942,16 @@
                     </div>
                   </div>
 
-                  <!-- Botão do motorista avisar que está indo buscar -->
-                  <button class="btn btn-success" style="margin-top:14px; padding:12px; font-size:0.88rem;" onclick="avisarMotoristaIndoBuscar('${nome.replace(/'/g, "\\'")}', '${endereco.replace(/'/g, "\\'")}', 'Motorista Voluntário')">
-                    🚗💨 Avisar que Já Estou Indo Buscar (Ficar no Ponto Já!)
-                  </button>
+                  <!-- Botão de ação: Só motorista voluntário pode avisar que está indo buscar -->
+                  ${(state.isAdminLogado || (state.currentUser && state.currentUser.papelPadrao === 'motorista')) ? `
+                    <button class="btn btn-success" style="margin-top:14px; padding:12px; font-size:0.88rem;" onclick="avisarMotoristaIndoBuscar('${nome.replace(/'/g, "\\'")}', '${endereco.replace(/'/g, "\\'")}', '${(state.currentUser && state.currentUser.nome) || 'Motorista Voluntário'}')">
+                      🚗💨 Avisar que Já Estou Indo Buscar (Ficar no Ponto Já!)
+                    </button>
+                  ` : `
+                    <div style="margin-top:12px; padding:8px 12px; background:rgba(37,99,235,0.08); border:1px solid rgba(59,130,246,0.2); border-radius:10px; font-size:0.75rem; color:#93c5fd; text-align:center;">
+                      👥 Irmão(ã) da comunidade aguardando carona neste bairro
+                    </div>
+                  `}
                 </div>
               `;
             }).join('')}
