@@ -597,6 +597,164 @@
       0% { transform: translateY(16px); opacity: 0; }
       100% { transform: translateY(0); opacity: 1; }
     }
+
+    /* CHAT INTERNO EM TEMPO REAL (SEM WHATSAPP) */
+    .chat-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      background: rgba(3, 7, 18, 0.82);
+      backdrop-filter: blur(8px);
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      animation: fadeIn 0.2s ease-out;
+    }
+
+    .chat-modal {
+      width: 100%;
+      max-width: 520px;
+      height: 88vh;
+      max-height: 720px;
+      background: #0b1120;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 24px 24px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 -12px 45px rgba(0, 0, 0, 0.75);
+      animation: slideUpModal 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes slideUpModal {
+      0% { transform: translateY(100%); }
+      100% { transform: translateY(0); }
+    }
+
+    .chat-header {
+      padding: 14px 18px;
+      background: rgba(15, 23, 42, 0.98);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .chat-body {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: radial-gradient(circle at 50% 0%, rgba(30, 58, 138, 0.15) 0%, transparent 70%), #070d19;
+    }
+
+    .chat-bubble {
+      max-width: 82%;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      line-height: 1.45;
+      word-break: break-word;
+      position: relative;
+    }
+
+    .chat-bubble-me {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #ffffff;
+      border-radius: 18px 18px 4px 18px;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+    }
+
+    .chat-bubble-other {
+      align-self: flex-start;
+      background: #1e293b;
+      color: #f1f5f9;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px 18px 18px 4px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+
+    .chat-bubble-info {
+      font-size: 0.65rem;
+      margin-top: 4px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 4px;
+      opacity: 0.8;
+    }
+
+    .chat-footer {
+      padding: 12px 14px;
+      background: rgba(15, 23, 42, 0.98);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .chat-input {
+      flex: 1;
+      background: rgba(2, 6, 23, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 24px;
+      padding: 11px 16px;
+      color: #fff;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .chat-input:focus {
+      border-color: #3b82f6;
+    }
+
+    .chat-send-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #059669, #10b981);
+      color: #fff;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 1.15rem;
+      flex-shrink: 0;
+      transition: transform 0.15s;
+    }
+
+    .chat-send-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* Notificação Toast de nova mensagem */
+    .chat-toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10001;
+      width: 90%;
+      max-width: 420px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1.5px solid #3b82f6;
+      border-radius: 16px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      animation: slideDownToast 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes slideDownToast {
+      0% { transform: translate(-50%, -100%); opacity: 0; }
+      100% { transform: translate(-50%, 0); opacity: 1; }
+    }
   </style>
 </head>
 <body>
@@ -786,7 +944,11 @@
       uploadedPhotoBase64: '',
       meuBairroAtual: (storedUser && storedUser.bairro) ? storedUser.bairro : (localStorage.getItem('sl_meu_bairro') || "Centro (São Lourenço)"),
       filtroApenasMeuBairro: false,
-      isAdminLogado: sessionStorage.getItem('sl_admin_logado') === 'true'
+      isAdminLogado: sessionStorage.getItem('sl_admin_logado') === 'true',
+      chatAtivo: null, // { chatId, outroId, outroNome, outroFoto, outroPapel }
+      chatMensagens: [],
+      chatToast: null,
+      lastMsgTimestamp: Date.now() - 5000
     };
 
     function ensureAudioUnlocked() {
@@ -848,6 +1010,9 @@
 
         render();
       });
+
+      // Escuta mensagens do chat em tempo real
+      setupChatGlobalListener();
     }
 
     // Leitor de Foto para o Cadastro
@@ -960,6 +1125,7 @@
           alert(`✓ Bem-vindo(a) de volta, ${user.nome}!`);
           state.currentTab = 'motoristas';
         }
+        setupChatGlobalListener();
         render();
       } else {
         alert('❌ WhatsApp ou senha incorretos!\nVerifique os dados digitados ou realize um novo cadastro.');
@@ -969,12 +1135,14 @@
     // Função universal do Botão Sair
     function acaoSairGeral() {
       if (!confirm('Deseja realmente sair da sua sessão?')) return;
+      fecharChat();
       state.currentUser = null;
       state.isAdminLogado = false;
       localStorage.removeItem('sl_current_user');
       sessionStorage.removeItem('sl_admin_logado');
       state.uploadedPhotoBase64 = '';
       state.currentTab = 'login';
+      setupChatGlobalListener();
       alert('✓ Você saiu com sucesso!');
       render();
     }
@@ -1066,6 +1234,7 @@
       if (senha === 'admin' || senha === 'admin123' || senha === '1234' || adminCadastrado) {
         state.isAdminLogado = true;
         sessionStorage.setItem('sl_admin_logado', 'true');
+        setupChatGlobalListener();
         alert('✓ Acesso de Administrador confirmado!');
         render();
       } else {
@@ -1078,6 +1247,7 @@
       state.isAdminLogado = false;
       sessionStorage.removeItem('sl_admin_logado');
       state.currentTab = 'motoristas';
+      setupChatGlobalListener();
       alert('Sessão de Administrador encerrada.');
       render();
     }
@@ -1124,6 +1294,210 @@
       } catch(err) {
         alert('Erro ao atualizar status: ' + err.message);
       }
+    }
+
+    // ==========================================
+    // SISTEMA DE CHAT INTERNO EM TEMPO REAL
+    // ==========================================
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    let chatListenerUnsub = null;
+    let chatGlobalListenerUnsub = null;
+
+    function setupChatGlobalListener() {
+      if (!db) return;
+      if (chatGlobalListenerUnsub) {
+        chatGlobalListenerUnsub();
+        chatGlobalListenerUnsub = null;
+      }
+
+      const meuId = state.currentUser ? state.currentUser.id : (state.isAdminLogado ? 'admin_comunidade' : null);
+      if (!meuId) return;
+
+      chatGlobalListenerUnsub = db.collection('chat_mensagens')
+        .where('destinatarioId', '==', meuId)
+        .onSnapshot((snapshot) => {
+          snapshot.docChanges().forEach(change => {
+            if (change.type === 'added') {
+              const msg = change.doc.data();
+              const msgTime = msg.timestamp ? new Date(msg.timestamp).getTime() : Date.now();
+              if (msgTime > state.lastMsgTimestamp) {
+                state.lastMsgTimestamp = msgTime;
+                if (!state.chatAtivo || state.chatAtivo.chatId !== msg.chatId) {
+                  mostrarToastMensagem(msg);
+                }
+              }
+            }
+          });
+        }, (err) => {
+          console.warn('Chat global listener:', err.message);
+        });
+    }
+
+    function gerarChatId(id1, id2) {
+      return [String(id1), String(id2)].sort().join('__');
+    }
+
+    function abrirChatCom(outroId, outroNome, outroFoto, outroPapel) {
+      const meuId = state.currentUser ? state.currentUser.id : (state.isAdminLogado ? 'admin_comunidade' : null);
+      if (!meuId) {
+        alert('Faça login ou cadastre-se para conversar no Chat da comunidade!');
+        state.currentTab = 'login';
+        render();
+        return;
+      }
+      if (meuId === outroId) {
+        alert('Você já está no seu próprio perfil!');
+        return;
+      }
+
+      const chatId = gerarChatId(meuId, outroId);
+      state.chatAtivo = {
+        chatId,
+        outroId,
+        outroNome: outroNome || 'Participante',
+        outroFoto: outroFoto || '',
+        outroPapel: outroPapel || 'participante'
+      };
+      state.chatMensagens = [];
+      fecharToastChat();
+      render();
+
+      if (chatListenerUnsub) {
+        chatListenerUnsub();
+        chatListenerUnsub = null;
+      }
+
+      if (db) {
+        chatListenerUnsub = db.collection('chat_mensagens')
+          .where('chatId', '==', chatId)
+          .onSnapshot((snapshot) => {
+            const msgs = [];
+            snapshot.forEach(doc => {
+              msgs.push({ id: doc.id, ...doc.data() });
+            });
+            msgs.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+            state.chatMensagens = msgs;
+            renderChatMensagensApenas();
+          }, (err) => {
+            console.error('Erro ao escutar mensagens:', err);
+          });
+      }
+    }
+
+    function fecharChat() {
+      if (chatListenerUnsub) {
+        chatListenerUnsub();
+        chatListenerUnsub = null;
+      }
+      state.chatAtivo = null;
+      state.chatMensagens = [];
+      render();
+    }
+
+    async function enviarMensagemChat(e) {
+      e.preventDefault();
+      if (!state.chatAtivo) return;
+      const input = document.getElementById('chatInputText');
+      if (!input) return;
+      const texto = input.value.trim();
+      if (!texto) return;
+
+      const meuId = state.currentUser ? state.currentUser.id : (state.isAdminLogado ? 'admin_comunidade' : 'anonimo');
+      const meuNome = state.currentUser ? state.currentUser.nome : (state.isAdminLogado ? 'Administrador (Comunidade)' : 'Membro');
+      const meuFoto = (state.currentUser && state.currentUser.fotoUrl) ? state.currentUser.fotoUrl : '';
+      const meuPapel = state.currentUser ? (state.currentUser.papelPadrao || 'participante') : (state.isAdminLogado ? 'admin' : 'participante');
+
+      const novaMsg = {
+        chatId: state.chatAtivo.chatId,
+        remetenteId: meuId,
+        remetenteNome: meuNome,
+        remetenteFoto: meuFoto,
+        remetentePapel: meuPapel,
+        destinatarioId: state.chatAtivo.outroId,
+        destinatarioNome: state.chatAtivo.outroNome,
+        texto,
+        timestamp: new Date().toISOString()
+      };
+
+      input.value = '';
+      input.focus();
+
+      try {
+        await db.collection('chat_mensagens').add(novaMsg);
+        scrollChatToBottom();
+      } catch(err) {
+        alert('Erro ao enviar mensagem: ' + err.message);
+      }
+    }
+
+    function scrollChatToBottom() {
+      setTimeout(() => {
+        const c = document.getElementById('chatMessagesContainer');
+        if (c) c.scrollTop = c.scrollHeight;
+      }, 50);
+    }
+
+    function renderChatMensagensApenas() {
+      const c = document.getElementById('chatMessagesContainer');
+      if (!c || !state.chatAtivo) {
+        render();
+        return;
+      }
+      const meuId = state.currentUser ? state.currentUser.id : (state.isAdminLogado ? 'admin_comunidade' : null);
+      if (state.chatMensagens.length === 0) {
+        c.innerHTML = `
+          <div style="text-align:center; padding:32px 16px; color:#94a3b8; margin:auto;">
+            <div style="font-size:2.4rem; margin-bottom:8px;">💬</div>
+            <strong style="color:#f8fafc; display:block; font-size:0.95rem; margin-bottom:4px;">Inicie a conversa com ${escapeHtml(state.chatAtivo.outroNome)}!</strong>
+            <p style="font-size:0.78rem; color:#cbd5e1; max-width:280px; margin:0 auto; line-height:1.4;">
+              Combine ponto de encontro, horário e detalhes da carona diretamente pelo app da comunidade.
+            </p>
+          </div>
+        `;
+      } else {
+        c.innerHTML = state.chatMensagens.map(msg => {
+          const isMe = msg.remetenteId === meuId;
+          const hora = msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+          return `
+            <div class="chat-bubble ${isMe ? 'chat-bubble-me' : 'chat-bubble-other'}">
+              <div style="font-weight:700; font-size:0.7rem; margin-bottom:3px; opacity:0.85;">${isMe ? 'Você' : escapeHtml(msg.remetenteNome || state.chatAtivo.outroNome)}</div>
+              <div>${escapeHtml(msg.texto)}</div>
+              <div class="chat-bubble-info">
+                <span>${hora}</span>
+                ${isMe ? '<span>✓✓</span>' : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+      scrollChatToBottom();
+    }
+
+    let toastTimeout = null;
+    function mostrarToastMensagem(msg) {
+      state.chatToast = msg;
+      try { soundAlarm.play(); } catch(e) {}
+      render();
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        fecharToastChat();
+      }, 7000);
+    }
+
+    function fecharToastChat() {
+      state.chatToast = null;
+      if (toastTimeout) clearTimeout(toastTimeout);
+      const toastEl = document.querySelector('.chat-toast');
+      if (toastEl) toastEl.remove();
     }
 
     // 9. FUNÇÕES DE RENDERIZAÇÃO DAS TELAS MODULARES
@@ -1789,9 +2163,9 @@
                           🔄 Sou eu mas hoje meu carro quebrou ("Preciso de carona!")
                         </button>
                       ` : `
-                        <a href="https://wa.me/55${zap}?text=${encodeURIComponent('Olá ' + nome + ', vi seu carro no app Carona São João Paulo II. Você tem vaga para carona hoje?')}" target="_blank" class="btn btn-success" style="padding:12px; font-size:0.88rem; text-decoration:none; text-align:center;">
-                          💬 Pedir Vaga de Carona no WhatsApp de ${nome.split(' ')[0]}
-                        </a>
+                        <button class="btn btn-primary" style="padding:12px; font-size:0.88rem; width:100%; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="abrirChatCom('${m.id}', '${nome.replace(/'/g, "\\'")}', '${m.fotoUrl || ''}', 'motorista')">
+                          💬 Chamar ${nome.split(' ')[0]} no Chat Interno (Pedir Carona)
+                        </button>
                       `}
                     </div>
                   `}
@@ -1859,15 +2233,16 @@
                           </div>
                         </div>
                       </div>
-                      ${(state.isAdminLogado || (state.currentUser && state.currentUser.papelPadrao === 'motorista')) ? `
-                        <button class="btn btn-success" style="margin-top:12px; padding:11px; font-size:0.86rem;" onclick="avisarMotoristaIndoBuscar('${mc.nome.replace(/'/g, "\\'")}', '${mc.enderecoCompleto.replace(/'/g, "\\'")}', 'Motorista Vizinho')">
-                          🚗💨 Avisar que Vou te Buscar no seu Bairro!
+                      <div style="margin-top:10px; display:flex; flex-direction:column; gap:8px;">
+                        <button class="btn btn-primary" style="padding:10px 12px; font-size:0.84rem; width:100%; display:flex; align-items:center; justify-content:center; gap:6px;" onclick="abrirChatCom('${mc.id}', '${mc.nome.replace(/'/g, "\\'")}', '${mc.fotoUrl || ''}', 'motorista')">
+                          💬 Conversar no Chat com ${mc.nome.split(' ')[0]}
                         </button>
-                      ` : `
-                        <div style="margin-top:10px; padding:8px 10px; background:rgba(245,158,11,0.1); border-radius:8px; font-size:0.75rem; color:#fde68a; text-align:center;">
-                          🚗 Motorista a pé hoje aguardando carona
-                        </div>
-                      `}
+                        ${(state.isAdminLogado || (state.currentUser && state.currentUser.papelPadrao === 'motorista')) ? `
+                          <button class="btn btn-success" style="padding:10px 12px; font-size:0.84rem; display:flex; align-items:center; justify-content:center; gap:6px;" onclick="avisarMotoristaIndoBuscar('${mc.nome.replace(/'/g, "\\'")}', '${mc.enderecoCompleto.replace(/'/g, "\\'")}', 'Motorista Vizinho')">
+                            🚗💨 Avisar que Vou te Buscar no seu Bairro!
+                          </button>
+                        ` : ''}
+                      </div>
                     </div>
                   `;
                 }).join('')}
@@ -1935,23 +2310,24 @@
                       </div>
 
                       <div style="margin-top:8px;">
-                        <a href="https://wa.me/55${zap}" target="_blank" class="whatsapp-pill">
-                          <span>💬 WhatsApp: ${zap}</span>
-                        </a>
+                        <button type="button" class="whatsapp-pill" style="border:none; cursor:pointer;" onclick="abrirChatCom('${u.id}', '${nome.replace(/'/g, "\\'")}', '${foto || ''}', 'passageiro')">
+                          <span>💬 Chat Interno com ${nome.split(' ')[0]}</span>
+                        </button>
                       </div>
                     </div>
                   </div>
 
-                  <!-- Botão de ação: Só motorista voluntário pode avisar que está indo buscar -->
-                  ${(state.isAdminLogado || (state.currentUser && state.currentUser.papelPadrao === 'motorista')) ? `
-                    <button class="btn btn-success" style="margin-top:14px; padding:12px; font-size:0.88rem;" onclick="avisarMotoristaIndoBuscar('${nome.replace(/'/g, "\\'")}', '${endereco.replace(/'/g, "\\'")}', '${(state.currentUser && state.currentUser.nome) || 'Motorista Voluntário'}')">
-                      🚗💨 Avisar que Já Estou Indo Buscar (Ficar no Ponto Já!)
+                  <!-- Botões de ação do card do passageiro -->
+                  <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px; margin-top:14px; display:flex; flex-direction:column; gap:8px;">
+                    <button class="btn btn-primary" style="padding:11px 14px; font-size:0.86rem; width:100%; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="abrirChatCom('${u.id}', '${nome.replace(/'/g, "\\'")}', '${foto || ''}', 'passageiro')">
+                      💬 Chamar ${nome.split(' ')[0]} no Chat Interno (Combinar Carona)
                     </button>
-                  ` : `
-                    <div style="margin-top:12px; padding:8px 12px; background:rgba(37,99,235,0.08); border:1px solid rgba(59,130,246,0.2); border-radius:10px; font-size:0.75rem; color:#93c5fd; text-align:center;">
-                      👥 Irmão(ã) da comunidade aguardando carona neste bairro
-                    </div>
-                  `}
+                    ${(state.isAdminLogado || (state.currentUser && state.currentUser.papelPadrao === 'motorista')) ? `
+                      <button class="btn btn-success" style="padding:11px 14px; font-size:0.86rem; width:100%; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="avisarMotoristaIndoBuscar('${nome.replace(/'/g, "\\'")}', '${endereco.replace(/'/g, "\\'")}', '${(state.currentUser && state.currentUser.nome) || 'Motorista Voluntário'}')">
+                        🚗💨 Avisar que Já Estou Indo Buscar (Ficar no Ponto Já!)
+                      </button>
+                    ` : ''}
+                  </div>
                 </div>
               `;
             }).join('')}
@@ -2135,6 +2511,93 @@
               <span>${state.isAdminLogado ? 'Admin' : 'Painel ADM'}</span>
             </button>
           </nav>
+        `;
+      }
+
+      // CHAT MODAL INTERNO (SE ESTIVER ABERTO)
+      if (state.chatAtivo) {
+        const cAtivo = state.chatAtivo;
+        const meuId = state.currentUser ? state.currentUser.id : (state.isAdminLogado ? 'admin_comunidade' : null);
+        html += `
+          <div class="chat-overlay" id="chatOverlay" onclick="if(event.target === this) fecharChat()">
+            <div class="chat-modal">
+              <div class="chat-header">
+                <div style="display:flex; align-items:center; gap:12px;">
+                  <div style="position:relative;">
+                    ${cAtivo.outroFoto ? `
+                      <img src="${cAtivo.outroFoto}" style="width:40px; height:40px; border-radius:50%; object-fit:cover; border:2px solid #3b82f6;" />
+                    ` : `
+                      <div style="width:40px; height:40px; border-radius:50%; background:#1e293b; display:flex; align-items:center; justify-content:center; font-size:1.1rem; border:2px solid #3b82f6;">
+                        ${cAtivo.outroPapel === 'motorista' ? '🚗' : '🙋'}
+                      </div>
+                    `}
+                    <span style="position:absolute; bottom:0; right:0; width:11px; height:11px; background:#10b981; border:2px solid #0b1120; border-radius:50%;"></span>
+                  </div>
+                  <div>
+                    <div style="font-weight:800; color:#f8fafc; font-size:0.95rem;">${escapeHtml(cAtivo.outroNome)}</div>
+                    <div style="font-size:0.72rem; color:#93c5fd; display:flex; align-items:center; gap:4px;">
+                      <span>${cAtivo.outroPapel === 'motorista' ? '🚗 Motorista Voluntário' : '🙋 Passageiro da Comunidade'}</span>
+                      • <span style="color:#10b981;">Online no App</span>
+                    </div>
+                  </div>
+                </div>
+                <button type="button" onclick="fecharChat()" style="background:rgba(255,255,255,0.08); border:none; color:#cbd5e1; width:34px; height:34px; border-radius:50%; font-size:1.1rem; cursor:pointer; display:flex; align-items:center; justify-content:center;">✕</button>
+              </div>
+
+              <div class="chat-body" id="chatMessagesContainer">
+                ${state.chatMensagens.length === 0 ? `
+                  <div style="text-align:center; padding:32px 16px; color:#94a3b8; margin:auto;">
+                    <div style="font-size:2.4rem; margin-bottom:8px;">💬</div>
+                    <strong style="color:#f8fafc; display:block; font-size:0.95rem; margin-bottom:4px;">Inicie a conversa com ${escapeHtml(cAtivo.outroNome)}!</strong>
+                    <p style="font-size:0.78rem; color:#cbd5e1; max-width:280px; margin:0 auto; line-height:1.4;">
+                      Combine ponto de encontro, horário e detalhes da carona diretamente pelo app da comunidade.
+                    </p>
+                  </div>
+                ` : state.chatMensagens.map(msg => {
+                  const isMe = msg.remetenteId === meuId;
+                  const hora = msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+                  return `
+                    <div class="chat-bubble ${isMe ? 'chat-bubble-me' : 'chat-bubble-other'}">
+                      <div style="font-weight:700; font-size:0.7rem; margin-bottom:3px; opacity:0.85;">${isMe ? 'Você' : escapeHtml(msg.remetenteNome || cAtivo.outroNome)}</div>
+                      <div>${escapeHtml(msg.texto)}</div>
+                      <div class="chat-bubble-info">
+                        <span>${hora}</span>
+                        ${isMe ? '<span>✓✓</span>' : ''}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+
+              <form class="chat-footer" onsubmit="enviarMensagemChat(event)">
+                <input type="text" id="chatInputText" class="chat-input" placeholder="Digite uma mensagem..." autocomplete="off" required />
+                <button type="submit" class="chat-send-btn" title="Enviar Mensagem">
+                  ➤
+                </button>
+              </form>
+            </div>
+          </div>
+        `;
+      }
+
+      // TOAST FLUTUANTE DE NOTIFICAÇÃO DE MENSAGEM
+      if (state.chatToast) {
+        const t = state.chatToast;
+        html += `
+          <div class="chat-toast" onclick="abrirChatCom('${t.remetenteId}', '${t.remetenteNome.replace(/'/g, "\\'")}', '${t.remetenteFoto || ''}', '${t.remetentePapel || 'participante'}')">
+            <div style="display:flex; align-items:center; gap:10px; flex:1; overflow:hidden;">
+              <div style="font-size:1.4rem;">💬</div>
+              <div style="flex:1; overflow:hidden;">
+                <div style="font-weight:800; color:#fff; font-size:0.82rem; white-space:nowrap; text-overflow:ellipsis; overflow:hidden;">
+                  Nova mensagem de ${escapeHtml(t.remetenteNome)}
+                </div>
+                <div style="color:#cbd5e1; font-size:0.75rem; white-space:nowrap; text-overflow:ellipsis; overflow:hidden;">
+                  ${escapeHtml(t.texto)}
+                </div>
+              </div>
+            </div>
+            <button onclick="event.stopPropagation(); fecharToastChat();" style="background:none; border:none; color:#cbd5e1; font-size:1rem; cursor:pointer; padding:4px;">✕</button>
+          </div>
         `;
       }
 
