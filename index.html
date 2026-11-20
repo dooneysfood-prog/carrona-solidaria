@@ -5,7 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>Carona da Comunidade</title>
+  <title>Carona da Comunidade - Firebase Oficial</title>
+  
+  <!-- Firebase JS SDK Oficial (Compatível com navegador e mobile direto) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
     :root {
@@ -30,7 +35,6 @@
     .btn-danger { background: #dc2626; color: #fff; }
     .btn-warning { background: #d97706; color: #fff; }
     .btn-outline { background: transparent; border: 1px solid #475569; color: #cbd5e1; }
-    .btn-secondary { background: #334155; color: #f8fafc; }
     .form-group { margin-bottom: 14px; }
     .form-label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: #cbd5e1; }
     .form-input, .form-select, .form-textarea { width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 0.92rem; outline: none; }
@@ -43,17 +47,44 @@
     .badge-green { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.3); }
     .badge-yellow { background: rgba(245, 158, 11, 0.2); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.3); }
     .badge-red { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
-    .bairro-pill { background: #0f172a; color: #94a3b8; border: 1px solid #334155; padding: 4px 10px; border-radius: 16px; font-size: 0.78rem; font-weight: 600; display: inline-block; margin-right: 6px; margin-bottom: 6px; }
-    .bairro-pill.active { background: #1e3a8a; color: #93c5fd; border-color: #3b82f6; }
     .alarm-overlay { position: fixed; inset: 0; z-index: 100; background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; padding: 20px; animation: pulseAlarm 1.2s infinite; }
     @keyframes pulseAlarm { 0% { background: rgba(15, 23, 42, 0.95); } 50% { background: rgba(185, 28, 28, 0.4); } 100% { background: rgba(15, 23, 42, 0.95); } }
     .alarm-card { width: 100%; max-width: 400px; background: #1e293b; border: 2px solid #ef4444; border-radius: 24px; padding: 26px 20px; text-align: center; box-shadow: 0 0 40px rgba(239, 68, 68, 0.4); }
   </style>
 </head>
 <body>
-  <div id="app-container"></div>
+  <div id="app-container">
+    <div style="padding: 40px 20px; text-align: center; color: #94a3b8;">
+      <h2 style="color: #60a5fa; margin-bottom: 10px;">Conectando ao Firebase Firestore...</h2>
+      <p style="font-size: 0.9rem;">Projeto: <strong>striking-port-328516</strong></p>
+    </div>
+  </div>
 
   <script>
+    // 1. CONFIGURAÇÃO OFICIAL DO FIREBASE (striking-port-328516)
+    const firebaseConfig = {
+      apiKey: "AIzaSyBUFRA4i8ElrQrjzBQaoMRwjXf_uw-2FWg",
+      authDomain: "striking-port-328516.firebaseapp.com",
+      projectId: "striking-port-328516",
+      storageBucket: "striking-port-328516.firebasestorage.app",
+      messagingSenderId: "568199189900",
+      appId: "1:568199189900:android:1b46f643f5352c18e672a9"
+    };
+
+    let db = null;
+    let isFirebaseConnected = false;
+
+    try {
+      if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+      }
+      db = firebase.firestore();
+      isFirebaseConnected = true;
+      console.log('Firebase Firestore Inicializado com Sucesso!');
+    } catch(err) {
+      console.error('Erro ao conectar com Firebase:', err);
+    }
+
     // Sintetizador Sonoro de Alarme para o Celular
     class AudioAlarm {
       constructor() {
@@ -97,47 +128,128 @@
     }
     const alarm = new AudioAlarm();
 
-    // Dados Iniciais e Banco de Dados Local
     const BAIRROS = ["Centro", "Jardim América", "Vila Nova", "Parque das Flores", "Bela Vista", "Planalto", "Santa Rita"];
-    const INITIAL_USERS = [
-      { id: "usr_admin", nome: "Administrador Geral", whatsapp: "11999990001", senha: "admin", bairro: "Centro", tipoPerfil: "admin", status: "aprovado", papelPadrao: "motorista" },
-      { id: "usr_mot", nome: "Carlos Eduardo (Motorista)", whatsapp: "11988881111", senha: "123", bairro: "Jardim América", tipoPerfil: "participante", status: "aprovado", papelPadrao: "motorista", veiculo: "Onix Prata - ABC1234", vagas: 4 },
-      { id: "usr_pas1", nome: "Mariana Souza", whatsapp: "11977772222", senha: "123", bairro: "Jardim América", tipoPerfil: "participante", status: "aprovado", papelPadrao: "passageiro" },
-      { id: "usr_pas2", nome: "Lucas Pereira", whatsapp: "11966663333", senha: "123", bairro: "Vila Nova", tipoPerfil: "participante", status: "aprovado", papelPadrao: "passageiro" },
-      { id: "usr_pend", nome: "Fernanda Lima (Pendente)", whatsapp: "11955554444", senha: "123", bairro: "Parque das Flores", tipoPerfil: "participante", status: "pendente", papelPadrao: "passageiro" }
-    ];
-    const INITIAL_EVENTS = [
-      { id: "evt_1", titulo: "Encontro Geral da Comunidade", descricao: "Reunião mensal com todos os grupos.", data: "2026-11-23", horario: "19:30", local: "Sede Central - Rua das Palmeiras, 100" },
-      { id: "evt_2", titulo: "Ação Comunitária e Social", descricao: "Arrecadação e distribuição de alimentos.", data: "2026-11-28", horario: "08:30", local: "Ginásio Comunitário - Bairro Planalto" }
-    ];
-    const INITIAL_OFFERS = [
-      { id: "ofr_1", eventoId: "evt_1", motoristaId: "usr_mot", motoristaNome: "Carlos Eduardo", motoristaWhatsapp: "11988881111", veiculo: "Onix Prata - ABC1234", bairroSaida: "Jardim América", bairrosAtendidos: ["Jardim América", "Centro"], vagasTotal: 4, vagasDisponiveis: 3, horarioSaida: "18:50", passageirosConfirmados: [{ participanteId: "usr_pas1", nome: "Mariana Souza", whatsapp: "11977772222", bairro: "Jardim América", pontoEncontro: "Em frente à Padaria" }] }
-    ];
-    const INITIAL_REQUESTS = [
-      { id: "req_1", eventoId: "evt_1", participanteId: "usr_pas2", participanteNome: "Lucas Pereira", participanteWhatsapp: "11966663333", bairro: "Vila Nova", pontoEncontro: "Praça Matriz", observacoes: "Sozinho, pronto às 18:40", status: "esperando" }
-    ];
 
     // Estado da Aplicação
     const state = {
-      users: JSON.parse(localStorage.getItem('carona_users') || JSON.stringify(INITIAL_USERS)),
-      events: JSON.parse(localStorage.getItem('carona_events') || JSON.stringify(INITIAL_EVENTS)),
-      offers: JSON.parse(localStorage.getItem('carona_offers') || JSON.stringify(INITIAL_OFFERS)),
-      requests: JSON.parse(localStorage.getItem('carona_requests') || JSON.stringify(INITIAL_REQUESTS)),
+      users: [],
+      events: [],
+      offers: [],
+      requests: [],
       currentUser: JSON.parse(localStorage.getItem('carona_session') || 'null'),
-      authScreen: 'login', // 'login' | 'register'
-      adminTab: 'approval', // 'approval' | 'events' | 'broadcast'
-      participantMode: 'passageiro', // 'passageiro' | 'motorista'
-      selectedEventId: 'evt_1',
-      activeAlarm: null
+      authScreen: 'login',
+      adminTab: 'approval',
+      participantMode: 'passageiro',
+      selectedEventId: '',
+      activeAlarm: null,
+      firebaseStatus: 'Conectando...'
     };
 
-    function saveState() {
-      localStorage.setItem('carona_users', JSON.stringify(state.users));
-      localStorage.setItem('carona_events', JSON.stringify(state.events));
-      localStorage.setItem('carona_offers', JSON.stringify(state.offers));
-      localStorage.setItem('carona_requests', JSON.stringify(state.requests));
-      if (state.currentUser) localStorage.setItem('carona_session', JSON.stringify(state.currentUser));
-      else localStorage.removeItem('carona_session');
+    // Sincronização em Tempo Real com o Firestore
+    function setupFirestoreRealtime() {
+      if (!db) {
+        state.firebaseStatus = 'Offline';
+        render();
+        return;
+      }
+
+      // 1. Escuta Coleção 'usuarios' em tempo real
+      db.collection('usuarios').onSnapshot((snapshot) => {
+        const uList = [];
+        snapshot.forEach(doc => uList.push({ id: doc.id, ...doc.data() }));
+        state.users = uList;
+        state.firebaseStatus = '🟢 Conectado ao Firebase (' + uList.length + ' usuários)';
+
+        // Se a coleção estiver vazia, cria o primeiro Administrador oficial no Firestore
+        if (uList.length === 0) {
+          initDefaultUsersInFirestore();
+        }
+
+        // Se o usuário logado teve status alterado (ex: aprovado pelo admin)
+        if (state.currentUser) {
+          const fresh = uList.find(u => u.id === state.currentUser.id);
+          if (fresh) {
+            state.currentUser = fresh;
+            localStorage.setItem('carona_session', JSON.stringify(fresh));
+          }
+        }
+        render();
+      }, (err) => {
+        console.error('Erro ao ler usuarios no Firestore:', err);
+        state.firebaseStatus = 'Erro de permissão no Firestore';
+        render();
+      });
+
+      // 2. Escuta Coleção 'eventos' em tempo real
+      db.collection('eventos').onSnapshot((snapshot) => {
+        const eList = [];
+        snapshot.forEach(doc => eList.push({ id: doc.id, ...doc.data() }));
+        state.events = eList;
+        if (eList.length > 0 && !state.selectedEventId) {
+          state.selectedEventId = eList[0].id;
+        }
+        if (eList.length === 0) {
+          initDefaultEventsInFirestore();
+        }
+        render();
+      });
+
+      // 3. Escuta Coleção 'caronas_ofertas' em tempo real
+      db.collection('caronas_ofertas').onSnapshot((snapshot) => {
+        const oList = [];
+        snapshot.forEach(doc => oList.push({ id: doc.id, ...doc.data() }));
+        state.offers = oList;
+        render();
+      });
+
+      // 4. Escuta Coleção 'caronas_pedidos' em tempo real
+      db.collection('caronas_pedidos').onSnapshot((snapshot) => {
+        const rList = [];
+        snapshot.forEach(doc => rList.push({ id: doc.id, ...doc.data() }));
+        state.requests = rList;
+        render();
+      });
+
+      // 5. Escuta Coleção 'avisos_comunicados' para disparar som quando novo aviso chegar
+      db.collection('avisos_comunicados').orderBy('criadoEm', 'desc').limit(1).onSnapshot((snapshot) => {
+        snapshot.docChanges().forEach(change => {
+          if (change.type === 'added') {
+            const aviso = change.doc.data();
+            const agora = Date.now();
+            const criado = aviso.criadoEm ? new Date(aviso.criadoEm).getTime() : agora;
+            if (Math.abs(agora - criado) < 15000 && aviso.tocarSom) {
+              triggerAlarm(aviso.titulo, aviso.mensagem);
+            }
+          }
+        });
+      });
+    }
+
+    // Inicializa Usuários Padrão no Firestore caso esteja vazio
+    async function initDefaultUsersInFirestore() {
+      const defaultUsers = [
+        { id: "usr_admin", nome: "Administrador Geral", whatsapp: "11999990001", senha: "admin", bairro: "Centro", tipoPerfil: "admin", status: "aprovado", papelPadrao: "motorista", criadoEm: new Date().toISOString() },
+        { id: "usr_mot", nome: "Carlos Eduardo (Motorista)", whatsapp: "11988881111", senha: "123", bairro: "Jardim América", tipoPerfil: "participante", status: "aprovado", papelPadrao: "motorista", veiculo: "Onix Prata - ABC1234", vagas: 4, criadoEm: new Date().toISOString() },
+        { id: "usr_pas1", nome: "Mariana Souza", whatsapp: "11977772222", senha: "123", bairro: "Jardim América", tipoPerfil: "participante", status: "aprovado", papelPadrao: "passageiro", criadoEm: new Date().toISOString() },
+        { id: "usr_pas2", nome: "Lucas Pereira", whatsapp: "11966663333", senha: "123", bairro: "Vila Nova", tipoPerfil: "participante", status: "aprovado", papelPadrao: "passageiro", criadoEm: new Date().toISOString() },
+        { id: "usr_pend", nome: "Fernanda Lima (Aguardando Aprovação)", whatsapp: "11955554444", senha: "123", bairro: "Parque das Flores", tipoPerfil: "participante", status: "pendente", papelPadrao: "passageiro", criadoEm: new Date().toISOString() }
+      ];
+
+      for (const u of defaultUsers) {
+        await db.collection('usuarios').doc(u.id).set(u);
+      }
+    }
+
+    // Inicializa Eventos Padrão no Firestore caso esteja vazio
+    async function initDefaultEventsInFirestore() {
+      const defaultEvents = [
+        { id: "evt_1", titulo: "Encontro Geral da Comunidade", descricao: "Reunião mensal com todos os grupos.", data: "2026-11-23", horario: "19:30", local: "Sede Central - Rua das Palmeiras, 100", criadoEm: new Date().toISOString() },
+        { id: "evt_2", titulo: "Ação Comunitária e Social", descricao: "Arrecadação e distribuição de alimentos.", data: "2026-11-28", horario: "08:30", local: "Ginásio Comunitário - Bairro Planalto", criadoEm: new Date().toISOString() }
+      ];
+
+      for (const ev of defaultEvents) {
+        await db.collection('eventos').doc(ev.id).set(ev);
+      }
     }
 
     function triggerAlarm(titulo, mensagem) {
@@ -152,14 +264,17 @@
       render();
     }
 
+    // Login com WhatsApp e Senha
     function quickLogin(zap, pwd) {
       const clean = zap.replace(/\D/g, '');
       const user = state.users.find(u => u.whatsapp.replace(/\D/g, '') === clean && u.senha === pwd);
       if (user) {
         state.currentUser = user;
         state.participantMode = user.papelPadrao || 'passageiro';
-        saveState();
+        localStorage.setItem('carona_session', JSON.stringify(user));
         render();
+      } else {
+        alert('Usuário não encontrado ou senha incorreta no Firebase.');
       }
     }
 
@@ -169,7 +284,7 @@
 
       let html = '';
 
-      // Header
+      // Header Superior
       html += `
         <header class="app-header">
           <div class="brand-title">
@@ -183,6 +298,10 @@
             ` : ''}
           </div>
         </header>
+        <div style="background:#090d16; border-bottom:1px solid #1e293b; padding:4px 12px; font-size:0.72rem; display:flex; justify-content:space-between; color:#94a3b8;">
+          <span>Banco: <strong>Firestore (striking-port-328516)</strong></span>
+          <span style="color:#34d399;">${state.firebaseStatus}</span>
+        </div>
       `;
 
       // Modal de Alarme Sonoro
@@ -202,14 +321,13 @@
 
       // Conteúdo Principal
       if (!user) {
-        // Telas de Login / Cadastro
         if (state.authScreen === 'login') {
           html += `
             <div class="screen-content" style="display:flex; flex-direction:column; justify-content:center;">
               <div style="text-align:center; margin-bottom:24px;">
                 <div style="font-size:3rem; margin-bottom:8px;">🚗</div>
                 <h1 style="font-size:1.6rem; font-weight:800; color:#f8fafc;">Carona da Comunidade</h1>
-                <p style="color:#94a3b8; fontSize:0.88rem;">Sem grupos de WhatsApp: caronas organizadas por bairros</p>
+                <p style="color:#94a3b8; font-size:0.88rem;">Integrado em tempo real ao Firebase Firestore</p>
               </div>
 
               <div class="card">
@@ -225,12 +343,12 @@
                   <button type="submit" class="btn btn-primary" style="margin-top:6px;">Entrar no Aplicativo</button>
                 </form>
                 <div style="margin-top:14px; text-align:center;">
-                  <button type="button" class="btn btn-outline" onclick="goToRegister()">Não tem conta? Cadastrar-se</button>
+                  <button type="button" class="btn btn-outline" onclick="goToRegister()">Criar Nova Conta no Firebase</button>
                 </div>
               </div>
 
               <div style="background:#111827; padding:12px; border-radius:12px; border:1px dashed #374151;">
-                <div style="font-size:0.78rem; font-weight:700; color:#9ca3af; margin-bottom:6px;">Acesso Rápido para Testar com 1 Clique:</div>
+                <div style="font-size:0.78rem; font-weight:700; color:#9ca3af; margin-bottom:6px;">Perfis de Teste Direto no Firestore:</div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
                   <button type="button" onclick="quickLogin('11999990001','admin')" style="background:#1e293b; border:1px solid #f59e0b; color:#fde68a; padding:6px; border-radius:8px; font-size:0.75rem; cursor:pointer;">👑 Admin (Liderança)</button>
                   <button type="button" onclick="quickLogin('11988881111','123')" style="background:#1e293b; border:1px solid #10b981; color:#6ee7b7; padding:6px; border-radius:8px; font-size:0.75rem; cursor:pointer;">🚗 Motorista Voluntário</button>
@@ -241,12 +359,12 @@
             </div>
           `;
         } else {
-          // Cadastro
+          // Cadastro que grava DE VERDADE no Firestore
           html += `
             <div class="screen-content">
               <button onclick="goToLogin()" style="background:none; border:none; color:#94a3b8; cursor:pointer; margin-bottom:14px;">← Voltar para o Login</button>
-              <h2 style="font-size:1.4rem; font-weight:800; margin-bottom:4px;">Cadastro de Participante</h2>
-              <p style="color:#94a3b8; font-size:0.85rem; margin-bottom:16px;">Após o cadastro, o administrador com senha irá aprovar seu acesso.</p>
+              <h2 style="font-size:1.4rem; font-weight:800; margin-bottom:4px;">Novo Cadastro no Firebase</h2>
+              <p style="color:#94a3b8; font-size:0.85rem; margin-bottom:16px;">Os dados serão salvos diretamente na coleção <strong>usuarios</strong> do seu Firestore.</p>
 
               <div class="card">
                 <form id="regForm" onsubmit="handleRegisterSubmit(event)">
@@ -276,26 +394,26 @@
                     </select>
                   </div>
                   <div style="background:rgba(245, 158, 11, 0.1); border:1px solid rgba(245, 158, 11, 0.3); padding:10px; border-radius:8px; font-size:0.78rem; color:#fde68a; margin-bottom:14px;">
-                    🔒 <strong>Segurança da Comunidade:</strong> O administrador aprovará seu cadastro antes de liberar o acesso.
+                    🔒 <strong>Aprovação Obrigatória:</strong> Seu cadastro ficará com status <code>pendente</code> no Firestore até o administrador aprovar.
                   </div>
-                  <button type="submit" class="btn btn-primary">Concluir Cadastro</button>
+                  <button type="submit" id="regBtnSubmit" class="btn btn-primary">Salvar no Firebase Firestore</button>
                 </form>
               </div>
             </div>
           `;
         }
       } else if (user.status === 'pendente') {
-        // Tela de Aguardo de Aprovação
         html += `
           <div class="screen-content" style="display:flex; flex-direction:column; justify-content:center; text-align:center;">
             <div style="font-size:3.5rem; margin-bottom:14px;">⏳</div>
-            <span class="badge-tag badge-yellow" style="margin:0 auto 10px auto;">AGUARDANDO APROVAÇÃO</span>
-            <h2 style="font-size:1.4rem; font-weight:800; margin-bottom:8px;">Cadastro em Análise</h2>
+            <span class="badge-tag badge-yellow" style="margin:0 auto 10px auto;">CADASTRO PENDENTE NO FIRESTORE</span>
+            <h2 style="font-size:1.4rem; font-weight:800; margin-bottom:8px;">Aguardando Aprovação</h2>
             <p style="color:#94a3b8; font-size:0.9rem; line-height:1.5; margin-bottom:20px;">
-              Olá <strong>${user.nome}</strong>! Sua solicitação foi recebida. O administrador do grupo precisa aprovar o seu cadastro com a senha de gestão para que você possa participar das caronas.
+              Olá <strong>${user.nome}</strong>! Seus dados foram salvos no Firestore do projeto <strong>striking-port-328516</strong> com status <code>pendente</code>. Assim que o administrador aprovar, o app liberará seu acesso em tempo real.
             </p>
             <div class="card" style="text-align:left; margin-bottom:20px;">
-              <div style="font-size:0.85rem; color:#cbd5e1;"><strong>WhatsApp:</strong> ${user.whatsapp}</div>
+              <div style="font-size:0.85rem; color:#cbd5e1;"><strong>ID no Firestore:</strong> <code>${user.id}</code></div>
+              <div style="font-size:0.85rem; color:#cbd5e1; margin-top:4px;"><strong>WhatsApp:</strong> ${user.whatsapp}</div>
               <div style="font-size:0.85rem; color:#cbd5e1; margin-top:4px;"><strong>Bairro:</strong> ${user.bairro}</div>
             </div>
             <button class="btn btn-outline" onclick="logout()">Sair da Conta</button>
@@ -308,7 +426,7 @@
           <div class="screen-content">
             <div style="background:linear-gradient(135deg, #78350f, #1e293b); border:1px solid #f59e0b; border-radius:16px; padding:16px; margin-bottom:16px;">
               <h2 style="font-size:1.2rem; font-weight:800; color:#f8fafc;">Painel da Liderança</h2>
-              <p style="font-size:0.8rem; color:#fde68a;">Gestão de membros, datas e alertas sonoros</p>
+              <p style="font-size:0.8rem; color:#fde68a;">Conectado ao Firestore (striking-port-328516)</p>
               <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:12px;">
                 <div style="background:rgba(0,0,0,0.4); padding:8px; border-radius:8px; text-align:center;">
                   <div style="font-size:1.2rem; font-weight:800; color:${pending.length > 0 ? '#ef4444' : '#10b981'};">${pending.length}</div>
@@ -340,10 +458,10 @@
 
         if (state.adminTab === 'approval') {
           html += `
-            <h3 style="font-size:1rem; font-weight:700; margin-bottom:12px;">Membros Aguardando Aprovação</h3>
+            <h3 style="font-size:1rem; font-weight:700; margin-bottom:12px;">Membros Aguardando Aprovação no Firestore</h3>
             ${pending.length === 0 ? `
               <div class="card" style="text-align:center; padding:24px; color:#94a3b8;">
-                <p>Todos os cadastros foram aprovados!</p>
+                <p>Todos os cadastros foram aprovados no Firestore!</p>
               </div>
             ` : pending.map(u => `
               <div class="card" style="border-left:4px solid #f59e0b;">
@@ -351,8 +469,8 @@
                 <div style="color:#60a5fa; font-size:0.85rem;">📍 Bairro: ${u.bairro}</div>
                 <div style="color:#34d399; font-size:0.82rem; margin-top:2px;">📱 WhatsApp: ${u.whatsapp}</div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px;">
-                  <button class="btn btn-success" onclick="approveUser('${u.id}')">✓ Aprovar</button>
-                  <button class="btn btn-danger" onclick="rejectUser('${u.id}')">✕ Recusar</button>
+                  <button class="btn btn-success" onclick="approveUserInFirestore('${u.id}')">✓ Aprovar no Firestore</button>
+                  <button class="btn btn-danger" onclick="rejectUserInFirestore('${u.id}')">✕ Recusar</button>
                 </div>
               </div>
             `).join('')}
@@ -360,7 +478,7 @@
         } else if (state.adminTab === 'events') {
           html += `
             <div class="card">
-              <h3 style="font-size:1rem; font-weight:700; margin-bottom:12px; color:#93c5fd;">Programar Nova Data / Evento</h3>
+              <h3 style="font-size:1rem; font-weight:700; margin-bottom:12px; color:#93c5fd;">Gravar Novo Evento no Firestore</h3>
               <form onsubmit="handleCreateEventSubmit(event)">
                 <div class="form-group">
                   <label class="form-label">Nome do Evento</label>
@@ -380,11 +498,11 @@
                   <label class="form-label">Local</label>
                   <input type="text" id="evLocal" class="form-input" placeholder="Ex: Sede Central - Rua das Palmeiras, 100" required />
                 </div>
-                <button type="submit" class="btn btn-primary">Salvar e Disparar Aviso Sonoro</button>
+                <button type="submit" class="btn btn-primary">Salvar no Firestore e Disparar Alarme</button>
               </form>
             </div>
 
-            <h3 style="font-size:0.95rem; font-weight:700; margin:16px 0 8px 0;">Eventos Cadastrados</h3>
+            <h3 style="font-size:0.95rem; font-weight:700; margin:16px 0 8px 0;">Eventos Ativos no Firestore</h3>
             ${state.events.map(ev => `
               <div class="card">
                 <div style="font-weight:800; font-size:1.05rem;">${ev.titulo}</div>
@@ -397,7 +515,7 @@
           html += `
             <div class="card" style="border:2px solid #ef4444;">
               <h3 style="font-size:1rem; font-weight:800; color:#fca5a5; margin-bottom:6px;">Disparador de Alerta Sonoro</h3>
-              <p style="color:#94a3b8; font-size:0.82rem; margin-bottom:12px;">Faz o aplicativo tocar alarme sonoro em tela cheia no celular de todos os participantes.</p>
+              <p style="color:#94a3b8; font-size:0.82rem; margin-bottom:12px;">Grava na coleção <strong>avisos_comunicados</strong> e aciona o toque sonoro nos celulares.</p>
               <form onsubmit="handleBroadcastSubmit(event)">
                 <div class="form-group">
                   <label class="form-label">Título do Aviso</label>
@@ -407,14 +525,14 @@
                   <label class="form-label">Mensagem</label>
                   <textarea id="altMsg" class="form-textarea" rows="2" placeholder="Ex: Motoristas voluntários, passem nos pontos de encontro agora..." required></textarea>
                 </div>
-                <button type="submit" class="btn btn-danger">🔔 Disparar Toque Sonoro no Celular de Todos</button>
+                <button type="submit" class="btn btn-danger">🔔 Gravar no Firestore e Tocar Alarme</button>
               </form>
             </div>
           `;
         }
         html += `</div>`;
       } else {
-        // Área do Participante (Motorista Voluntário ou Passageiro)
+        // Participante (Motorista Voluntário ou Passageiro)
         const event = state.events.find(e => e.id === state.selectedEventId) || state.events[0];
         const myOffer = state.offers.find(o => o.eventoId === event?.id && o.motoristaId === user.id);
         const myRequest = state.requests.find(r => r.eventoId === event?.id && r.participanteId === user.id && r.status !== 'cancelado');
@@ -424,14 +542,13 @@
           <div class="screen-content">
             ${event ? `
               <div style="background:linear-gradient(135deg, #1e3a8a, #0f172a); border:1px solid #3b82f6; border-radius:16px; padding:14px; margin-bottom:16px;">
-                <span class="badge-tag badge-blue" style="margin-bottom:4px;">PRÓXIMA DATA DO GRUPO</span>
+                <span class="badge-tag badge-blue" style="margin-bottom:4px;">DATA REGISTRADA NO FIRESTORE</span>
                 <h2 style="font-size:1.2rem; font-weight:800; color:#f8fafc;">${event.titulo}</h2>
                 <div style="color:#cbd5e1; font-size:0.85rem; margin-top:4px;">📅 ${event.data} às <strong>${event.horario}</strong></div>
                 <div style="color:#94a3b8; font-size:0.82rem;">📍 ${event.local}</div>
               </div>
             ` : ''}
 
-            <!-- Alternador Motorista x Passageiro -->
             <div style="display:flex; background:#1e293b; border:1px solid #334155; border-radius:12px; padding:4px; margin-bottom:16px;">
               <button onclick="setParticipantMode('passageiro')" style="flex:1; padding:10px; border-radius:8px; border:none; background:${state.participantMode === 'passageiro' ? '#2563eb' : 'transparent'}; color:${state.participantMode === 'passageiro' ? '#fff' : '#94a3b8'}; font-weight:700; cursor:pointer;">
                 🙋 Preciso de Carona
@@ -446,17 +563,17 @@
           html += `
             ${myOffer ? `
               <div class="card" style="border:2px solid #10b981;">
-                <span class="badge-tag badge-green" style="margin-bottom:6px;">SUA CARONA ESTÁ ATIVA</span>
+                <span class="badge-tag badge-green" style="margin-bottom:6px;">CARONA ATIVA NO FIRESTORE</span>
                 <h3 style="font-size:1.1rem; font-weight:800;">${myOffer.veiculo}</h3>
                 <div style="color:#cbd5e1; font-size:0.85rem; margin-top:4px;">
-                  Saída às <strong>${myOffer.horarioSaida}</strong> saindo de <strong>${myOffer.bairroSaida}</strong>
+                  Saída às <strong>${myOffer.horarioSaida}</strong> de <strong>${myOffer.bairroSaida}</strong>
                 </div>
                 <div style="font-size:1.1rem; font-weight:800; color:${myOffer.vagasDisponiveis > 0 ? '#34d399' : '#ef4444'}; margin:8px 0;">
                   ${myOffer.vagasDisponiveis} de ${myOffer.vagasTotal} vagas livres
                 </div>
                 <div style="border-top:1px solid #334155; padding-top:8px; margin-top:8px;">
                   <div style="font-size:0.82rem; font-weight:700; color:#cbd5e1; margin-bottom:6px;">Passageiros Confirmados:</div>
-                  ${myOffer.passageirosConfirmados.length === 0 ? `
+                  ${(!myOffer.passageirosConfirmados || myOffer.passageirosConfirmados.length === 0) ? `
                     <p style="color:#64748b; font-size:0.78rem;">Nenhum passageiro ainda. Aceite os participantes abaixo!</p>
                   ` : myOffer.passageirosConfirmados.map(p => `
                     <div style="background:#0f172a; padding:8px; border-radius:8px; margin-bottom:4px; font-size:0.82rem;">
@@ -467,7 +584,7 @@
               </div>
             ` : `
               <div class="card">
-                <h3 style="font-size:1rem; font-weight:800; margin-bottom:12px;">Cadastrar Vagas do Carro</h3>
+                <h3 style="font-size:1rem; font-weight:800; margin-bottom:12px;">Cadastrar Vagas no Firestore</h3>
                 <form onsubmit="handleCreateOfferSubmit(event)">
                   <div class="form-group">
                     <label class="form-label">Modelo e Cor do Veículo</label>
@@ -489,7 +606,7 @@
                       <input type="time" id="offHora" class="form-input" value="18:50" required />
                     </div>
                   </div>
-                  <button type="submit" class="btn btn-success">Publicar Vagas Voluntárias</button>
+                  <button type="submit" class="btn btn-success">Publicar Vagas no Firestore</button>
                 </form>
               </div>
             `}
@@ -507,8 +624,8 @@
                 </div>
                 <div style="color:#cbd5e1; font-size:0.82rem; margin-top:4px;">📍 Ponto: ${req.pontoEncontro}</div>
                 ${req.observacoes ? `<div style="color:#94a3b8; font-size:0.78rem;">💬 ${req.observacoes}</div>` : ''}
-                <button class="btn btn-success" style="margin-top:10px; padding:8px;" onclick="acceptPassenger('${req.id}')">
-                  ✓ Aceitar Buscar este Participante
+                <button class="btn btn-success" style="margin-top:10px; padding:8px;" onclick="acceptPassengerInFirestore('${req.id}')">
+                  ✓ Aceitar Buscar (Atualiza no Firestore)
                 </button>
               </div>
             `).join('')}
@@ -518,7 +635,7 @@
           html += `
             ${myRequest && myRequest.status === 'atendido' ? `
               <div class="card" style="border:2px solid #10b981; background:linear-gradient(135deg, #064e3b, #1e293b);">
-                <span class="badge-tag badge-green" style="margin-bottom:6px;">CARONA CONFIRMADA!</span>
+                <span class="badge-tag badge-green" style="margin-bottom:6px;">CARONA CONFIRMADA NO FIRESTORE!</span>
                 <h3 style="font-size:1.15rem; font-weight:800;">Você tem carona garantida!</h3>
                 <div style="background:#0f172a; padding:12px; border-radius:10px; margin-top:10px; font-size:0.85rem;">
                   <div>🚗 <strong>Motorista:</strong> ${myRequest.motoristaNome}</div>
@@ -527,7 +644,7 @@
               </div>
             ` : myRequest && myRequest.status === 'esperando' ? `
               <div class="card" style="border:2px solid #f59e0b;">
-                <span class="badge-tag badge-yellow" style="margin-bottom:6px;">AGUARDANDO MOTORISTA</span>
+                <span class="badge-tag badge-yellow" style="margin-bottom:6px;">SALVO NO FIRESTORE</span>
                 <h3 style="font-size:1.05rem; font-weight:800;">Pedido Registrado!</h3>
                 <p style="color:#cbd5e1; font-size:0.82rem; margin-top:4px;">Os motoristas voluntários do bairro <strong>${myRequest.bairro}</strong> já podem ver seu pedido.</p>
                 <div style="background:#0f172a; padding:10px; border-radius:8px; margin-top:8px; font-size:0.82rem;">
@@ -536,7 +653,7 @@
               </div>
             ` : `
               <div class="card">
-                <h3 style="font-size:1rem; font-weight:800; margin-bottom:12px;">Pedir Carona para o Grupo</h3>
+                <h3 style="font-size:1rem; font-weight:800; margin-bottom:12px;">Pedir Carona (Grava no Firestore)</h3>
                 <form onsubmit="handleRequestRideSubmit(event)">
                   <div class="form-group">
                     <label class="form-label">Seu Bairro</label>
@@ -555,7 +672,7 @@
               </div>
             `}
 
-            <h3 style="font-size:0.95rem; font-weight:700; margin:16px 0 8px 0;">Motoristas Voluntários Cadastrados (${state.offers.length})</h3>
+            <h3 style="font-size:0.95rem; font-weight:700; margin:16px 0 8px 0;">Motoristas Voluntários no Firestore (${state.offers.length})</h3>
             ${state.offers.map(o => `
               <div class="card" style="margin-bottom:8px;">
                 <div style="display:flex; justify-content:space-between;">
@@ -575,10 +692,10 @@
       container.innerHTML = html;
     }
 
-    // Handlers
+    // Ações de Navegação e Autenticação
     function goToRegister() { state.authScreen = 'register'; render(); }
     function goToLogin() { state.authScreen = 'login'; render(); }
-    function logout() { state.currentUser = null; saveState(); render(); }
+    function logout() { state.currentUser = null; localStorage.removeItem('carona_session'); render(); }
     function setAdminTab(tab) { state.adminTab = tab; render(); }
     function setParticipantMode(mode) { state.participantMode = mode; render(); }
 
@@ -586,18 +703,16 @@
       e.preventDefault();
       const zap = document.getElementById('loginZap').value;
       const pwd = document.getElementById('loginPwd').value;
-      const clean = zap.replace(/\D/g, '');
-      const user = state.users.find(u => u.whatsapp.replace(/\D/g, '') === clean);
-      if (!user) { alert('Nenhum cadastro encontrado com este WhatsApp.'); return; }
-      if (user.senha !== pwd) { alert('Senha incorreta.'); return; }
-      state.currentUser = user;
-      state.participantMode = user.papelPadrao || 'passageiro';
-      saveState();
-      render();
+      quickLogin(zap, pwd);
     }
 
-    function handleRegisterSubmit(e) {
+    // Grava NOVO CADASTRO DIRETAMENTE NO FIRESTORE
+    async function handleRegisterSubmit(e) {
       e.preventDefault();
+      const btn = document.getElementById('regBtnSubmit');
+      btn.innerText = 'Salvando no Firestore...';
+      btn.disabled = true;
+
       const nome = document.getElementById('regNome').value;
       const zap = document.getElementById('regZap').value;
       const pwd = document.getElementById('regPwd').value;
@@ -605,72 +720,121 @@
       const papel = document.getElementById('regPapel').value;
       const clean = zap.replace(/\D/g, '');
 
-      if (clean.length < 10) { alert('Digite o WhatsApp com DDD.'); return; }
-      if (state.users.find(u => u.whatsapp.replace(/\D/g, '') === clean)) { alert('Este WhatsApp já está cadastrado.'); return; }
+      if (clean.length < 10) { alert('Digite o WhatsApp com DDD.'); btn.innerText = 'Salvar'; btn.disabled = false; return; }
 
+      const userId = 'usr_' + Date.now();
       const newUser = {
-        id: 'usr_' + Date.now(),
+        id: userId,
         nome,
         whatsapp: clean,
         senha: pwd,
         bairro,
         tipoPerfil: 'participante',
-        status: 'pendente',
-        papelPadrao: papel
+        status: 'pendente', // Obrigatoriamente começa pendente até aprovação do admin
+        papelPadrao: papel,
+        criadoEm: new Date().toISOString()
       };
-      state.users.push(newUser);
-      state.currentUser = newUser;
-      saveState();
-      render();
-    }
 
-    function approveUser(id) {
-      const u = state.users.find(x => x.id === id);
-      if (u) {
-        u.status = 'aprovado';
-        saveState();
+      try {
+        await db.collection('usuarios').doc(userId).set(newUser);
+        alert('Cadastro realizado com sucesso e salvo no Firebase Firestore!');
+        state.currentUser = newUser;
+        localStorage.setItem('carona_session', JSON.stringify(newUser));
         render();
+      } catch(err) {
+        alert('Erro ao gravar no Firestore: ' + err.message);
+        btn.innerText = 'Salvar no Firebase Firestore';
+        btn.disabled = false;
       }
     }
 
-    function rejectUser(id) {
-      const u = state.users.find(x => x.id === id);
-      if (u) {
-        u.status = 'rejeitado';
-        saveState();
-        render();
+    // APROVA USUÁRIO DIRETAMENTE NO FIRESTORE
+    async function approveUserInFirestore(id) {
+      try {
+        await db.collection('usuarios').doc(id).update({
+          status: 'aprovado',
+          aprovadoEm: new Date().toISOString()
+        });
+      } catch(err) {
+        alert('Erro ao atualizar no Firestore: ' + err.message);
       }
     }
 
-    function handleCreateEventSubmit(e) {
+    // RECUSA USUÁRIO NO FIRESTORE
+    async function rejectUserInFirestore(id) {
+      try {
+        await db.collection('usuarios').doc(id).update({
+          status: 'rejeitado',
+          rejeitadoEm: new Date().toISOString()
+        });
+      } catch(err) {
+        alert('Erro ao atualizar no Firestore: ' + err.message);
+      }
+    }
+
+    // GRAVA NOVO EVENTO NO FIRESTORE
+    async function handleCreateEventSubmit(e) {
       e.preventDefault();
       const titulo = document.getElementById('evNome').value;
       const data = document.getElementById('evData').value;
       const horario = document.getElementById('evHora').value;
       const local = document.getElementById('evLocal').value;
 
-      const newEv = { id: 'evt_' + Date.now(), titulo, data, horario, local };
-      state.events.unshift(newEv);
-      saveState();
-      triggerAlarm(`Novo Evento: ${titulo}`, `Marcado para ${data} às ${horario} no ${local}. Organizem as caronas por bairros no app!`);
+      const eventId = 'evt_' + Date.now();
+      const newEv = {
+        id: eventId,
+        titulo,
+        data,
+        horario,
+        local,
+        criadoEm: new Date().toISOString()
+      };
+
+      try {
+        await db.collection('eventos').doc(eventId).set(newEv);
+        await db.collection('avisos_comunicados').add({
+          titulo: `Novo Evento: ${titulo}`,
+          mensagem: `Data programada: ${data} às ${horario} no ${local}. Abram o app e organizem suas caronas por bairro!`,
+          tocarSom: true,
+          criadoEm: new Date().toISOString()
+        });
+        alert('Evento salvo no Firestore e aviso sonoro disparado!');
+      } catch(err) {
+        alert('Erro ao salvar evento no Firestore: ' + err.message);
+      }
     }
 
-    function handleBroadcastSubmit(e) {
+    // DISPARA ALARME E SALVA NO FIRESTORE
+    async function handleBroadcastSubmit(e) {
       e.preventDefault();
-      const tit = document.getElementById('altTit').value;
-      const msg = document.getElementById('altMsg').value;
-      triggerAlarm(tit, msg);
+      const titulo = document.getElementById('altTit').value;
+      const mensagem = document.getElementById('altMsg').value;
+
+      try {
+        await db.collection('avisos_comunicados').add({
+          titulo,
+          mensagem,
+          tocarSom: true,
+          criadoEm: new Date().toISOString()
+        });
+        triggerAlarm(titulo, mensagem);
+        alert('Alerta gravado no Firestore e disparado nos celulares!');
+      } catch(err) {
+        alert('Erro ao gravar no Firestore: ' + err.message);
+      }
     }
 
-    function handleCreateOfferSubmit(e) {
+    // MOTORISTA CADASTRA CARONA NO FIRESTORE
+    async function handleCreateOfferSubmit(e) {
       e.preventDefault();
       const veiculo = document.getElementById('offVeiculo').value;
       const vagas = parseInt(document.getElementById('offVagas').value);
       const horarioSaida = document.getElementById('offHora').value;
       const event = state.events.find(ev => ev.id === state.selectedEventId) || state.events[0];
 
+      const offerId = 'ofr_' + Date.now();
       const newOffer = {
-        id: 'ofr_' + Date.now(),
+        id: offerId,
         eventoId: event.id,
         motoristaId: state.currentUser.id,
         motoristaNome: state.currentUser.nome,
@@ -681,22 +845,28 @@
         vagasTotal: vagas,
         vagasDisponiveis: vagas,
         horarioSaida,
-        passageirosConfirmados: []
+        passageirosConfirmados: [],
+        criadoEm: new Date().toISOString()
       };
 
-      state.offers = [newOffer, ...state.offers.filter(o => !(o.eventoId === event.id && o.motoristaId === state.currentUser.id))];
-      saveState();
-      render();
+      try {
+        await db.collection('caronas_ofertas').doc(offerId).set(newOffer);
+        alert('Vagas publicadas e salvas no Firestore!');
+      } catch(err) {
+        alert('Erro ao publicar carona no Firestore: ' + err.message);
+      }
     }
 
-    function handleRequestRideSubmit(e) {
+    // PASSAGEIRO PEDE CARONA NO FIRESTORE
+    async function handleRequestRideSubmit(e) {
       e.preventDefault();
       const ponto = document.getElementById('reqPonto').value;
       const obs = document.getElementById('reqObs').value;
       const event = state.events.find(ev => ev.id === state.selectedEventId) || state.events[0];
 
+      const reqId = 'req_' + Date.now();
       const newReq = {
-        id: 'req_' + Date.now(),
+        id: reqId,
         eventoId: event.id,
         participanteId: state.currentUser.id,
         participanteNome: state.currentUser.nome,
@@ -704,15 +874,20 @@
         bairro: state.currentUser.bairro,
         pontoEncontro: ponto,
         observacoes: obs,
-        status: 'esperando'
+        status: 'esperando',
+        criadoEm: new Date().toISOString()
       };
 
-      state.requests.unshift(newReq);
-      saveState();
-      render();
+      try {
+        await db.collection('caronas_pedidos').doc(reqId).set(newReq);
+        alert('Pedido de carona registrado com sucesso no Firestore!');
+      } catch(err) {
+        alert('Erro ao solicitar carona no Firestore: ' + err.message);
+      }
     }
 
-    function acceptPassenger(reqId) {
+    // MOTORISTA ACEITA PASSAGEIRO NO FIRESTORE
+    async function acceptPassengerInFirestore(reqId) {
       const event = state.events.find(ev => ev.id === state.selectedEventId) || state.events[0];
       const myOffer = state.offers.find(o => o.eventoId === event.id && o.motoristaId === state.currentUser.id);
       if (!myOffer) {
@@ -726,25 +901,41 @@
       const req = state.requests.find(r => r.id === reqId);
       if (!req) return;
 
-      req.status = 'atendido';
-      req.motoristaNome = myOffer.motoristaNome;
-      req.caronaOfertaId = myOffer.id;
-
-      myOffer.passageirosConfirmados.push({
+      const passageiros = myOffer.passageirosConfirmados || [];
+      passageiros.push({
         participanteId: req.participanteId,
         nome: req.participanteNome,
         whatsapp: req.participanteWhatsapp,
         bairro: req.bairro,
         pontoEncontro: req.pontoEncontro
       });
-      myOffer.vagasDisponiveis = Math.max(0, myOffer.vagasDisponiveis - 1);
 
-      saveState();
-      triggerAlarm("Carona Confirmada!", `${myOffer.motoristaNome} aceitou buscar ${req.participanteNome} no bairro ${req.bairro}!`);
+      try {
+        // Atualiza oferta no Firestore
+        await db.collection('caronas_ofertas').doc(myOffer.id).update({
+          passageirosConfirmados: passageiros,
+          vagasDisponiveis: Math.max(0, myOffer.vagasDisponiveis - 1)
+        });
+
+        // Atualiza pedido no Firestore
+        await db.collection('caronas_pedidos').doc(req.id).update({
+          status: 'atendido',
+          motoristaNome: myOffer.motoristaNome,
+          caronaOfertaId: myOffer.id
+        });
+
+        triggerAlarm("Carona Confirmada no Firestore!", `${myOffer.motoristaNome} aceitou buscar ${req.participanteNome}!`);
+      } catch(err) {
+        alert('Erro ao vincular carona no Firestore: ' + err.message);
+      }
     }
 
     // Inicialização direta imediata
-    window.addEventListener('DOMContentLoaded', render);
+    window.addEventListener('DOMContentLoaded', () => {
+      setupFirestoreRealtime();
+      render();
+    });
+    setupFirestoreRealtime();
     render();
   </script>
 </body>
