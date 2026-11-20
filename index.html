@@ -459,9 +459,163 @@
       0% { transform: scale(1) rotate(-8deg); }
       100% { transform: scale(1.12) rotate(8deg); }
     }
+
+    /* Animação de Entrada do App (Splash Screen Cinematográfica) */
+    .splash-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: radial-gradient(circle at 50% 30%, rgba(37, 99, 235, 0.28) 0%, transparent 60%),
+                  radial-gradient(circle at 80% 80%, rgba(16, 185, 129, 0.22) 0%, transparent 50%),
+                  #070b14;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      transition: opacity 0.65s cubic-bezier(0.4, 0, 0.2, 1), transform 0.65s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.65s;
+    }
+
+    .splash-overlay.splash-hidden {
+      opacity: 0;
+      transform: scale(1.06);
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .splash-logo-container {
+      position: relative;
+      margin-bottom: 22px;
+      animation: splashLogoPop 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .splash-logo-img {
+      width: 108px;
+      height: 108px;
+      border-radius: 26px;
+      object-fit: contain;
+      background: #ffffff;
+      padding: 6px;
+      box-shadow: 0 0 50px rgba(59, 130, 246, 0.45), 0 14px 35px rgba(0, 0, 0, 0.7);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .splash-logo-glow {
+      position: absolute;
+      inset: -14px;
+      border-radius: 40px;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.45), transparent 70%);
+      z-index: -1;
+      animation: splashGlowPulse 2.2s infinite alternate ease-in-out;
+    }
+
+    @keyframes splashLogoPop {
+      0% { transform: scale(0.35) rotate(-12deg); opacity: 0; }
+      60% { transform: scale(1.08) rotate(2deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    @keyframes splashGlowPulse {
+      0% { transform: scale(0.9); opacity: 0.4; }
+      100% { transform: scale(1.25); opacity: 0.95; }
+    }
+
+    .splash-title {
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #ffffff 30%, #93c5fd 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+      opacity: 0;
+      animation: splashFadeUp 0.8s 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .splash-subtitle {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #fde68a;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+      opacity: 0;
+      animation: splashFadeUp 0.8s 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .splash-tagline {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      opacity: 0;
+      animation: splashFadeUp 0.8s 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes splashFadeUp {
+      0% { transform: translateY(18px); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+
+    .splash-progress-track {
+      width: 200px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 24px auto 12px auto;
+      opacity: 0;
+      animation: splashFadeUp 0.5s 0.6s ease forwards;
+    }
+
+    .splash-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #2563eb, #10b981, #f59e0b);
+      border-radius: 10px;
+      animation: splashProgressFill 1.8s 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+
+    @keyframes splashProgressFill {
+      0% { width: 0%; }
+      60% { width: 75%; }
+      100% { width: 100%; }
+    }
+
+    .splash-status-text {
+      font-size: 0.74rem;
+      color: #60a5fa;
+      font-weight: 700;
+      opacity: 0;
+      animation: splashFadeUp 0.5s 0.7s ease forwards;
+    }
+
+    /* Animação suave para os cards ao entrar */
+    .card-animate-enter {
+      animation: cardEnter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    @keyframes cardEnter {
+      0% { transform: translateY(16px); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
   </style>
 </head>
 <body>
+  <!-- TELA DE ENTRADA / SPLASH SCREEN COM ANIMAÇÃO CINEMATOGRÁFICA -->
+  <div id="splash-screen" class="splash-overlay">
+    <div class="splash-logo-container">
+      <div class="splash-logo-glow"></div>
+      <img src="logo.jpg" alt="Comunidade São João Paulo II" class="splash-logo-img" />
+    </div>
+    <h1 class="splash-title">Comunidade São João Paulo II</h1>
+    <div class="splash-subtitle">JAVÉ NISSI • SÃO LOURENÇO/MG</div>
+    <p class="splash-tagline">🚗 Carona Fraterna da Comunidade</p>
+    
+    <div class="splash-progress-track">
+      <div class="splash-progress-bar"></div>
+    </div>
+    <span class="splash-status-text">✨ Conectando vizinhos e caronas...</span>
+  </div>
+
   <div id="app-container">
     <div style="padding: 60px 20px; text-align: center; color: #94a3b8;">
       <img src="logo.jpg" alt="Comunidade São João Paulo II" style="width: 82px; height: 82px; border-radius: 20px; object-fit: contain; background: #fff; padding: 4px; margin: 0 auto 16px auto; box-shadow: 0 10px 30px rgba(0,0,0,0.6); border: 2px solid rgba(255,255,255,0.25);" />
@@ -930,7 +1084,7 @@
           </div>
 
           <!-- SELETOR DE LOCALIZAÇÃO DO USUÁRIO -->
-          <div class="card" style="padding:14px; margin-bottom:16px; border-color:rgba(59, 130, 246, 0.35);">
+          <div class="card card-animate-enter" style="padding:14px; margin-bottom:16px; border-color:rgba(59, 130, 246, 0.35);">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
               <label style="font-size:0.8rem; font-weight:800; color:#60a5fa; display:flex; align-items:center; gap:6px;">
                 <span>📍 Onde você está em São Lourenço?</span>
@@ -949,7 +1103,7 @@
           </div>
 
           ${listaMotoristas.length === 0 ? `
-            <div class="card" style="text-align:center; padding:32px 20px; color:#94a3b8;">
+            <div class="card card-animate-enter" style="text-align:center; padding:32px 20px; color:#94a3b8;">
               <div style="font-size:2.4rem; margin-bottom:10px;">🚗</div>
               <h3 style="color:#f8fafc; font-size:1rem; margin-bottom:6px;">Nenhum motorista disponível</h3>
               <p style="font-size:0.82rem; margin-bottom:16px;">${state.filtroApenasMeuBairro ? 'Nenhum motorista no bairro ' + state.meuBairroAtual : 'Ainda não há motoristas cadastrados.'}</p>
@@ -978,7 +1132,7 @@
             const mesmoBairro = dist <= 0.25 || bairro === state.meuBairroAtual;
 
             return `
-              <div class="card" style="border:2px solid ${precisaCarona ? '#ef4444' : (mesmoBairro ? '#10b981' : 'rgba(255,255,255,0.08)')}; margin-bottom:16px; position:relative; overflow:hidden;">
+              <div class="card card-animate-enter" style="border:2px solid ${precisaCarona ? '#ef4444' : (mesmoBairro ? '#10b981' : 'rgba(255,255,255,0.08)')}; margin-bottom:16px; position:relative; overflow:hidden;">
                 ${mesmoBairro && !precisaCarona ? `
                   <div style="background:linear-gradient(135deg, #059669, #10b981); color:#fff; font-size:0.68rem; font-weight:800; padding:4px 12px; position:absolute; top:0; right:0; border-bottom-left-radius:12px; box-shadow:0 2px 8px rgba(16,185,129,0.4);">
                     ⭐ MESMO BAIRRO (Vizinho perto!)
@@ -1097,7 +1251,7 @@
               ${motoristasPedindoCarona.map(mc => {
                 const distM = calcularDistanciaKm(state.meuBairroAtual, mc.bairro);
                 return `
-                  <div class="card" style="border:2px dashed #f59e0b; background:rgba(30, 27, 75, 0.85); margin-bottom:12px;">
+                  <div class="card card-animate-enter" style="border:2px dashed #f59e0b; background:rgba(30, 27, 75, 0.85); margin-bottom:12px;">
                     <div style="display:flex; gap:12px; align-items:flex-start;">
                       <div class="avatar-wrapper">
                         ${mc.fotoUrl ? `
@@ -1131,7 +1285,7 @@
 
           <!-- LISTA DOS PASSAGEIROS -->
           ${listaPassageiros.length === 0 ? `
-            <div class="card" style="text-align:center; padding:32px 20px; color:#94a3b8;">
+            <div class="card card-animate-enter" style="text-align:center; padding:32px 20px; color:#94a3b8;">
               <div style="font-size:2.4rem; margin-bottom:10px;">🙋</div>
               <h3 style="color:#f8fafc; font-size:1rem; margin-bottom:6px;">Nenhum passageiro cadastrado</h3>
               <p style="font-size:0.82rem; margin-bottom:16px;">Cadastre participantes que precisam de carona nos bairros.</p>
@@ -1151,7 +1305,7 @@
             const mesmoBairro = dist <= 0.25 || bairro === state.meuBairroAtual;
 
             return `
-              <div class="card" style="border:1px solid ${mesmoBairro ? 'rgba(59, 130, 246, 0.45)' : 'rgba(255,255,255,0.08)'}; margin-bottom:16px;">
+              <div class="card card-animate-enter" style="border:1px solid ${mesmoBairro ? 'rgba(59, 130, 246, 0.45)' : 'rgba(255,255,255,0.08)'}; margin-bottom:16px;">
                 <div style="display:flex; gap:14px; align-items:flex-start;">
                   <div class="avatar-wrapper">
                     ${foto ? `
@@ -1208,7 +1362,7 @@
       } else if (state.currentTab === 'cadastro') {
         // 3. ABA DE CADASTRO COMPLETO
         html += `
-          <div class="card" style="border:1px solid rgba(59, 130, 246, 0.4);">
+          <div class="card card-animate-enter" style="border:1px solid rgba(59, 130, 246, 0.4);">
             <div style="text-align:center; margin-bottom:16px;">
               <span class="badge-tag badge-blue" style="margin-bottom:6px;">SÃO LOURENÇO - MG</span>
               <h3 style="font-size:1.25rem; font-weight:800; color:#f8fafc; letter-spacing:-0.01em;">
@@ -1345,7 +1499,7 @@
             const isAdmin = u.tipoPerfil === 'admin';
 
             return `
-              <div class="card" style="padding:14px; margin-bottom:12px;">
+              <div class="card card-animate-enter" style="padding:14px; margin-bottom:12px;">
                 <div style="display:flex; gap:12px; align-items:center;">
                   <div class="avatar-wrapper">
                     ${foto ? `
@@ -1411,6 +1565,13 @@
       container.innerHTML = html;
     }
 
+    function hideSplashScreen() {
+      const splash = document.getElementById('splash-screen');
+      if (splash && !splash.classList.contains('splash-hidden')) {
+        splash.classList.add('splash-hidden');
+      }
+    }
+
     // Inicialização direta imediata
     window.addEventListener('DOMContentLoaded', () => {
       setupRealtimeListeners();
@@ -1418,6 +1579,11 @@
     });
     setupRealtimeListeners();
     render();
+
+    // Desvanece suavemente a tela de splash após 1.8s ou ao primeiro toque
+    setTimeout(hideSplashScreen, 1800);
+    window.addEventListener('click', hideSplashScreen, { once: true });
+    window.addEventListener('touchstart', hideSplashScreen, { once: true });
   </script>
 </body>
 </html>
