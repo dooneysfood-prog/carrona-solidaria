@@ -945,13 +945,22 @@
       }
     }
 
+    // Função universal do Botão Sair
+    function acaoSairGeral() {
+      if (!confirm('Deseja realmente sair da sua sessão?')) return;
+      state.currentUser = null;
+      state.isAdminLogado = false;
+      localStorage.removeItem('sl_current_user');
+      sessionStorage.removeItem('sl_admin_logado');
+      state.uploadedPhotoBase64 = '';
+      state.currentTab = 'motoristas';
+      alert('✓ Você saiu com sucesso!');
+      render();
+    }
+
     // Logout do Usuário comum
     function deslogarUsuario() {
-      state.currentUser = null;
-      localStorage.removeItem('sl_current_user');
-      alert('Sessão do usuário encerrada.');
-      state.currentTab = 'motoristas';
-      render();
+      acaoSairGeral();
     }
 
     // 7. MOTORISTA AVISA QUE JÁ ESTÁ INDO BUSCAR (DISPARA O TOQUE SONORO NO CELULAR)
@@ -1086,8 +1095,8 @@
               <span class="live-dot"></span>
               <span>AO VIVO</span>
             </div>
-            <button onclick="if(confirm('Deseja fechar a sessão?')) { alert('Sessão encerrada.'); }" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:#fca5a5; border-radius:10px; padding:6px 10px; cursor:pointer; font-size:0.75rem; font-weight:700;">
-              Sair
+            <button onclick="acaoSairGeral()" style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.35); color:#fca5a5; border-radius:10px; padding:6px 12px; cursor:pointer; font-size:0.75rem; font-weight:700; display:flex; align-items:center; gap:4px;">
+              🚪 Sair
             </button>
           </div>
         </header>
