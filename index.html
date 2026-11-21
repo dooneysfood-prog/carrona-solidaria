@@ -2142,13 +2142,13 @@
                 })()}
               </div>
 
-              <!-- 5. Configuração do Veículo -->
+              <!-- 5. Dados do Veículo & Vagas Permitidas -->
               <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 16px; padding: 16px; text-align: left; margin-bottom: 20px;">
                 <div style="font-size: 0.82rem; font-weight: 800; color: #6ee7b7; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
                   <span style="display: flex; align-items: center; gap: 6px;">
-                    ${uiIcon('car', 15)} Configuração do seu Veículo
+                    ${uiIcon('car', 15)} Dados do Veículo
                   </span>
-                  <span style="font-size: 0.7rem; color: #94a3b8; font-weight: 600;">(Para dar caronas)</span>
+                  <span style="font-size: 0.7rem; color: #94a3b8; font-weight: 600;">(Vagas Permitidas no Carro)</span>
                 </div>
 
                 <form onsubmit="handleSalvarVeiculo(event)">
@@ -2159,13 +2159,14 @@
 
                   <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
                     <div class="form-group" style="margin-bottom: 0;">
-                      <label class="form-label" style="font-size: 0.72rem;">Vagas no Carro</label>
+                      <label class="form-label" style="font-size: 0.72rem;">Vagas Permitidas no Carro</label>
                       <select id="perfil-vagas" class="form-control">
-                        <option value="1" ${u.vagasTotal === 1 ? 'selected' : ''}>1 Vaga</option>
-                        <option value="2" ${u.vagasTotal === 2 ? 'selected' : ''}>2 Vagas</option>
-                        <option value="3" ${u.vagasTotal === 3 ? 'selected' : ''}>3 Vagas</option>
-                        <option value="4" ${(u.vagasTotal || 4) === 4 ? 'selected' : ''}>4 Vagas</option>
-                        <option value="5" ${u.vagasTotal === 5 ? 'selected' : ''}>5 Vagas</option>
+                        <option value="1" ${u.vagasTotal === 1 ? 'selected' : ''}>1 Vaga Permitida</option>
+                        <option value="2" ${u.vagasTotal === 2 ? 'selected' : ''}>2 Vagas Permitidas</option>
+                        <option value="3" ${u.vagasTotal === 3 ? 'selected' : ''}>3 Vagas Permitidas</option>
+                        <option value="4" ${(u.vagasTotal || 4) === 4 ? 'selected' : ''}>4 Vagas (Carro de Passeio Padrão)</option>
+                        <option value="5" ${u.vagasTotal === 5 ? 'selected' : ''}>5 Vagas Permitidas</option>
+                        <option value="6" ${u.vagasTotal === 6 ? 'selected' : ''}>6 Vagas (Minivan / SUV 7 Lugares)</option>
                       </select>
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
@@ -2235,10 +2236,10 @@
                           </div>
                         </div>
 
-                        <!-- Grid de Informações da Reserva -->
+                        <!-- Grid de Informações da Reserva com Modelo, Vagas Permitidas e Passageiro -->
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 0.76rem;">
                           <div>
-                            <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Veículo / Carro:</span>
+                            <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Modelo do Carro:</span>
                             <strong style="color: #6ee7b7; font-size: 0.82rem; word-break: break-word;">${veiculoNome}</strong>
                           </div>
                           <div>
@@ -2247,7 +2248,11 @@
                               ${uiIcon('clock', 12, '#fde68a')} ${saidaHorario}
                             </strong>
                           </div>
-                          <div style="grid-column: span 2; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 8px;">
+                          <div>
+                            <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Vagas Permitidas no Carro:</span>
+                            <strong style="color: #f8fafc; font-size: 0.82rem;">${(motObj && motObj.vagasTotal) ? motObj.vagasTotal : 4} Vagas Permitidas</strong>
+                          </div>
+                          <div>
                             <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Sua Vaga no Carro:</span>
                             <strong style="color: #34d399; font-size: 0.82rem; word-break: break-word;">${qtdVagas} vaga(s)${acompInfo}</strong>
                           </div>
@@ -2430,11 +2435,15 @@
                           </div>
                         ` : ''}
 
-                        <!-- Detalhes do Carro e Vagas em Tempo Real -->
+                        <!-- Detalhes do Carro, Vagas Permitidas e Passageiros no Carro -->
                         <div class="car-info-grid">
                           <div>
-                            <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Veículo:</span>
-                            <strong style="color: #6ee7b7; font-size: 0.8rem;">${m.veiculo || 'Carro particular'}</strong>
+                            <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Modelo do Carro:</span>
+                            <strong style="color: #6ee7b7; font-size: 0.8rem; word-break: break-word;">${m.veiculo || 'Carro particular'}</strong>
+                          </div>
+                          <div>
+                            <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Vagas Permitidas no Carro:</span>
+                            <strong style="color: #f8fafc; font-size: 0.8rem;">${vagasInfo.total} Vagas Permitidas</strong>
                           </div>
                           <div>
                             <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Vagas Disponíveis:</span>
@@ -2444,15 +2453,43 @@
                                 : uiIcon('users', 12, vagasInfo.restantes === 1 ? '#fde68a' : '#34d399') + ' ' + vagasInfo.restantes + ' de ' + vagasInfo.total + ' Livres'}
                             </strong>
                           </div>
-                          <div style="grid-column: span 2; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 6px; margin-top: 2px;">
-                            <div style="display: flex; align-items: center; gap: 6px;">
-                              ${uiIcon('clock', 13, '#fde68a')}
-                              <span style="color: #cbd5e1; font-size: 0.74rem;">Horário de saída: <strong>${m.horarioSaida || '18:50'}</strong></span>
-                            </div>
-                            <span style="font-size: 0.68rem; color: ${vagasInfo.ocupadas > 0 ? '#60a5fa' : '#94a3b8'};">
-                              ${vagasInfo.ocupadas} vaga${vagasInfo.ocupadas === 1 ? '' : 's'} ocupada${vagasInfo.ocupadas === 1 ? '' : 's'}
-                            </span>
+                          <div>
+                            <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Horário de Saída:</span>
+                            <strong style="color: #fde68a; font-size: 0.8rem; display: flex; align-items: center; gap: 4px;">
+                              ${uiIcon('clock', 12, '#fde68a')} ${m.horarioSaida || '18:50'}
+                            </strong>
                           </div>
+
+                          <!-- Lista de Passageiro(s) Confirmados no Carro -->
+                          ${(() => {
+                            const passList = (state.todasSolicitacoesAceitas || [])
+                              .filter(s => s.motoristaId === m.id || s.motoristaNome === m.nome)
+                              .map(s => s.passageiroNome + (s.passageiroQtd > 1 ? ` (${s.passageiroQtd} vagas)` : ''));
+
+                            if (passList.length === 0) {
+                              (state.allUsers || [])
+                                .filter(p => p.papelPadrao === 'passageiro' && p.jaPegouCaronaHoje && (p.caronaComMotorista === m.nome || p.caronaComMotorista === m.id))
+                                .forEach(p => passList.push(p.nome + (p.qtdPessoas > 1 ? ` (${p.qtdPessoas} vagas)` : '')));
+                            }
+
+                            return `
+                              <div style="grid-column: span 2; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 6px; margin-top: 2px;">
+                                <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.72rem; margin-bottom: 2px;">
+                                  <span style="color: #94a3b8; display: flex; align-items: center; gap: 4px;">
+                                    ${uiIcon('users', 12, '#60a5fa')} <strong style="color: #cbd5e1;">Passageiro(s) no Carro:</strong>
+                                  </span>
+                                  <span style="font-size: 0.68rem; color: ${vagasInfo.ocupadas > 0 ? '#60a5fa' : '#94a3b8'}; font-weight: 700;">
+                                    ${vagasInfo.ocupadas} de ${vagasInfo.total} ocupada${vagasInfo.ocupadas === 1 ? '' : 's'}
+                                  </span>
+                                </div>
+                                <div style="font-size: 0.76rem; color: #f8fafc; line-height: 1.35; word-break: break-word;">
+                                  ${passList.length > 0 
+                                    ? passList.join(' • ') 
+                                    : '<span style="color: #64748b; font-style: italic;">Nenhum passageiro embarcado ainda. Todas as vagas livres!</span>'}
+                                </div>
+                              </div>
+                            `;
+                          })()}
                         </div>
 
                         <!-- Ações Rápidas: Pedir Carona e Chat Mensagem -->
