@@ -952,7 +952,7 @@
       if (state.cadastroRole === 'motorista') {
         dadosPerfil = {
           papelPadrao: 'motorista',
-          veiculo: '',
+          veiculo: 'Carro particular',
           vagasTotal: 4,
           horarioSaida: '18:50',
           precisaCaronaHoje: false
@@ -1253,9 +1253,14 @@
               <div style="margin-bottom: 4px;">
                 ${uiIcon('home', 14, '#fde68a')} <strong>Ponto/Endereço:</strong> ${u.enderecoCompleto}
               </div>
-              <div>
+              <div style="margin-bottom: ${isMotorista ? '4px' : '0'};">
                 ${uiIcon('phone', 14, '#4ade80')} <strong>WhatsApp:</strong> ${u.whatsapp}
               </div>
+              ${isMotorista ? `
+                <div style="border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 4px; margin-top: 4px;">
+                  ${uiIcon('car', 14, '#10b981')} <strong>Veículo:</strong> <span style="color:#6ee7b7; font-weight: 700;">${u.veiculo || 'Carro particular'}</span>
+                </div>
+              ` : ''}
             </div>
 
             <!-- Dados do Veículo (Aparece após logar para Motorista) -->
@@ -1271,7 +1276,7 @@
                 <form onsubmit="handleSalvarVeiculo(event)">
                   <div class="form-group" style="margin-bottom: 10px;">
                     <label class="form-label" style="font-size: 0.72rem;">Modelo do Carro / Cor / Placa</label>
-                    <input type="text" id="perfil-veiculo" class="form-control" value="${u.veiculo || ''}" placeholder="Ex: Onix Prata - ABC-1234" required />
+                    <input type="text" id="perfil-veiculo" class="form-control" value="${u.veiculo || 'Carro particular'}" placeholder="Ex: Onix Prata - ABC-1234" required />
                   </div>
 
                   <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
@@ -1396,8 +1401,11 @@
                             </div>
                           `}
                           <div style="flex: 1; min-width: 0;">
-                            <div class="driver-name">${m.nome}</div>
-                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+                              <div class="driver-name">${m.nome}</div>
+                              <span style="font-size: 0.68rem; color: #6ee7b7; font-weight: 700; background: rgba(16, 185, 129, 0.15); padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(16, 185, 129, 0.25);">Motorista Voluntário</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 3px;">
                               <span style="font-size: 0.75rem; color: #94a3b8;">${m.bairro || 'São Lourenço'}</span>
                               <span class="driver-dist-badge ${isSameBairro ? 'badge-near' : 'badge-distance'}">
                                 ${isSameBairro ? uiIcon('check-circle', 11, '#6ee7b7') + ' No seu Bairro' : uiIcon('navigation', 11, '#93c5fd') + ' ~' + m.dist + ' km'}
@@ -1410,7 +1418,7 @@
                         <div class="car-info-grid">
                           <div>
                             <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Veículo:</span>
-                            <strong style="color: #f8fafc; font-size: 0.8rem;">${m.veiculo || 'Carro particular'}</strong>
+                            <strong style="color: #6ee7b7; font-size: 0.8rem;">${m.veiculo || 'Carro particular'}</strong>
                           </div>
                           <div>
                             <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Vagas no Carro:</span>
