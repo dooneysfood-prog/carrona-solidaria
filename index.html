@@ -1804,6 +1804,58 @@
       }
     }
 
+    async function alternarPapelUsuario(novoPapel) {
+      if (!state.currentUser) return;
+      const u = state.currentUser;
+      if (u.papelPadrao === novoPapel) return;
+
+      const mudandoParaPassageiro = novoPapel === 'passageiro';
+
+      if (mudandoParaPassageiro) {
+        // Se o motorista tinha passageiros confirmados no carro dele hoje:
+        const aceitas = (state.minhasSolicitacoes || []).filter(s => s.status === 'aceita');
+        if (aceitas.length > 0) {
+          if (!confirm(`Atenção: Você possui ${aceitas.length} passageiro(s) confirmado(s) no seu carro hoje. Deseja realmente mudar para o Modo Passageiro e liberar suas caronas?`)) {
+            return;
+          }
+        }
+      } else {
+        // Se o passageiro tinha reserva confirmada com outro motorista:
+        const reservaAtiva = (state.minhasSolicitacoes || []).find(s => s.status === 'aceita');
+        if (reservaAtiva) {
+          if (!confirm('Você possui uma vaga reservada no carro de outro motorista. Mudar para Modo Motorista liberará sua vaga de passageiro para outro irmão. Deseja continuar?')) {
+            return;
+          }
+          await cancelarReservaPassageiro(reservaAtiva.id, reservaAtiva.motoristaId, reservaAtiva.motoristaNome);
+        }
+      }
+
+      try {
+        await db.collection('usuarios').doc(u.id).update({
+          papelPadrao: novoPapel,
+          precisaCaronaHoje: mudandoParaPassageiro ? true : false,
+          atualizadoEm: new Date().toISOString()
+        });
+
+        state.currentUser.papelPadrao = novoPapel;
+        state.currentUser.precisaCaronaHoje = mudandoParaPassageiro ? true : false;
+        localStorage.setItem('sl_current_user', JSON.stringify(state.currentUser));
+
+        // Reconfigura os ouvintes em tempo real para o novo papel
+        setupSolicitacoesListener();
+        setupChatGlobalListener();
+
+        tocarSom('sucesso');
+        showToast(mudandoParaPassageiro 
+          ? '✓ Modo Passageiro ativado! Agora você pode pedir carona aos motoristas da comunidade.' 
+          : '✓ Modo Motorista ativado! Seu carro está disponível para dar caronas hoje.');
+        renderAuthContent();
+      } catch (err) {
+        console.error('Erro ao alternar papel:', err);
+        showToast('Erro ao alternar modo: ' + err.message, true);
+      }
+    }
+
     async function alternarDisponibilidadeMotorista(disponivel) {
       if (!state.currentUser) return;
       try {
@@ -1895,9 +1947,25 @@
             </div>
 
             <h2 style="font-size: 1.25rem; font-weight: 800; color: #f8fafc; margin-bottom: 4px;">${u.nome}</h2>
-            <div style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; background: ${isMotorista ? 'rgba(16, 185, 129, 0.15)' : 'rgba(59, 130, 246, 0.15)'}; color: ${isMotorista ? '#6ee7b7' : '#93c5fd'}; margin-bottom: 16px;">
+            <div style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; background: ${isMotorista ? 'rgba(16, 185, 129, 0.15)' : 'rgba(59, 130, 246, 0.15)'}; color: ${isMotorista ? '#6ee7b7' : '#93c5fd'}; margin-bottom: 10px;">
               ${isMotorista ? uiIcon('car', 14) : uiIcon('users', 14)}
               <span>${isMotorista ? 'Motorista Voluntário' : 'Passageiro da Comunidade'}</span>
+            </div>
+
+            <!-- SELETOR DE MODO: MOTORISTA OU PASSAGEIRO -->
+            <div style="display: flex; gap: 6px; background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 4px; margin: 0 auto 16px auto; max-width: 320px;">
+              <button type="button" 
+                      class="btn btn-sm ${isMotorista ? 'btn-success' : 'btn-outline'}" 
+                      style="flex: 1; border: none; font-size: 0.76rem; padding: 8px 10px; border-radius: 9px;" 
+                      onclick="alternarPapelUsuario('motorista')">
+                ${uiIcon('car', 14)} <span>Modo Motorista</span>
+              </button>
+              <button type="button" 
+                      class="btn btn-sm ${!isMotorista ? 'btn-primary' : 'btn-outline'}" 
+                      style="flex: 1; border: none; font-size: 0.76rem; padding: 8px 10px; border-radius: 9px;" 
+                      onclick="alternarPapelUsuario('passageiro')">
+                ${uiIcon('users', 14)} <span>Modo Passageiro</span>
+              </button>
             </div>
 
             <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 14px; text-align: left; font-size: 0.82rem; margin-bottom: 16px; line-height: 1.5;">
@@ -1963,6 +2031,9 @@
 
                     <button class="btn ${disponivel ? 'btn-outline' : 'btn-success'}" style="padding: 10px 14px; font-size: 0.8rem; margin-top: 10px;" onclick="alternarDisponibilidadeMotorista(${!disponivel})">
                       ${disponivel ? uiIcon('clock', 15) + ' <span>Pausar Minhas Caronas Hoje</span>' : uiIcon('check', 15) + ' <span>Ativar Carona para Hoje</span>'}
+                    </button>
+                    <button class="btn btn-outline" style="padding: 9px 12px; font-size: 0.76rem; margin-top: 8px; border-color: rgba(59, 130, 246, 0.35); color: #93c5fd;" onclick="alternarPapelUsuario('passageiro')">
+                      ${uiIcon('users', 14, '#60a5fa')} <span>Não vou dar carona hoje? Mudar para Modo Passageiro</span>
                     </button>
                   </div>
                 `;
