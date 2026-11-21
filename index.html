@@ -805,7 +805,11 @@
       chatAtivo: null, // { chatId, outroId, outroNome, outroFoto, outroPapel }
       chatMensagens: [],
       minhasSolicitacoes: [],
-      todasSolicitacoesAceitas: []
+      todasSolicitacoesAceitas: [],
+      todasSolicitacoesGerais: [],
+      modoAdmAtivo: false,
+      filtroBairroAdm: 'todos',
+      avisoComunidadeAtivo: null
     };
 
     let solicitacoesGeraisUnsub = null;
@@ -813,13 +817,36 @@
       if (!db) return;
       if (solicitacoesGeraisUnsub) solicitacoesGeraisUnsub();
       solicitacoesGeraisUnsub = db.collection('solicitacoes_carona')
-        .where('status', '==', 'aceita')
         .onSnapshot((snapshot) => {
-          const list = [];
-          snapshot.forEach(doc => list.push({ id: doc.id, ...doc.data() }));
-          state.todasSolicitacoesAceitas = list;
+          const listTodas = [];
+          const listAceitas = [];
+          snapshot.forEach(doc => {
+            const data = { id: doc.id, ...doc.data() };
+            listTodas.push(data);
+            if (data.status === 'aceita') listAceitas.push(data);
+          });
+          state.todasSolicitacoesGerais = listTodas;
+          state.todasSolicitacoesAceitas = listAceitas;
           renderAuthContent();
-        }, (err) => console.warn('Erro ao escutar solicitações gerais aceitas:', err.message));
+        }, (err) => console.warn('Erro ao escutar solicitações gerais:', err.message));
+    }
+
+    let avisoComunidadeUnsub = null;
+    function setupAvisosComunidadeListener() {
+      if (!db) return;
+      if (avisoComunidadeUnsub) avisoComunidadeUnsub();
+      avisoComunidadeUnsub = db.collection('avisos_comunidade')
+        .orderBy('criadoEm', 'desc')
+        .limit(1)
+        .onSnapshot((snapshot) => {
+          if (!snapshot.empty) {
+            const doc = snapshot.docs[0];
+            state.avisoComunidadeAtivo = { id: doc.id, ...doc.data() };
+          } else {
+            state.avisoComunidadeAtivo = null;
+          }
+          renderAuthContent();
+        }, (err) => console.warn('Erro ao escutar avisos:', err.message));
     }
 
     function calcularVagasMotorista(m) {
@@ -1022,7 +1049,53 @@
       submitBtn.disabled = true;
       submitBtn.innerHTML = `<span>Entrando...</span>`;
 
+      // CREDENCIAIS ADMINISTRATIVAS: WhatsApp 35 8834-1735 (ou 3588341735 / 35988341735) e senha rafael12
+      const isAdmCredentials = (zapRaw === '3588341735' || zapRaw === '35988341735' || zapRaw.endsWith('88341735')) && senha === 'rafael12';
+
       try {
+        if (isAdmCredentials) {
+          // Busca ou cria o usuário Admin Geral Rafael
+          const snapAdm = await db.collection('usuarios')
+            .where('whatsapp', 'in', ['3588341735', '35988341735', zapRaw])
+            .get();
+
+          let adminUser = null;
+          if (!snapAdm.empty) {
+            const doc = snapAdm.docs[0];
+            await db.collection('usuarios').doc(doc.id).update({
+              isAdmin: true,
+              papelPadrao: 'admin',
+              senha: 'rafael12'
+            });
+            adminUser = { id: doc.id, ...doc.data(), isAdmin: true, papelPadrao: 'admin' };
+          } else {
+            const newAdmData = {
+              nome: 'Rafael (Administrador Geral)',
+              whatsapp: zapRaw,
+              senha: 'rafael12',
+              bairro: 'Centro',
+              enderecoCompleto: 'Sede Comunidade Javé Nissi - São Lourenço/MG',
+              papelPadrao: 'admin',
+              isAdmin: true,
+              fotoUrl: '',
+              criadoEm: new Date().toISOString()
+            };
+            const docRef = await db.collection('usuarios').add(newAdmData);
+            adminUser = { id: docRef.id, ...newAdmData };
+          }
+
+          state.currentUser = adminUser;
+          state.modoAdmAtivo = true;
+          localStorage.setItem('sl_current_user', JSON.stringify(adminUser));
+          setupSolicitacoesListener();
+          setupChatGlobalListener();
+          setupAvisosComunidadeListener();
+          tocarSom('sucesso');
+          showToast('👑 Bem-vindo ao Painel ADM da Comunidade Javé Nissi, Rafael!');
+          renderAuthContent();
+          return;
+        }
+
         const snapshot = await db.collection('usuarios')
           .where('whatsapp', '==', zapRaw)
           .get();
@@ -2318,6 +2391,445 @@
     // ==========================================
     // 10. RENDERIZAÇÃO DA INTERFACE
     // ==========================================
+
+    // ==========================================
+    // 9.8 FUNÇÕES DO PAINEL ADMINISTRATIVO (ADMIN RAFAEL)
+    // ==========================================
+    function preencherLoginAdmin() {
+      const zap = document.getElementById('login-zap');
+      const pass = document.getElementById('login-senha');
+      if (zap) zap.value = '(35) 8834-1735';
+      if (pass) pass.value = 'rafael12';
+      showToast('Credenciais do Administrador preenchidas!');
+    }
+
+    function alternarParaPainelAdm() {
+      state.modoAdmAtivo = true;
+      renderAuthContent();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function alternarFiltroBairroAdm(bairro) {
+      state.filtroBairroAdm = bairro;
+      renderAuthContent();
+    }
+
+    async function publicarAvisoComunidade(event) {
+      event.preventDefault();
+      const input = document.getElementById('input-aviso-adm');
+      if (!input) return;
+      const texto = input.value.trim();
+      if (!texto) {
+        showToast('Digite uma mensagem para o aviso!', true);
+        return;
+      }
+
+      try {
+        await db.collection('avisos_comunidade').add({
+          texto,
+          autorNome: state.currentUser ? state.currentUser.nome : 'Administrador',
+          autorZap: state.currentUser ? state.currentUser.whatsapp : '3588341735',
+          criadoEm: new Date().toISOString()
+        });
+
+        input.value = '';
+        tocarSom('sucesso');
+        showToast('📢 Aviso publicado com sucesso para toda a comunidade!');
+      } catch (err) {
+        console.error('Erro ao publicar aviso:', err);
+        showToast('Erro ao publicar aviso: ' + err.message, true);
+      }
+    }
+
+    async function removerAvisoComunidade(avisoId) {
+      if (!confirm('Deseja realmente remover este aviso do mural da comunidade?')) return;
+      try {
+        await db.collection('avisos_comunidade').doc(avisoId).delete();
+        tocarSom('alerta');
+        showToast('Aviso removido do mural.');
+      } catch (err) {
+        console.error('Erro ao remover aviso:', err);
+        showToast('Erro ao remover: ' + err.message, true);
+      }
+    }
+
+    async function adminPausarMotorista(motoristaId, pausar) {
+      try {
+        await db.collection('usuarios').doc(motoristaId).update({
+          precisaCaronaHoje: pausar,
+          atualizadoPorAdmEm: new Date().toISOString()
+        });
+        tocarSom('sucesso');
+        showToast(pausar ? 'Caronas do motorista pausadas para hoje.' : 'Caronas do motorista reativadas!');
+        renderAuthContent();
+      } catch (err) {
+        console.error('Erro ao alterar status do motorista:', err);
+        showToast('Erro: ' + err.message, true);
+      }
+    }
+
+    async function adminAlocarPassageiro(passageiroId, passageiroNome, motoristaId) {
+      if (!motoristaId) return;
+      const motorista = (state.allUsers || []).find(m => m.id === motoristaId);
+      if (!motorista) return;
+
+      const passageiro = (state.allUsers || []).find(p => p.id === passageiroId);
+      if (!passageiro) return;
+
+      if (!confirm(`Deseja alocar manualmente ${passageiroNome} no carro de ${motorista.nome}?`)) return;
+
+      try {
+        const solDoc = await db.collection('solicitacoes_carona').add({
+          motoristaId: motorista.id,
+          motoristaNome: motorista.nome,
+          passageiroId: passageiro.id,
+          passageiroNome: passageiro.nome,
+          passageiroBairro: passageiro.bairro,
+          passageiroEndereco: passageiro.enderecoCompleto,
+          passageiroZap: passageiro.whatsapp,
+          passageiroQtd: passageiro.qtdPessoas || 1,
+          passageiroAcomp: passageiro.nomesAcompanhantes || '',
+          status: 'aceita',
+          aceitaEm: new Date().toISOString(),
+          criadoEm: new Date().toISOString(),
+          alocadoPorAdmin: true
+        });
+
+        await db.collection('usuarios').doc(passageiro.id).update({
+          jaPegouCaronaHoje: true,
+          caronaComMotorista: motorista.nome,
+          horarioStatusCarona: new Date().toISOString()
+        });
+
+        const chatId = gerarChatId(passageiro.id, motorista.id);
+        await db.collection('chat_mensagens').add({
+          chatId,
+          remetenteId: state.currentUser ? state.currentUser.id : 'admin',
+          remetenteNome: 'Coordenação Javé Nissi',
+          remetenteFoto: '',
+          remetentePapel: 'admin',
+          destinatarioId: passageiro.id,
+          destinatarioNome: passageiro.nome,
+          texto: `Olá ${passageiro.nome}! A coordenação da Comunidade Javé Nissi alocou sua carona no carro de ${motorista.nome} com saída às ${motorista.horarioSaida || '18:50'}.`,
+          timestamp: new Date().toISOString()
+        });
+
+        tocarSom('sucesso');
+        showToast(`✓ ${passageiroNome} alocado no carro de ${motorista.nome} com sucesso!`);
+        renderAuthContent();
+      } catch (err) {
+        console.error('Erro ao alocar passageiro:', err);
+        showToast('Erro ao alocar: ' + err.message, true);
+      }
+    }
+
+    function adminGerarResumoWhatsApp() {
+      const dataHoje = new Date().toLocaleDateString('pt-BR');
+      const motoristas = (state.allUsers || []).filter(m => m.papelPadrao === 'motorista');
+      const passageiros = (state.allUsers || []).filter(p => p.papelPadrao === 'passageiro');
+      const aceitas = state.todasSolicitacoesAceitas || [];
+
+      let texto = `*🕊️ COMUNIDADE SÃO JOÃO PAULO II - JAVÉ NISSI*\n`;
+      texto += `*RELATÓRIO DE CARONAS SOLIDÁRIAS - ${dataHoje}*\n\n`;
+
+      texto += `*🚗 MOTORISTAS E CARONAS CONFIRMADAS:*\n`;
+      motoristas.forEach((m, idx) => {
+        const vInfo = calcularVagasMotorista(m);
+        const passDoCarro = aceitas.filter(s => s.motoristaId === m.id || s.motoristaNome === m.nome);
+        texto += `\n*${idx + 1}. ${m.nome}* (${m.veiculo || 'Carro particular'})\n`;
+        texto += `   📍 Saída: ${m.bairro} às ${m.horarioSaida || '18:50'}\n`;
+        texto += `   💺 Vagas: ${vInfo.ocupadas}/${vInfo.total} (${vInfo.restantes} livres)\n`;
+        if (passDoCarro.length > 0) {
+          texto += `   👥 Passageiros: ${passDoCarro.map(p => p.passageiroNome + (p.entrouNoCarro ? ' [No carro]' : '')).join(', ')}\n`;
+        } else {
+          texto += `   👥 Passageiros: Todas as vagas livres\n`;
+        }
+      });
+
+      const passSemCarona = passageiros.filter(p => !p.jaPegouCaronaHoje && !aceitas.some(s => s.passageiroId === p.id));
+      if (passSemCarona.length > 0) {
+        texto += `\n*🙋 PASSAGEIROS AGUARDANDO CARONA:*\n`;
+        passSemCarona.forEach(p => {
+          texto += `• ${p.nome} - ${p.bairro} (${p.qtdPessoas || 1} vaga${(p.qtdPessoas || 1) > 1 ? 's' : ''}) - ${p.enderecoCompleto}\n`;
+        });
+      } else {
+        texto += `\n*🎉 Glória a Deus! Todos os irmãos já estão com carona confirmada hoje!*\n`;
+      }
+
+      navigator.clipboard.writeText(texto).then(() => {
+        tocarSom('sucesso');
+        alert(`Relatório copiado para a Área de Transferência!\n\nAgora basta abrir o WhatsApp da Comunidade Javé Nissi e colar (Ctrl+V).\n\nPrévia:\n\n` + texto.substring(0, 300) + '...');
+      }).catch(() => {
+        alert(texto);
+      });
+    }
+
+    function renderPainelAdminHtml() {
+      const u = state.currentUser;
+      const all = state.allUsers || [];
+      const motoristas = all.filter(m => m.papelPadrao === 'motorista');
+      const passageiros = all.filter(p => p.papelPadrao === 'passageiro');
+      const aceitas = state.todasSolicitacoesAceitas || [];
+
+      // Métricas
+      const totalUsuarios = all.length;
+      const totalMotoristas = motoristas.length;
+      const totalPassageiros = passageiros.length;
+
+      const carrosAtivos = motoristas.filter(m => !m.precisaCaronaHoje);
+      const vagasOfertadas = carrosAtivos.reduce((acc, m) => acc + (m.vagasTotal || 4), 0);
+      const vagasOcupadas = aceitas.reduce((acc, s) => acc + (s.passageiroQtd || 1), 0);
+      const vagasLivres = Math.max(0, vagasOfertadas - vagasOcupadas);
+
+      const passNoCarro = aceitas.filter(s => s.entrouNoCarro).length;
+      const passAguardandoPonto = aceitas.filter(s => !s.entrouNoCarro).length;
+      const passSemCarona = passageiros.filter(p => !p.jaPegouCaronaHoje && !aceitas.some(s => s.passageiroId === p.id)).length;
+
+      // Filtro de bairro
+      const filtro = state.filtroBairroAdm || 'todos';
+      const motoristasFiltrados = filtro === 'todos' ? motoristas : motoristas.filter(m => m.bairro === filtro);
+      const passageirosFiltrados = filtro === 'todos' ? passageiros : passageiros.filter(p => p.bairro === filtro);
+
+      const avisoAtivo = state.avisoComunidadeAtivo;
+
+      return `
+        <div style="text-align: left; margin-bottom: 24px;">
+          <!-- CABEÇALHO DO PAINEL ADM -->
+          <div style="background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(59, 130, 246, 0.16)); border: 2px solid #f59e0b; border-radius: 16px; padding: 16px; margin-bottom: 16px; box-shadow: 0 4px 20px rgba(245, 158, 11, 0.2);">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+              <span style="font-size: 0.96rem; font-weight: 800; color: #fde68a; display: flex; align-items: center; gap: 7px;">
+                ${uiIcon('shield', 18, '#f59e0b')} Painel Administrativo Geral
+              </span>
+              <span style="font-size: 0.7rem; font-weight: 700; background: rgba(245, 158, 11, 0.25); color: #fde68a; padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(245, 158, 11, 0.4);">
+                Comunidade Javé Nissi
+              </span>
+            </div>
+            <p style="font-size: 0.76rem; color: #cbd5e1; margin-bottom: 10px; line-height: 1.4;">
+              Bem-vindo, <strong>${u.nome}</strong>. Você tem controle central de todas as caronas, ocupação dos veículos, avisos e alocação de fiéis para os encontros em São Lourenço/MG.
+            </p>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-sm" style="flex: 1; min-width: 170px; background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(16, 185, 129, 0.45); color: #6ee7b7; padding: 8px 12px; font-size: 0.74rem; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="adminGerarResumoWhatsApp()">
+                ${uiIcon('clipboard', 14, '#10b981')} <span>Gerar Resumo para WhatsApp</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-outline" style="padding: 8px 12px; font-size: 0.74rem; border-color: rgba(255,255,255,0.2); color: #cbd5e1; display: flex; align-items: center; gap: 5px;" onclick="renderAuthContent()">
+                ${uiIcon('refresh', 14)} <span>Atualizar</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- MURAL DE AVISOS GERAIS DA COMUNIDADE (BROADCAST) -->
+          <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 14px; padding: 14px; margin-bottom: 16px;">
+            <div style="font-size: 0.82rem; font-weight: 800; color: #93c5fd; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+              ${uiIcon('bell', 15, '#60a5fa')} Mural de Avisos da Pastoral Javé Nissi
+            </div>
+
+            ${avisoAtivo ? `
+              <div style="background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.35); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                  <span style="font-size: 0.74rem; font-weight: 700; color: #60a5fa;">Aviso Ativo no App:</span>
+                  <button type="button" style="background: none; border: none; color: #f87171; font-size: 0.68rem; cursor: pointer; text-decoration: underline;" onclick="removerAvisoComunidade('${avisoAtivo.id}')">Remover</button>
+                </div>
+                <div style="font-size: 0.78rem; color: #f8fafc; font-weight: 500; line-height: 1.35;">
+                  ${avisoAtivo.texto}
+                </div>
+                <div style="font-size: 0.66rem; color: #94a3b8; margin-top: 4px;">
+                  Por: ${avisoAtivo.autorNome} às ${new Date(avisoAtivo.criadoEm).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'})}
+                </div>
+              </div>
+            ` : ''}
+
+            <form onsubmit="publicarAvisoComunidade(event)" style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <input type="text" id="input-aviso-adm" class="form-control" style="flex: 1; min-width: 200px; padding: 9px 12px; font-size: 0.78rem;" placeholder="Ex: Hoje haverá oração às 19:15 no salão principal..." required />
+              <button type="submit" class="btn btn-primary btn-sm" style="padding: 9px 14px; font-size: 0.76rem;">
+                ${uiIcon('send', 14)} <span>Publicar Aviso</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- CARDS DE MÉTRICAS EM TEMPO REAL -->
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px;">
+            <div style="background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 12px 10px; text-align: center;">
+              <div style="font-size: 0.68rem; color: #94a3b8; font-weight: 600; margin-bottom: 4px;">MEMBROS</div>
+              <div style="font-size: 1.35rem; font-weight: 800; color: #f8fafc; line-height: 1;">${totalUsuarios}</div>
+              <div style="font-size: 0.66rem; color: #cbd5e1; margin-top: 4px;">
+                🚗 ${totalMotoristas} • 🙋 ${totalPassageiros}
+              </div>
+            </div>
+
+            <div style="background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 12px; padding: 12px 10px; text-align: center;">
+              <div style="font-size: 0.68rem; color: #6ee7b7; font-weight: 600; margin-bottom: 4px;">VAGAS HOJE</div>
+              <div style="font-size: 1.35rem; font-weight: 800; color: #34d399; line-height: 1;">${vagasLivres} <span style="font-size: 0.74rem; font-weight: 600; color: #94a3b8;">/ ${vagasOfertadas}</span></div>
+              <div style="font-size: 0.66rem; color: #6ee7b7; margin-top: 4px;">
+                ${vagasOcupadas} ocupadas
+              </div>
+            </div>
+
+            <div style="background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 12px; padding: 12px 10px; text-align: center;">
+              <div style="font-size: 0.68rem; color: #93c5fd; font-weight: 600; margin-bottom: 4px;">PASSAGEIROS</div>
+              <div style="font-size: 1.35rem; font-weight: 800; color: #60a5fa; line-height: 1;">${passNoCarro + passAguardandoPonto}</div>
+              <div style="font-size: 0.66rem; color: #cbd5e1; margin-top: 4px;">
+                ✓ ${passNoCarro} no carro • ⏳ ${passAguardandoPonto} ponto
+              </div>
+            </div>
+          </div>
+
+          <!-- FILTRO POR BAIRROS DE SÃO LOURENÇO -->
+          <div style="margin-bottom: 14px;">
+            <div style="font-size: 0.72rem; color: #94a3b8; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
+              <span>Filtrar por Bairro em São Lourenço/MG:</span>
+              <span style="color: #60a5fa;">${filtro === 'todos' ? 'Todos os Bairros' : filtro}</span>
+            </div>
+            <div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;">
+              <button type="button" class="btn btn-sm ${filtro === 'todos' ? 'btn-primary' : 'btn-outline'}" style="padding: 4px 10px; font-size: 0.72rem; white-space: nowrap; border-radius: 8px;" onclick="alternarFiltroBairroAdm('todos')">
+                Todos (${all.length})
+              </button>
+              ${['Centro', 'Federal', 'Palmela', 'Carioca', 'Vila Carneiro', 'São Lourenço Velho', 'Nossa Senhora de Fátima', 'Vale dos Eucaliptos'].map(b => {
+                const count = all.filter(u => u.bairro === b).length;
+                return `
+                  <button type="button" class="btn btn-sm ${filtro === b ? 'btn-primary' : 'btn-outline'}" style="padding: 4px 10px; font-size: 0.72rem; white-space: nowrap; border-radius: 8px;" onclick="alternarFiltroBairroAdm('${b}')">
+                    ${b} (${count})
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- SEÇÃO 1: CARROS E MOTORISTAS VOLUNTÁRIOS -->
+          <div style="margin-bottom: 20px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+              <h3 style="font-size: 0.92rem; font-weight: 800; color: #6ee7b7; display: flex; align-items: center; gap: 6px;">
+                ${uiIcon('car', 16, '#10b981')} Carros e Motoristas (${motoristasFiltrados.length})
+              </h3>
+              <span style="font-size: 0.7rem; color: #94a3b8;">${carrosAtivos.length} ativos hoje</span>
+            </div>
+
+            ${motoristasFiltrados.length === 0 ? `
+              <div style="background: rgba(15, 23, 42, 0.5); border: 1px dashed var(--border-subtle); border-radius: 12px; padding: 16px; text-align: center; color: #94a3b8; font-size: 0.78rem;">
+                Nenhum motorista encontrado para este filtro.
+              </div>
+            ` : motoristasFiltrados.map(m => {
+              const vInfo = calcularVagasMotorista(m);
+              const passDoCarro = aceitas.filter(s => s.motoristaId === m.id || s.motoristaNome === m.nome);
+              const isPausado = m.precisaCaronaHoje;
+
+              return `
+                <div style="background: rgba(15, 23, 42, 0.7); border: 1.5px solid ${isPausado ? 'rgba(245, 158, 11, 0.35)' : 'rgba(16, 185, 129, 0.35)'}; border-radius: 14px; padding: 12px; margin-bottom: 10px;">
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+                    <div>
+                      <strong style="color: #f8fafc; font-size: 0.88rem;">${m.nome}</strong>
+                      <div style="font-size: 0.72rem; color: #94a3b8;">
+                        ${m.bairro} • Saída: ${m.horarioSaida || '18:50'} • WhatsApp: ${m.whatsapp}
+                      </div>
+                    </div>
+                    <span style="font-size: 0.68rem; font-weight: 700; background: ${isPausado ? 'rgba(245, 158, 11, 0.2)' : 'rgba(16, 185, 129, 0.2)'}; color: ${isPausado ? '#fde68a' : '#6ee7b7'}; padding: 3px 8px; border-radius: 6px; border: 1px solid ${isPausado ? 'rgba(245, 158, 11, 0.4)' : 'rgba(16, 185, 129, 0.4)'};">
+                      ${isPausado ? 'Caronas Pausadas' : 'Disponível'}
+                    </span>
+                  </div>
+
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 0.74rem; background: rgba(0,0,0,0.25); border-radius: 8px; padding: 8px; margin-bottom: 8px;">
+                    <div>
+                      <span style="color: #94a3b8; display: block; font-size: 0.66rem;">Veículo:</span>
+                      <strong style="color: #6ee7b7;">${m.veiculo || 'Carro particular'}</strong>
+                    </div>
+                    <div>
+                      <span style="color: #94a3b8; display: block; font-size: 0.66rem;">Vagas:</span>
+                      <strong style="color: ${vInfo.lotado ? '#f87171' : '#34d399'};">${vInfo.ocupadas} de ${vInfo.total} ocupadas (${vInfo.restantes} livres)</strong>
+                    </div>
+                  </div>
+
+                  <!-- Passageiros confirmados neste carro -->
+                  <div style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 6px; margin-bottom: 8px;">
+                    <span style="font-size: 0.7rem; color: #94a3b8; font-weight: 700;">Passageiro(s) Confirmados:</span>
+                    ${passDoCarro.length === 0 ? `
+                      <div style="font-size: 0.72rem; color: #64748b; font-style: italic; margin-top: 2px;">Nenhum passageiro embarcado ainda.</div>
+                    ` : passDoCarro.map(p => `
+                      <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.74rem; background: rgba(16, 185, 129, 0.08); border-radius: 6px; padding: 4px 8px; margin-top: 4px;">
+                        <span style="color: #f8fafc;">• ${p.passageiroNome} (${p.passageiroQtd || 1} vaga${(p.passageiroQtd || 1) > 1 ? 's' : ''}) - ${p.passageiroBairro}</span>
+                        <span style="font-size: 0.66rem; font-weight: 700; color: ${p.entrouNoCarro ? '#6ee7b7' : '#fde68a'};">${p.entrouNoCarro ? '✓ No Carro' : '⏳ No Ponto'}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+
+                  <!-- Ações Administrativas do Motorista -->
+                  <div style="display: flex; gap: 6px;">
+                    <button type="button" class="btn btn-sm btn-outline" style="flex: 1; padding: 5px 8px; font-size: 0.7rem; border-color: rgba(245, 158, 11, 0.4); color: #fde68a;" onclick="adminPausarMotorista('${m.id}', ${!isPausado})">
+                      ${isPausado ? uiIcon('check', 12) + ' Reativar Caronas' : uiIcon('clock', 12) + ' Pausar Caronas'}
+                    </button>
+                    <button type="button" class="btn btn-chat btn-sm" style="flex: 1; padding: 5px 8px; font-size: 0.7rem;" onclick="abrirChatCom('${m.id}', '${m.nome.replace(/'/g, "\\'")}', '${(m.fotoUrl || '').replace(/'/g, "\\'")}', 'motorista')">
+                      ${uiIcon('chat', 12)} Chat com Motorista
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- SEÇÃO 2: PASSAGEIROS DA COMUNIDADE -->
+          <div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+              <h3 style="font-size: 0.92rem; font-weight: 800; color: #93c5fd; display: flex; align-items: center; gap: 6px;">
+                ${uiIcon('users', 16, '#3b82f6')} Passageiros Cadastrados (${passageirosFiltrados.length})
+              </h3>
+              <span style="font-size: 0.7rem; color: #fde68a;">${passSemCarona} sem carona</span>
+            </div>
+
+            ${passageirosFiltrados.length === 0 ? `
+              <div style="background: rgba(15, 23, 42, 0.5); border: 1px dashed var(--border-subtle); border-radius: 12px; padding: 16px; text-align: center; color: #94a3b8; font-size: 0.78rem;">
+                Nenhum passageiro encontrado para este filtro.
+              </div>
+            ` : passageirosFiltrados.map(p => {
+              const res = aceitas.find(s => s.passageiroId === p.id);
+              const temCarona = !!res || (p.jaPegouCaronaHoje && p.caronaComMotorista);
+              const motNome = res ? res.motoristaNome : p.caronaComMotorista;
+              const estaNoCarro = res ? res.entrouNoCarro : p.entrouNoCarro;
+
+              return `
+                <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid ${temCarona ? (estaNoCarro ? 'rgba(16, 185, 129, 0.4)' : 'rgba(59, 130, 246, 0.35)') : 'rgba(245, 158, 11, 0.35)'}; border-radius: 14px; padding: 12px; margin-bottom: 10px;">
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;">
+                    <div>
+                      <strong style="color: #f8fafc; font-size: 0.88rem;">${p.nome}</strong>
+                      <div style="font-size: 0.72rem; color: #94a3b8;">
+                        ${p.bairro} • ${p.qtdPessoas || 1} pessoa(s) ${p.nomesAcompanhantes ? '(' + p.nomesAcompanhantes + ')' : ''}
+                      </div>
+                    </div>
+                    <span style="font-size: 0.68rem; font-weight: 700; background: ${temCarona ? (estaNoCarro ? 'rgba(16, 185, 129, 0.25)' : 'rgba(59, 130, 246, 0.2)') : 'rgba(245, 158, 11, 0.2)'}; color: ${temCarona ? (estaNoCarro ? '#6ee7b7' : '#93c5fd') : '#fde68a'}; padding: 3px 8px; border-radius: 6px; border: 1px solid ${temCarona ? (estaNoCarro ? 'rgba(16, 185, 129, 0.4)' : 'rgba(59, 130, 246, 0.35)') : 'rgba(245, 158, 11, 0.35)'};">
+                      ${temCarona ? (estaNoCarro ? '✓ No Carro com ' + motNome : 'Vaga com ' + motNome) : 'Aguardando no Ponto'}
+                    </span>
+                  </div>
+
+                  <div style="font-size: 0.73rem; color: #cbd5e1; margin-bottom: 8px; line-height: 1.35; word-break: break-word;">
+                    ${uiIcon('map-pin', 12, '#60a5fa')} <strong>Ponto de Embarque:</strong> ${p.enderecoCompleto || 'Endereço não informado'}
+                  </div>
+
+                  <!-- Ações do Passageiro pelo Admin -->
+                  <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                    <button type="button" class="btn btn-chat btn-sm" style="flex: 1; min-width: 120px; padding: 5px 8px; font-size: 0.7rem;" onclick="abrirChatCom('${p.id}', '${p.nome.replace(/'/g, "\\'")}', '${(p.fotoUrl || '').replace(/'/g, "\\'")}', 'passageiro')">
+                      ${uiIcon('chat', 12)} Chat
+                    </button>
+
+                    ${!temCarona ? `
+                      <div style="flex: 1.5; min-width: 160px; display: flex; gap: 4px;">
+                        <select id="select-alocar-${p.id}" class="form-control" style="padding: 4px 6px; font-size: 0.7rem; height: 32px;">
+                          <option value="">Alocar em um Carro...</option>
+                          ${carrosAtivos.map(cm => {
+                            const cv = calcularVagasMotorista(cm);
+                            return `<option value="${cm.id}">${cm.nome} (${cv.restantes} livres)</option>`;
+                          }).join('')}
+                        </select>
+                        <button type="button" class="btn btn-success btn-sm" style="padding: 4px 8px; font-size: 0.7rem;" onclick="adminAlocarPassageiro('${p.id}', '${p.nome.replace(/'/g, "\\'")}', document.getElementById('select-alocar-${p.id}').value)">
+                          Alocar
+                        </button>
+                      </div>
+                    ` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
     function renderAuthContent() {
       const c = document.getElementById('auth-content');
       if (!c) return;
@@ -2348,21 +2860,36 @@
               <span>${isMotorista ? 'Motorista Voluntário' : 'Passageiro da Comunidade'}</span>
             </div>
 
-            <!-- SELETOR DE MODO: MOTORISTA OU PASSAGEIRO -->
-            <div style="display: flex; gap: 6px; background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 4px; margin: 0 auto 16px auto; max-width: 320px;">
-              <button type="button" 
-                      class="btn btn-sm ${isMotorista ? 'btn-success' : 'btn-outline'}" 
-                      style="flex: 1; border: none; font-size: 0.76rem; padding: 8px 10px; border-radius: 9px;" 
-                      onclick="alternarPapelUsuario('motorista')">
-                ${uiIcon('car', 14)} <span>Modo Motorista</span>
-              </button>
-              <button type="button" 
-                      class="btn btn-sm ${!isMotorista ? 'btn-primary' : 'btn-outline'}" 
-                      style="flex: 1; border: none; font-size: 0.76rem; padding: 8px 10px; border-radius: 9px;" 
-                      onclick="alternarPapelUsuario('passageiro')">
-                ${uiIcon('users', 14)} <span>Modo Passageiro</span>
-              </button>
-            </div>
+            <!-- SELETOR DE MODO: PAINEL ADM, MOTORISTA OU PASSAGEIRO -->
+            ${(() => {
+              const isAdmin = u.isAdmin === true || u.papelPadrao === 'admin' || (u.whatsapp && u.whatsapp.endsWith('88341735'));
+              return `
+                <div style="display: flex; gap: 6px; background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 4px; margin: 0 auto 16px auto; max-width: ${isAdmin ? '420px' : '320px'};">
+                  ${isAdmin ? `
+                    <button type="button" 
+                            class="btn btn-sm ${state.modoAdmAtivo ? 'btn-primary' : 'btn-outline'}" 
+                            style="flex: 1.2; border: none; font-size: 0.76rem; padding: 8px 10px; border-radius: 9px; font-weight: 800; background: ${state.modoAdmAtivo ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'transparent'}; color: ${state.modoAdmAtivo ? '#fff' : '#fde68a'}; display: flex; align-items: center; justify-content: center; gap: 5px;" 
+                            onclick="alternarParaPainelAdm()">
+                      ${uiIcon('shield', 14, state.modoAdmAtivo ? '#fff' : '#f59e0b')} <span>Painel ADM</span>
+                    </button>
+                  ` : ''}
+                  <button type="button" 
+                          class="btn btn-sm ${!state.modoAdmAtivo && isMotorista ? 'btn-success' : 'btn-outline'}" 
+                          style="flex: 1; border: none; font-size: 0.76rem; padding: 8px 10px; border-radius: 9px;" 
+                          onclick="state.modoAdmAtivo = false; alternarPapelUsuario('motorista')">
+                    ${uiIcon('car', 14)} <span>Modo Motorista</span>
+                  </button>
+                  <button type="button" 
+                          class="btn btn-sm ${!state.modoAdmAtivo && !isMotorista ? 'btn-primary' : 'btn-outline'}" 
+                          style="flex: 1; border: none; font-size: 0.76rem; padding: 8px 10px; border-radius: 9px;" 
+                          onclick="state.modoAdmAtivo = false; alternarPapelUsuario('passageiro')">
+                    ${uiIcon('users', 14)} <span>Modo Passageiro</span>
+                  </button>
+                </div>
+              `;
+            })()}
+
+            ${state.modoAdmAtivo ? renderPainelAdminHtml() : ''}
 
             <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 14px; text-align: left; font-size: 0.82rem; margin-bottom: 16px; line-height: 1.5;">
               <div style="margin-bottom: 4px;">
@@ -2381,8 +2908,8 @@
               ` : ''}
             </div>
 
-            <!-- PAINEL DO MOTORISTA -->
-            ${isMotorista ? `
+            <!-- PAINEL DO MOTORISTA OU PASSAGEIRO (SOMENTE SE NÃO ESTIVER NO PAINEL ADM) -->
+            ${state.modoAdmAtivo ? '' : (isMotorista ? `
               <!-- 1. Status de Disponibilidade e Vagas do Motorista -->
               ${(() => {
                 const disponivel = !u.precisaCaronaHoje;
@@ -3214,8 +3741,7 @@
                   }).join('');
                 })()}
               </div>
-            `}
-
+            `)}
             <div style="display: flex; flex-direction: column; gap: 10px;">
               <button class="btn btn-outline" onclick="deslogar()">
                 ${uiIcon('key', 16)} <span>Trocar de Conta / Sair</span>
@@ -3255,6 +3781,19 @@
               ${uiIcon('arrow-right', 18)}
               <span>Entrar no Aplicativo</span>
             </button>
+
+            <!-- ACESSO ADMINISTRATIVO RÁPIDO -->
+            <div style="margin-top: 14px; padding: 12px; border-radius: 12px; background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(59, 130, 246, 0.1)); border: 1.5px dashed rgba(245, 158, 11, 0.4); text-align: center;">
+              <div style="font-size: 0.74rem; color: #fde68a; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 4px;">
+                ${uiIcon('shield', 14, '#f59e0b')} <span>Acesso Administrativo (Comunidade Javé Nissi)</span>
+              </div>
+              <div style="font-size: 0.7rem; color: #cbd5e1; margin-bottom: 6px;">
+                WhatsApp: <strong style="color: #6ee7b7;">35 8834-1735</strong> • Senha: <strong style="color: #fde68a;">rafael12</strong>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" style="padding: 5px 12px; font-size: 0.72rem; border-color: rgba(245, 158, 11, 0.5); color: #fde68a; background: rgba(245, 158, 11, 0.12); margin: 0 auto; display: inline-flex; align-items: center; gap: 5px;" onclick="preencherLoginAdmin()">
+                ${uiIcon('key', 12, '#fde68a')} <span>Preencher Credenciais do ADM</span>
+              </button>
+            </div>
 
             <div class="auth-footer">
               Ainda não tem cadastro? <span class="auth-link" onclick="switchAuthTab('cadastro')">Criar Cadastro Aqui</span>
