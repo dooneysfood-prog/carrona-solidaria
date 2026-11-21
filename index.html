@@ -1403,7 +1403,7 @@
             <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(59, 130, 246, 0.15)); border: 1.5px solid rgba(16, 185, 129, 0.5); border-radius: 14px; padding: 12px 14px; margin: 10px 0; text-align: left; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.15);">
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px;">
                 <span style="font-size: 0.74rem; font-weight: 800; color: #6ee7b7; display: flex; align-items: center; gap: 6px;">
-                  ${uiIcon('bell', 14, '#10b981')} Lembrete de Embarque (A cada 4 min)
+                  ${uiIcon('bell', 14, '#10b981')} Lembrete de Embarque (A cada 1 min)
                 </span>
                 <span style="font-size: 0.68rem; color: #fde68a; font-weight: 700; background: rgba(245, 158, 11, 0.2); padding: 2px 6px; border-radius: 5px;">${hora}</span>
               </div>
@@ -1489,7 +1489,7 @@
     }
 
     // ==========================================
-    // 9.6.1 MONITOR AUTOMÁTICO DE LEMBRETES DE EMBARQUE (A CADA 4 MINUTOS)
+    // 9.6.1 MONITOR AUTOMÁTICO DE LEMBRETES DE EMBARQUE (A CADA 1 MINUTO)
     // ==========================================
     let lembreteEmbarqueInterval = null;
 
@@ -1529,7 +1529,7 @@
         const ultimoEnvio = parseInt(localStorage.getItem(storageKey) || Date.now().toString(), 10);
         const agora = Date.now();
         const diffMs = agora - ultimoEnvio;
-        const intervaloMs = 4 * 60 * 1000; // 4 minutos
+        const intervaloMs = 1 * 60 * 1000; // 1 minuto
         const restanteMs = Math.max(0, intervaloMs - diffMs);
 
         const mins = Math.floor(restanteMs / 60000);
@@ -1568,7 +1568,7 @@
       const mNome = motNome || (sol ? sol.motoristaNome : 'o motorista');
       const mId = motId || (sol ? sol.motoristaId : '');
 
-      const textoAviso = `🚗 [Aviso de Embarque - Javé Nissi] Olá ${u.nome}! Por favor, permaneça no seu ponto de embarque e fique atento(a): o carro de ${mNome} está chegando!`;
+      const textoAviso = `🚗 [Aviso de Embarque - Javé Nissi] Olá ${u.nome}! Fica no ponto, estou chegando! (${mNome})`;
 
       try {
         if (mId) {
@@ -1591,7 +1591,7 @@
       }
 
       tocarSom('notificacao');
-      showToast(`🔔 Fique no ponto e atento! O carro de ${mNome} está chegando.`, false, () => {
+      showToast(`🔔 Fica no ponto, estou chegando! (Carro de ${mNome})`, false, () => {
         if (mId) abrirChatCom(mId, mNome, '', 'motorista');
       });
 
@@ -2505,16 +2505,16 @@
                           <div style="width: 10px; height: 10px; border-radius: 50%; background: #10b981; box-shadow: 0 0 10px #10b981; flex-shrink: 0;"></div>
                           <div>
                             <div style="font-size: 0.78rem; font-weight: 800; color: #6ee7b7; display: flex; align-items: center; gap: 5px;">
-                              ${uiIcon('bell', 13, '#10b981')} Monitor de Embarque Ativo (a cada 4 min)
+                              ${uiIcon('bell', 13, '#10b981')} Monitor de Embarque Ativo (a cada 1 min)
                             </div>
                             <div style="font-size: 0.72rem; color: #cbd5e1; margin-top: 2px;">
-                              Fique no ponto e atento: avisos automáticos são enviados a cada 4 minutos!
+                              Fique no ponto e atento: avisos automáticos são enviados a cada 1 minuto!
                             </div>
                           </div>
                         </div>
                         <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: auto;">
                           <span id="countdown-lembrete-embarque" style="font-size: 0.72rem; font-weight: 800; color: #fde68a; background: rgba(245, 158, 11, 0.2); padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(245, 158, 11, 0.35);">
-                            Próximo aviso em 04:00
+                            Próximo aviso em 01:00
                           </span>
                           <button type="button" class="btn btn-outline btn-sm" style="padding: 3px 8px; font-size: 0.7rem; border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7;" onclick="dispararLembreteEmbarqueAgora()">
                             ${uiIcon('bell', 12)} Lembrar Agora
@@ -2556,16 +2556,16 @@
                           <div style="width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 10px #f59e0b; flex-shrink: 0;"></div>
                           <div>
                             <div style="font-size: 0.78rem; font-weight: 800; color: #fde68a; display: flex; align-items: center; gap: 5px;">
-                              ${uiIcon('bell', 13, '#f59e0b')} Monitor de Embarque Ativo (a cada 4 min)
+                              ${uiIcon('bell', 13, '#f59e0b')} Monitor de Embarque Ativo (a cada 1 min)
                             </div>
                             <div style="font-size: 0.72rem; color: #cbd5e1; margin-top: 2px;">
-                              Fique no ponto e atento: avisos automáticos são enviados a cada 4 minutos!
+                              Fique no ponto e atento: avisos automáticos são enviados a cada 1 minuto!
                             </div>
                           </div>
                         </div>
                         <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: auto;">
                           <span id="countdown-lembrete-embarque" style="font-size: 0.72rem; font-weight: 800; color: #fde68a; background: rgba(245, 158, 11, 0.2); padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(245, 158, 11, 0.35);">
-                            Próximo aviso em 04:00
+                            Próximo aviso em 01:00
                           </span>
                           <button type="button" class="btn btn-outline btn-sm" style="padding: 3px 8px; font-size: 0.7rem; border-color: rgba(245, 158, 11, 0.4); color: #fde68a;" onclick="dispararLembreteEmbarqueAgora()">
                             ${uiIcon('bell', 12)} Lembrar Agora
