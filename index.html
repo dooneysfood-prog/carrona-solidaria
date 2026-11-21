@@ -1376,17 +1376,107 @@
       }
     }
 
+    function alternarTemAcompPassageiro(tem) {
+      const container = document.getElementById('pass-acomp-container');
+      const btnNao = document.getElementById('btn-acomp-nao');
+      const btnSim = document.getElementById('btn-acomp-sim');
+      const badgeTotal = document.getElementById('badge-total-vagas-pass');
+      if (!container || !btnNao || !btnSim) return;
+
+      if (tem) {
+        btnSim.style.background = 'rgba(59, 130, 246, 0.35)';
+        btnSim.style.borderColor = '#60a5fa';
+        btnSim.style.color = '#ffffff';
+        btnNao.style.background = 'rgba(15, 23, 42, 0.6)';
+        btnNao.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+        btnNao.style.color = '#94a3b8';
+        container.style.display = 'block';
+        mudarQtdAcompPassageiro();
+      } else {
+        btnNao.style.background = 'rgba(59, 130, 246, 0.35)';
+        btnNao.style.borderColor = '#60a5fa';
+        btnNao.style.color = '#ffffff';
+        btnSim.style.background = 'rgba(15, 23, 42, 0.6)';
+        btnSim.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+        btnSim.style.color = '#94a3b8';
+        container.style.display = 'none';
+        if (badgeTotal) {
+          badgeTotal.innerHTML = `${uiIcon('check-circle', 13, '#10b981')} <span>Total no Carro: <strong>1 vaga</strong> (Apenas você)</span>`;
+        }
+      }
+    }
+
+    function mudarQtdAcompPassageiro(novaQtd) {
+      const select = document.getElementById('pass-qtd-acomp-select');
+      const listCont = document.getElementById('pass-acomp-names-list');
+      const badgeTotal = document.getElementById('badge-total-vagas-pass');
+      if (!select || !listCont) return;
+
+      const qtd = parseInt(novaQtd || select.value, 10) || 1;
+      select.value = qtd;
+
+      // Preserva os valores já digitados atualmente
+      const currentInputs = listCont.querySelectorAll('.pass-acomp-input');
+      const existingValues = [];
+      currentInputs.forEach(inp => existingValues.push(inp.value.trim()));
+
+      let html = '';
+      for (let i = 1; i <= qtd; i++) {
+        const placeholder = i === 1 ? 'Ex: Esposa Maria' : i === 2 ? 'Ex: Filho Pedro' : i === 3 ? 'Ex: Irmã Joana' : 'Ex: Primo Lucas';
+        const val = existingValues[i - 1] !== undefined ? existingValues[i - 1] : '';
+        html += `
+          <div style="margin-bottom: 8px;">
+            <label style="font-size: 0.72rem; font-weight: 700; color: #cbd5e1; display: flex; align-items: center; gap: 5px; margin-bottom: 4px;">
+              ${uiIcon('user', 12, '#93c5fd')} Nome do ${i}º Acompanhante:
+            </label>
+            <input type="text" class="form-control pass-acomp-input" data-index="${i}" value="${val.replace(/"/g, '&quot;')}" placeholder="${placeholder}" required />
+          </div>
+        `;
+      }
+      listCont.innerHTML = html;
+
+      if (badgeTotal) {
+        const totalPessoas = 1 + qtd;
+        badgeTotal.innerHTML = `${uiIcon('check-circle', 13, '#10b981')} <span>Total no Carro: <strong style="color: #6ee7b7;">${totalPessoas} vagas</strong> (Você + ${qtd} acompanhante${qtd > 1 ? 's' : ''})</span>`;
+      }
+    }
+
     async function handleSalvarPassageiro(event) {
       event.preventDefault();
       if (!state.currentUser) return;
+      const u = state.currentUser;
 
       const endereco = document.getElementById('pass-endereco').value.trim();
-      const qtd = parseInt(document.getElementById('pass-qtd').value) || 1;
-      const acomp = document.getElementById('pass-acomp').value.trim();
+      const containerAcomp = document.getElementById('pass-acomp-container');
+      const temAcomp = containerAcomp && containerAcomp.style.display !== 'none';
 
       if (!endereco) {
         showToast('Informe o seu ponto de embarque!', true);
         return;
+      }
+
+      let qtdPessoas = 1;
+      let nomesAcompanhantes = '';
+      let qtdAcompanhantes = 0;
+
+      if (temAcomp) {
+        const inputs = document.querySelectorAll('.pass-acomp-input');
+        const nomes = [];
+        inputs.forEach(inp => {
+          const v = inp.value.trim();
+          if (v) nomes.push(v);
+        });
+
+        if (nomes.length === 0) {
+          showToast('Por favor, informe o nome do seu acompanhante!', true);
+          const firstInp = document.querySelector('.pass-acomp-input');
+          if (firstInp) firstInp.focus();
+          return;
+        }
+
+        qtdAcompanhantes = nomes.length;
+        qtdPessoas = 1 + nomes.length;
+        nomesAcompanhantes = nomes.join(', ');
       }
 
       const btn = document.getElementById('btn-salvar-pass');
@@ -1396,20 +1486,35 @@
       }
 
       try {
-        await db.collection('usuarios').doc(state.currentUser.id).update({
+        const updateData = {
           enderecoCompleto: endereco,
-          qtdPessoas: qtd,
-          nomesAcompanhantes: acomp,
+          temAcompanhantes: temAcomp,
+          qtdAcompanhantes: qtdAcompanhantes,
+          qtdPessoas: qtdPessoas,
+          nomesAcompanhantes: nomesAcompanhantes,
           atualizadoEm: new Date().toISOString()
-        });
+        };
 
-        state.currentUser.enderecoCompleto = endereco;
-        state.currentUser.qtdPessoas = qtd;
-        state.currentUser.nomesAcompanhantes = acomp;
+        await db.collection('usuarios').doc(u.id).update(updateData);
+
+        // Se houver solicitações ativas do passageiro hoje, atualiza também na solicitação
+        const solicitacoes = state.minhasSolicitacoes || [];
+        const ativa = solicitacoes.find(s => s.status === 'pendente' || s.status === 'aceita');
+        if (ativa) {
+          await db.collection('solicitacoes_carona').doc(ativa.id).update({
+            passageiroEndereco: endereco,
+            passageiroQtd: qtdPessoas,
+            passageiroAcomp: nomesAcompanhantes
+          });
+        }
+
+        Object.assign(state.currentUser, updateData);
         localStorage.setItem('sl_current_user', JSON.stringify(state.currentUser));
 
         tocarSom('sucesso');
-        showToast('✓ Informações de embarque atualizadas!');
+        showToast(temAcomp 
+          ? `✓ Embarque salvo! Você + ${qtdAcompanhantes} acompanhante(s) (${nomesAcompanhantes}) • Total ${qtdPessoas} vagas!` 
+          : '✓ Embarque salvo! Carona individual (1 vaga).');
         renderAuthContent();
       } catch (err) {
         console.error('Erro ao atualizar dados:', err);
@@ -3999,42 +4104,88 @@
                 `;
               })()}
 
-              <!-- 2. Ponto de Embarque e Acompanhantes -->
-              <div style="background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 16px; padding: 16px; text-align: left; margin-bottom: 20px;">
-                <div style="font-size: 0.82rem; font-weight: 800; color: #93c5fd; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
-                  <span style="display: flex; align-items: center; gap: 6px;">
-                    ${uiIcon('map-pin', 15, '#60a5fa')} Meu Ponto e Acompanhantes
-                  </span>
-                  <span style="font-size: 0.7rem; color: #94a3b8; font-weight: 600;">(Embarque)</span>
-                </div>
+              <!-- 2. Ponto de Embarque e Acompanhantes (Configuração Completa) -->
+              ${(() => {
+                const savedAcomps = (u.nomesAcompanhantes || '').split(',').map(s => s.trim()).filter(Boolean);
+                const temAcompInicial = (u.temAcompanhantes === true) || (u.qtdPessoas && u.qtdPessoas > 1) || (savedAcomps.length > 0);
+                const qtdAcompInicial = Math.min(4, Math.max(1, u.qtdAcompanhantes || (u.qtdPessoas ? u.qtdPessoas - 1 : (savedAcomps.length || 1))));
+                const totalVagas = temAcompInicial ? (1 + qtdAcompInicial) : 1;
 
-                <form onsubmit="handleSalvarPassageiro(event)">
-                  <div class="form-group" style="margin-bottom: 10px;">
-                    <label class="form-label" style="font-size: 0.72rem;">Ponto de Embarque / Endereço</label>
-                    <input type="text" id="pass-endereco" class="form-control" value="${u.enderecoCompleto || ''}" placeholder="Ex: Perto da padaria na rua principal" required />
-                  </div>
-
-                  <div style="display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; margin-bottom: 12px;">
-                    <div class="form-group" style="margin-bottom: 0;">
-                      <label class="form-label" style="font-size: 0.72rem;">Total de Pessoas</label>
-                      <select id="pass-qtd" class="form-control">
-                        <option value="1" ${(u.qtdPessoas || 1) === 1 ? 'selected' : ''}>1 Pessoa</option>
-                        <option value="2" ${u.qtdPessoas === 2 ? 'selected' : ''}>2 Pessoas</option>
-                        <option value="3" ${u.qtdPessoas === 3 ? 'selected' : ''}>3 Pessoas</option>
-                        <option value="4" ${u.qtdPessoas === 4 ? 'selected' : ''}>4 Pessoas</option>
-                      </select>
+                return `
+                  <div style="background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 16px; padding: 16px; text-align: left; margin-bottom: 20px;">
+                    <div style="font-size: 0.82rem; font-weight: 800; color: #93c5fd; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
+                      <span style="display: flex; align-items: center; gap: 6px;">
+                        ${uiIcon('map-pin', 15, '#60a5fa')} Meu Ponto e Acompanhantes
+                      </span>
+                      <span style="font-size: 0.7rem; color: #94a3b8; font-weight: 600;">(Embarque)</span>
                     </div>
-                    <div class="form-group" style="margin-bottom: 0;">
-                      <label class="form-label" style="font-size: 0.72rem;">Acompanhantes</label>
-                      <input type="text" id="pass-acomp" class="form-control" value="${u.nomesAcompanhantes || ''}" placeholder="Ex: Esposa Maria" />
-                    </div>
-                  </div>
 
-                  <button type="submit" class="btn btn-primary" style="padding: 10px 14px; font-size: 0.82rem;" id="btn-salvar-pass">
-                    ${uiIcon('check', 16)} <span>Atualizar Dados de Embarque</span>
-                  </button>
-                </form>
-              </div>
+                    <form onsubmit="handleSalvarPassageiro(event)">
+                      <div class="form-group" style="margin-bottom: 12px;">
+                        <label class="form-label" style="font-size: 0.72rem;">Ponto de Embarque / Endereço</label>
+                        <input type="text" id="pass-endereco" class="form-control" value="${u.enderecoCompleto || ''}" placeholder="Ex: Perto da padaria na rua principal" required />
+                      </div>
+
+                      <!-- Pergunta: Terá acompanhantes com você? -->
+                      <div style="margin-bottom: 12px;">
+                        <label class="form-label" style="font-size: 0.72rem; display: flex; align-items: center; gap: 5px; margin-bottom: 6px;">
+                          ${uiIcon('users', 13, '#93c5fd')} <span>Você terá acompanhante(s) com você?</span>
+                        </label>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                          <button type="button" id="btn-acomp-nao" onclick="alternarTemAcompPassageiro(false)" style="padding: 9px 8px; border-radius: 10px; font-size: 0.76rem; font-weight: 700; cursor: pointer; border: 1px solid ${!temAcompInicial ? '#60a5fa' : 'rgba(255,255,255,0.1)'}; background: ${!temAcompInicial ? 'rgba(59, 130, 246, 0.35)' : 'rgba(15, 23, 42, 0.6)'}; color: ${!temAcompInicial ? '#ffffff' : '#94a3b8'}; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 5px;">
+                            ${uiIcon('user', 14)} <span>Vou Sozinho (1 vaga)</span>
+                          </button>
+                          <button type="button" id="btn-acomp-sim" onclick="alternarTemAcompPassageiro(true)" style="padding: 9px 8px; border-radius: 10px; font-size: 0.76rem; font-weight: 700; cursor: pointer; border: 1px solid ${temAcompInicial ? '#60a5fa' : 'rgba(255,255,255,0.1)'}; background: ${temAcompInicial ? 'rgba(59, 130, 246, 0.35)' : 'rgba(15, 23, 42, 0.6)'}; color: ${temAcompInicial ? '#ffffff' : '#94a3b8'}; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 5px;">
+                            ${uiIcon('users', 14)} <span>Tenho Acompanhante(s)</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <!-- Container Dinâmico de Acompanhantes: Quantidade e Nomes de Cada Um -->
+                      <div id="pass-acomp-container" style="display: ${temAcompInicial ? 'block' : 'none'}; background: rgba(15, 23, 42, 0.6); border: 1px dashed rgba(59, 130, 246, 0.35); border-radius: 12px; padding: 12px; margin-bottom: 12px;">
+                        <div class="form-group" style="margin-bottom: 10px;">
+                          <label class="form-label" style="font-size: 0.72rem; color: #93c5fd;">Quantos acompanhantes vão com você?</label>
+                          <select id="pass-qtd-acomp-select" class="form-control" onchange="mudarQtdAcompPassageiro(this.value)">
+                            <option value="1" ${qtdAcompInicial === 1 ? 'selected' : ''}>1 Acompanhante (+1 vaga)</option>
+                            <option value="2" ${qtdAcompInicial === 2 ? 'selected' : ''}>2 Acompanhantes (+2 vagas)</option>
+                            <option value="3" ${qtdAcompInicial === 3 ? 'selected' : ''}>3 Acompanhantes (+3 vagas)</option>
+                            <option value="4" ${qtdAcompInicial === 4 ? 'selected' : ''}>4 Acompanhantes (+4 vagas)</option>
+                          </select>
+                        </div>
+
+                        <!-- Lista Dinâmica de Inputs para Cada Acompanhante -->
+                        <div id="pass-acomp-names-list" style="margin-bottom: 8px;">
+                          ${(() => {
+                            let inputsHtml = '';
+                            for (let i = 1; i <= qtdAcompInicial; i++) {
+                              const placeholder = i === 1 ? 'Ex: Esposa Maria' : i === 2 ? 'Ex: Filho Pedro' : i === 3 ? 'Ex: Irmã Joana' : 'Ex: Primo Lucas';
+                              const val = savedAcomps[i - 1] || '';
+                              inputsHtml += `
+                                <div style="margin-bottom: 8px;">
+                                  <label style="font-size: 0.72rem; font-weight: 700; color: #cbd5e1; display: flex; align-items: center; gap: 5px; margin-bottom: 4px;">
+                                    ${uiIcon('user', 12, '#93c5fd')} Nome do ${i}º Acompanhante:
+                                  </label>
+                                  <input type="text" class="form-control pass-acomp-input" data-index="${i}" value="${val.replace(/"/g, '&quot;')}" placeholder="${placeholder}" required />
+                                </div>
+                              `;
+                            }
+                            return inputsHtml;
+                          })()}
+                        </div>
+                      </div>
+
+                      <!-- Resumo Visual de Vagas Necessárias -->
+                      <div id="badge-total-vagas-pass" style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 8px; padding: 7px 10px; font-size: 0.74rem; color: #6ee7b7; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
+                        ${uiIcon('check-circle', 13, '#10b981')} <span>Total no Carro: <strong>${totalVagas} vaga${totalVagas > 1 ? 's' : ''}</strong> ${temAcompInicial ? `(Você + ${qtdAcompInicial} acompanhante${qtdAcompInicial > 1 ? 's' : ''})` : '(Apenas você)'}</span>
+                      </div>
+
+                      <button type="submit" class="btn btn-primary" style="padding: 10px 14px; font-size: 0.82rem;" id="btn-salvar-pass">
+                        ${uiIcon('check', 16)} <span>Salvar Ponto e Acompanhantes</span>
+                      </button>
+                    </form>
+                  </div>
+                `;
+              })()}
 
               <!-- 3. Motoristas Disponíveis Ordenados por Proximidade -->
               <div style="margin-top: 10px; margin-bottom: 20px; text-align: left;">
