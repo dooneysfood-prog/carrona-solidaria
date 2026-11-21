@@ -803,7 +803,8 @@
       currentUser: JSON.parse(localStorage.getItem('sl_current_user') || 'null'),
       allUsers: [],
       chatAtivo: null, // { chatId, outroId, outroNome, outroFoto, outroPapel }
-      chatMensagens: []
+      chatMensagens: [],
+      minhasSolicitacoes: []
     };
 
     function setupUsuariosListener() {
@@ -1516,6 +1517,13 @@
       solicitacoesUnsubscribe = db.collection('solicitacoes_carona')
         .where(campo, '==', state.currentUser.id)
         .onSnapshot(snapshot => {
+          const list = [];
+          snapshot.forEach(doc => {
+            list.push({ id: doc.id, ...doc.data() });
+          });
+          list.sort((a, b) => new Date(b.criadoEm || 0) - new Date(a.criadoEm || 0));
+          state.minhasSolicitacoes = list;
+
           snapshot.docChanges().forEach(change => {
             if (change.type === 'added') {
               const data = change.doc.data();
@@ -1530,7 +1538,153 @@
               }
             }
           });
+          renderAuthContent();
         }, err => console.warn('Erro ao escutar solicitações:', err.message));
+    }
+
+    // ==========================================
+    // 9.7 AÇÕES DO MOTORISTA
+    // ==========================================
+    async function aceitarSolicitacaoCarona(solicitacaoId, passageiroId, passageiroNome, passageiroFoto) {
+      if (!state.currentUser) return;
+      const u = state.currentUser;
+
+      try {
+        await db.collection('solicitacoes_carona').doc(solicitacaoId).update({
+          status: 'aceita',
+          aceitaEm: new Date().toISOString()
+        });
+
+        await db.collection('usuarios').doc(passageiroId).update({
+          jaPegouCaronaHoje: true,
+          caronaComMotorista: u.nome,
+          horarioStatusCarona: new Date().toISOString()
+        });
+
+        // Envia mensagem de confirmação no Chat
+        const chatId = gerarChatId(u.id, passageiroId);
+        await db.collection('chat_mensagens').add({
+          chatId,
+          remetenteId: u.id,
+          remetenteNome: u.nome,
+          remetenteFoto: u.fotoUrl || '',
+          remetentePapel: 'motorista',
+          destinatarioId: passageiroId,
+          destinatarioNome: passageiroNome,
+          texto: `Olá ${passageiroNome}! Confirmei sua carona no meu carro. Sairei por volta das ${u.horarioSaida || '18:50'}. Até já!`,
+          timestamp: new Date().toISOString()
+        });
+
+        tocarSom('sucesso');
+        showToast(`✓ Carona aceita para ${passageiroNome}!`);
+        renderAuthContent();
+      } catch (err) {
+        console.error('Erro ao aceitar carona:', err);
+        showToast('Erro ao aceitar carona: ' + err.message, true);
+      }
+    }
+
+    async function recusarSolicitacaoCarona(solicitacaoId, passageiroId, passageiroNome) {
+      if (!state.currentUser) return;
+      try {
+        await db.collection('solicitacoes_carona').doc(solicitacaoId).update({
+          status: 'recusada'
+        });
+
+        tocarSom('alerta');
+        showToast(`Solicitação de ${passageiroNome} recusada.`);
+        renderAuthContent();
+      } catch (err) {
+        console.error('Erro ao recusar carona:', err);
+        showToast('Erro ao recusar: ' + err.message, true);
+      }
+    }
+
+    async function oferecerCaronaParaPassageiro(pId, pNome, pFoto, pBairro, pEndereco, pQtd, pAcomp) {
+      if (!state.currentUser) return;
+      const u = state.currentUser;
+
+      try {
+        await db.collection('solicitacoes_carona').add({
+          motoristaId: u.id,
+          motoristaNome: u.nome,
+          passageiroId: pId,
+          passageiroNome: pNome,
+          passageiroBairro: pBairro,
+          passageiroEndereco: pEndereco,
+          passageiroQtd: pQtd || 1,
+          passageiroAcomp: pAcomp || '',
+          status: 'aceita',
+          criadoEm: new Date().toISOString(),
+          aceitaEm: new Date().toISOString()
+        });
+
+        await db.collection('usuarios').doc(pId).update({
+          jaPegouCaronaHoje: true,
+          caronaComMotorista: u.nome,
+          horarioStatusCarona: new Date().toISOString()
+        });
+
+        const chatId = gerarChatId(u.id, pId);
+        await db.collection('chat_mensagens').add({
+          chatId,
+          remetenteId: u.id,
+          remetenteNome: u.nome,
+          remetenteFoto: u.fotoUrl || '',
+          remetentePapel: 'motorista',
+          destinatarioId: pId,
+          destinatarioNome: pNome,
+          texto: `Olá ${pNome}! Sou o motorista ${u.nome}. Reservei uma vaga para você no meu carro hoje (${u.veiculo || 'Carro particular'}). Saio às ${u.horarioSaida || '18:50'}!`,
+          timestamp: new Date().toISOString()
+        });
+
+        tocarSom('sucesso');
+        showToast(`✓ Carona combinada com ${pNome}! Abrindo chat...`);
+        setTimeout(() => {
+          abrirChatCom(pId, pNome, pFoto, 'passageiro');
+        }, 500);
+      } catch (err) {
+        console.error('Erro ao oferecer carona:', err);
+        showToast('Erro ao oferecer carona: ' + err.message, true);
+      }
+    }
+
+    async function liberarVagaPassageiro(solicitacaoId, passageiroId, passageiroNome) {
+      if (!state.currentUser) return;
+      try {
+        await db.collection('solicitacoes_carona').doc(solicitacaoId).update({
+          status: 'cancelada'
+        });
+        await db.collection('usuarios').doc(passageiroId).update({
+          jaPegouCaronaHoje: false,
+          caronaComMotorista: ''
+        });
+
+        tocarSom('alerta');
+        showToast(`Vaga liberada. ${passageiroNome} voltou para a lista de espera.`);
+        renderAuthContent();
+      } catch (err) {
+        console.error('Erro ao liberar vaga:', err);
+        showToast('Erro ao liberar vaga: ' + err.message, true);
+      }
+    }
+
+    async function alternarDisponibilidadeMotorista(disponivel) {
+      if (!state.currentUser) return;
+      try {
+        await db.collection('usuarios').doc(state.currentUser.id).update({
+          precisaCaronaHoje: !disponivel,
+          atualizadoEm: new Date().toISOString()
+        });
+        state.currentUser.precisaCaronaHoje = !disponivel;
+        localStorage.setItem('sl_current_user', JSON.stringify(state.currentUser));
+        tocarSom(disponivel ? 'sucesso' : 'alerta');
+        showToast(disponivel ? '✓ Você está ativo para dar caronas hoje!' : 'Status: Caronas pausadas para hoje.');
+        renderAuthContent();
+      } catch (err) {
+        console.error('Erro ao alterar disponibilidade:', err);
+        showToast('Erro: ' + err.message, true);
+      }
     }
 
     // Salvar Dados do Veículo pelo Motorista Logado
@@ -1628,12 +1782,236 @@
               ` : ''}
             </div>
 
-            <!-- Dados do Veículo (Aparece após logar para Motorista) -->
+            <!-- PAINEL DO MOTORISTA -->
             ${isMotorista ? `
+              <!-- 1. Status de Disponibilidade e Vagas do Motorista -->
+              ${(() => {
+                const disponivel = !u.precisaCaronaHoje;
+                const aceitas = (state.minhasSolicitacoes || []).filter(s => s.status === 'aceita');
+                const ocupadas = aceitas.reduce((acc, s) => acc + (s.passageiroQtd || 1), 0);
+                const totalVagas = u.vagasTotal || 4;
+                const vagasRestantes = Math.max(0, totalVagas - ocupadas);
+
+                return `
+                  <div class="status-card ${disponivel ? 'confirmed' : 'waiting'}" style="margin-bottom: 16px;">
+                    <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;">
+                      <div>
+                        <div style="font-size: 0.88rem; font-weight: 800; color: ${disponivel ? '#6ee7b7' : '#fcd34d'}; display: flex; align-items: center; gap: 6px;">
+                          ${disponivel ? uiIcon('check-circle', 18, '#10b981') : uiIcon('clock', 18, '#f59e0b')}
+                          <span>${disponivel ? 'Disponível para Dar Carona Hoje' : 'Caronas Pausadas para Hoje'}</span>
+                        </div>
+                        <p style="font-size: 0.74rem; color: #cbd5e1; margin-top: 4px; line-height: 1.35;">
+                          ${disponivel 
+                            ? 'Seu carro está visível para os passageiros da comunidade que precisam de carona.' 
+                            : 'Você está marcado como indisponível para dar carona hoje.'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <!-- Contador de Vagas -->
+                    ${disponivel ? `
+                      <div style="display: flex; gap: 8px; margin-top: 12px; background: rgba(15, 23, 42, 0.6); padding: 10px; border-radius: 12px; font-size: 0.76rem;">
+                        <div style="flex: 1; text-align: center;">
+                          <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Total no Carro</span>
+                          <strong style="color: #f8fafc; font-size: 0.92rem;">${totalVagas}</strong>
+                        </div>
+                        <div style="flex: 1; text-align: center; border-left: 1px solid rgba(255,255,255,0.08); border-right: 1px solid rgba(255,255,255,0.08);">
+                          <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Ocupadas</span>
+                          <strong style="color: #60a5fa; font-size: 0.92rem;">${ocupadas}</strong>
+                        </div>
+                        <div style="flex: 1; text-align: center;">
+                          <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Restantes</span>
+                          <strong style="color: ${vagasRestantes > 0 ? '#34d399' : '#f87171'}; font-size: 0.92rem;">${vagasRestantes}</strong>
+                        </div>
+                      </div>
+                    ` : ''}
+
+                    <button class="btn ${disponivel ? 'btn-outline' : 'btn-success'}" style="padding: 10px 14px; font-size: 0.8rem; margin-top: 10px;" onclick="alternarDisponibilidadeMotorista(${!disponivel})">
+                      ${disponivel ? uiIcon('clock', 15) + ' <span>Pausar Minhas Caronas Hoje</span>' : uiIcon('check', 15) + ' <span>Ativar Carona para Hoje</span>'}
+                    </button>
+                  </div>
+                `;
+              })()}
+
+              <!-- 2. Solicitações de Carona Recebidas (Pendentes) -->
+              ${(() => {
+                const pendentes = (state.minhasSolicitacoes || []).filter(s => s.status === 'pendente');
+                if (pendentes.length === 0) return '';
+
+                return `
+                  <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 16px; padding: 16px; text-align: left; margin-bottom: 20px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                      <div style="font-size: 0.86rem; font-weight: 800; color: #fde68a; display: flex; align-items: center; gap: 7px;">
+                        ${uiIcon('bell', 16, '#f59e0b')}
+                        <span>Pedidos de Carona Recebidos (${pendentes.length})</span>
+                      </div>
+                      <span style="font-size: 0.68rem; background: rgba(245, 158, 11, 0.2); color: #fde68a; padding: 2px 7px; border-radius: 6px; font-weight: 700;">Aguardando sua resposta</span>
+                    </div>
+
+                    ${pendentes.map(s => {
+                      const isSame = s.passageiroBairro === u.bairro;
+                      const dist = calcularDistanciaKm(u.bairro, s.passageiroBairro);
+                      return `
+                        <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 14px; padding: 12px; margin-bottom: 10px;">
+                          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px;">
+                            <div>
+                              <strong style="font-size: 0.92rem; color: #f8fafc;">${s.passageiroNome}</strong>
+                              <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px;">
+                                <span style="font-size: 0.75rem; color: #94a3b8;">${s.passageiroBairro}</span>
+                                <span class="driver-dist-badge ${isSame ? 'badge-near' : 'badge-distance'}">
+                                  ${isSame ? uiIcon('check-circle', 11, '#6ee7b7') + ' No seu Bairro' : uiIcon('navigation', 11, '#93c5fd') + ' ~' + dist + ' km'}
+                                </span>
+                              </div>
+                            </div>
+                            <span style="font-size: 0.72rem; color: #60a5fa; font-weight: 700; background: rgba(59, 130, 246, 0.15); padding: 3px 8px; border-radius: 6px;">
+                              ${s.passageiroQtd || 1} vaga(s)
+                            </span>
+                          </div>
+
+                          <div style="font-size: 0.76rem; color: #cbd5e1; background: rgba(30, 41, 59, 0.5); padding: 8px 10px; border-radius: 8px; margin-bottom: 10px;">
+                            <div>${uiIcon('map-pin', 12, '#60a5fa')} <strong>Embarque:</strong> ${s.passageiroEndereco || 'Ponto no bairro'}</div>
+                            ${s.passageiroAcomp ? `<div style="margin-top: 3px;">${uiIcon('users', 12, '#93c5fd')} <strong>Acompanhantes:</strong> ${s.passageiroAcomp}</div>` : ''}
+                          </div>
+
+                          <div style="display: grid; grid-template-columns: 1.2fr 1fr 0.6fr; gap: 6px;">
+                            <button class="btn btn-success btn-sm" onclick="aceitarSolicitacaoCarona('${s.id}', '${s.passageiroId}', '${s.passageiroNome.replace(/'/g, "\\'")}', '')">
+                              ${uiIcon('check', 14)} <span>Aceitar</span>
+                            </button>
+                            <button class="btn btn-chat btn-sm" onclick="abrirChatCom('${s.passageiroId}', '${s.passageiroNome.replace(/'/g, "\\'")}', '', 'passageiro')">
+                              ${uiIcon('chat', 14)} <span>Chat</span>
+                            </button>
+                            <button class="btn btn-outline btn-sm" style="color: #f87171;" onclick="recusarSolicitacaoCarona('${s.id}', '${s.passageiroId}', '${s.passageiroNome.replace(/'/g, "\\'")}')">
+                              ${uiIcon('x', 14)}
+                            </button>
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                `;
+              })()}
+
+              <!-- 3. Passageiros Confirmados no seu Carro Hoje -->
+              ${(() => {
+                const aceitas = (state.minhasSolicitacoes || []).filter(s => s.status === 'aceita');
+                if (aceitas.length === 0) return '';
+
+                return `
+                  <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 16px; padding: 16px; text-align: left; margin-bottom: 20px;">
+                    <div style="font-size: 0.86rem; font-weight: 800; color: #6ee7b7; display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                      <span style="display: flex; align-items: center; gap: 6px;">
+                        ${uiIcon('check-circle', 16, '#10b981')} Passageiros no seu Carro (${aceitas.length})
+                      </span>
+                      <span style="font-size: 0.7rem; color: #94a3b8; font-weight: 600;">(Confirmados)</span>
+                    </div>
+
+                    ${aceitas.map(s => `
+                      <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 12px; padding: 12px; margin-bottom: 8px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                          <div>
+                            <strong style="color: #f8fafc; font-size: 0.9rem;">${s.passageiroNome}</strong>
+                            <div style="font-size: 0.74rem; color: #94a3b8;">${s.passageiroBairro} • ${s.passageiroQtd || 1} vaga(s)</div>
+                          </div>
+                          <button class="btn btn-chat btn-sm" style="padding: 6px 10px; font-size: 0.74rem; width: auto;" onclick="abrirChatCom('${s.passageiroId}', '${s.passageiroNome.replace(/'/g, "\\'")}', '', 'passageiro')">
+                            ${uiIcon('chat', 13)} <span>Chat</span>
+                          </button>
+                        </div>
+                        <div style="font-size: 0.74rem; color: #cbd5e1; margin-top: 4px;">
+                          ${uiIcon('map-pin', 12, '#60a5fa')} <strong>Embarque:</strong> ${s.passageiroEndereco || 'Ponto de encontro'}
+                        </div>
+                        <div style="margin-top: 6px; text-align: right;">
+                          <button class="btn-outline" style="border: none; background: transparent; color: #f87171; font-size: 0.7rem; cursor: pointer; text-decoration: underline;" onclick="liberarVagaPassageiro('${s.id}', '${s.passageiroId}', '${s.passageiroNome.replace(/'/g, "\\'")}')">
+                            Liberar esta vaga
+                          </button>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                `;
+              })()}
+
+              <!-- 4. Passageiros Aguardando Carona no Bairro (Classificados por Proximidade) -->
+              <div style="margin-top: 10px; margin-bottom: 20px; text-align: left;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                  <h3 style="font-size: 0.95rem; font-weight: 800; color: #f8fafc; display: flex; align-items: center; gap: 7px;">
+                    ${uiIcon('users', 18, '#3b82f6')} <span>Passageiros Aguardando Carona (${(state.allUsers || []).filter(p => p.id !== u.id && p.papelPadrao === 'passageiro' && !p.jaPegouCaronaHoje).length})</span>
+                  </h3>
+                  <span style="font-size: 0.7rem; color: #94a3b8; font-weight: 600;">São Lourenço/MG</span>
+                </div>
+
+                ${(() => {
+                  const passageirosAguardando = (state.allUsers || [])
+                    .filter(p => p.id !== u.id && p.papelPadrao === 'passageiro' && !p.jaPegouCaronaHoje)
+                    .map(p => {
+                      const dist = calcularDistanciaKm(u.bairro, p.bairro);
+                      return { ...p, dist };
+                    })
+                    .sort((a, b) => a.dist - b.dist);
+
+                  if (passageirosAguardando.length === 0) {
+                    return `
+                      <div style="background: rgba(15, 23, 42, 0.6); border: 1px dashed var(--border-subtle); border-radius: 16px; padding: 24px 16px; text-align: center; color: var(--text-muted); font-size: 0.82rem;">
+                        <div style="margin-bottom: 8px;">${uiIcon('check-circle', 32, '#10b981')}</div>
+                        <strong style="color: #cbd5e1; display: block; margin-bottom: 4px;">Nenhum passageiro aguardando no momento</strong>
+                        <p style="font-size: 0.74rem;">Todos os passageiros já conseguiram carona ou ainda não solicitaram hoje!</p>
+                      </div>
+                    `;
+                  }
+
+                  return passageirosAguardando.map(p => {
+                    const isSameBairro = p.bairro === u.bairro;
+                    return `
+                      <div class="driver-card" style="border-left: 3px solid ${isSameBairro ? '#10b981' : '#3b82f6'};">
+                        <div class="driver-header">
+                          ${p.fotoUrl ? `
+                            <img src="${p.fotoUrl}" class="driver-avatar" alt="${p.nome}" style="border-color: #3b82f6;" />
+                          ` : `
+                            <div class="driver-avatar" style="border-color: #3b82f6; color: #3b82f6;">
+                              ${uiIcon('user', 24)}
+                            </div>
+                          `}
+                          <div style="flex: 1; min-width: 0;">
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+                              <div class="driver-name">${p.nome}</div>
+                              <span style="font-size: 0.68rem; color: #93c5fd; font-weight: 700; background: rgba(59, 130, 246, 0.15); padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(59, 130, 246, 0.25);">
+                                ${p.qtdPessoas || 1} vaga(s)
+                              </span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 3px;">
+                              <span style="font-size: 0.75rem; color: #94a3b8;">${p.bairro || 'São Lourenço'}</span>
+                              <span class="driver-dist-badge ${isSameBairro ? 'badge-near' : 'badge-distance'}">
+                                ${isSameBairro ? uiIcon('check-circle', 11, '#6ee7b7') + ' No seu Bairro' : uiIcon('navigation', 11, '#93c5fd') + ' ~' + p.dist + ' km'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <!-- Ponto de Embarque -->
+                        <div style="background: rgba(15, 23, 42, 0.6); border-radius: 10px; padding: 10px; margin-bottom: 12px; font-size: 0.76rem; color: #cbd5e1; line-height: 1.45;">
+                          <div>${uiIcon('map-pin', 13, '#60a5fa')} <strong>Embarque:</strong> ${p.enderecoCompleto || 'No bairro'}</div>
+                          ${p.nomesAcompanhantes ? `<div style="margin-top: 4px;">${uiIcon('users', 13, '#93c5fd')} <strong>Acompanhantes:</strong> ${p.nomesAcompanhantes}</div>` : ''}
+                        </div>
+
+                        <!-- Ações Rápidas -->
+                        <div class="btn-action-group">
+                          <button class="btn btn-success btn-sm" onclick="oferecerCaronaParaPassageiro('${p.id}', '${p.nome.replace(/'/g, "\\'")}', '${(p.fotoUrl || '').replace(/'/g, "\\'")}', '${(p.bairro || '').replace(/'/g, "\\'")}', '${(p.enderecoCompleto || '').replace(/'/g, "\\'")}', ${p.qtdPessoas || 1}, '${(p.nomesAcompanhantes || '').replace(/'/g, "\\'")}')">
+                            ${uiIcon('car', 15)} <span>Dar Carona</span>
+                          </button>
+                          <button class="btn btn-chat btn-sm" onclick="abrirChatCom('${p.id}', '${p.nome.replace(/'/g, "\\'")}', '${(p.fotoUrl || '').replace(/'/g, "\\'")}', 'passageiro')">
+                            ${uiIcon('chat', 15)} <span>Chat Mensagem</span>
+                          </button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('');
+                })()}
+              </div>
+
+              <!-- 5. Configuração do Veículo -->
               <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 16px; padding: 16px; text-align: left; margin-bottom: 20px;">
                 <div style="font-size: 0.82rem; font-weight: 800; color: #6ee7b7; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
                   <span style="display: flex; align-items: center; gap: 6px;">
-                    ${uiIcon('car', 15)} Dados do seu Veículo
+                    ${uiIcon('car', 15)} Configuração do seu Veículo
                   </span>
                   <span style="font-size: 0.7rem; color: #94a3b8; font-weight: 600;">(Para dar caronas)</span>
                 </div>
