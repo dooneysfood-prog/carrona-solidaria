@@ -882,7 +882,9 @@
       todasSolicitacoesGerais: [],
       modoAdmAtivo: false,
       filtroBairroAdm: 'todos',
-      avisoComunidadeAtivo: null
+      avisoComunidadeAtivo: null,
+      proximosEventos: [],
+      eventoDestaque: null
     };
 
     let solicitacoesGeraisUnsub = null;
@@ -910,16 +912,28 @@
       if (avisoComunidadeUnsub) avisoComunidadeUnsub();
       avisoComunidadeUnsub = db.collection('avisos_comunidade')
         .orderBy('criadoEm', 'desc')
-        .limit(1)
         .onSnapshot((snapshot) => {
-          if (!snapshot.empty) {
-            const doc = snapshot.docs[0];
-            state.avisoComunidadeAtivo = { id: doc.id, ...doc.data() };
-          } else {
-            state.avisoComunidadeAtivo = null;
-          }
+          const list = [];
+          snapshot.forEach(doc => {
+            list.push({ id: doc.id, ...doc.data() });
+          });
+          state.proximosEventos = list;
+          state.eventoDestaque = list.length > 0 ? list[0] : null;
+          state.avisoComunidadeAtivo = state.eventoDestaque;
+
+          snapshot.docChanges().forEach(change => {
+            if (change.type === 'added') {
+              const ev = change.doc.data();
+              const diffMs = Date.now() - new Date(ev.criadoEm || 0).getTime();
+              if (diffMs < 45000 && (!state.currentUser || state.currentUser.whatsapp !== ev.autorZap)) {
+                tocarSom('notificacao');
+                showToast(`🔔 Novo Encontro Publicado: ${ev.titulo || 'Evento Javé Nissi'} (${ev.data || 'Hoje'} às ${ev.horario || '19:30'})`);
+              }
+            }
+          });
+
           renderAuthContent();
-        }, (err) => console.warn('Erro ao escutar avisos:', err.message));
+        }, (err) => console.warn('Erro ao escutar avisos e eventos:', err.message));
     }
 
     function calcularVagasMotorista(m) {
@@ -2654,30 +2668,75 @@
       renderAuthContent();
     }
 
+    function preencherTemplateEvento(tipo) {
+      const elTitulo = document.getElementById('ev-titulo');
+      const elData = document.getElementById('ev-data');
+      const elHorario = document.getElementById('ev-horario');
+      const elLocal = document.getElementById('ev-local');
+      const elEndereco = document.getElementById('ev-endereco');
+      const elRef = document.getElementById('ev-referencia');
+      const elOri = document.getElementById('ev-orientacoes');
+
+      if (tipo === 'grupo_oracao') {
+        if (elTitulo) elTitulo.value = 'Grupo de Oração Javé Nissi';
+        if (elData) elData.value = 'Hoje (Quinta-feira)';
+        if (elHorario) elHorario.value = '19:30 às 21:00';
+        if (elLocal) elLocal.value = 'Salão Paroquial São Lourenço';
+        if (elEndereco) elEndereco.value = 'Rua Dr. Wenceslau Braz, 240 - Centro, São Lourenço/MG';
+        if (elRef) elRef.value = 'Ao lado da Praça Brasil';
+        if (elOri) elOri.value = 'Saída das caronas dos bairros às 18:50. Fiquem atentos no ponto!';
+      } else if (tipo === 'missa') {
+        if (elTitulo) elTitulo.value = 'Santa Missa com Adoração ao Santíssimo';
+        if (elData) elData.value = 'Domingo';
+        if (elHorario) elHorario.value = '19:00 às 20:30';
+        if (elLocal) elLocal.value = 'Igreja Matriz São Lourenço Mártir';
+        if (elEndereco) elEndereco.value = 'Praça Frei Lourenço, s/n - Centro, São Lourenço/MG';
+        if (elRef) elRef.value = 'Centro Histórico';
+        if (elOri) elOri.value = 'Chegar 15 minutos antes. Todos os motoristas voluntários disponíveis!';
+      }
+      showToast('Template preenchido! Confira os dados e clique em Publicar.');
+    }
+
     async function publicarAvisoComunidade(event) {
       event.preventDefault();
-      const input = document.getElementById('input-aviso-adm');
-      if (!input) return;
-      const texto = input.value.trim();
-      if (!texto) {
-        showToast('Digite uma mensagem para o aviso!', true);
+      const titulo = (document.getElementById('ev-titulo') || {}).value || '';
+      const data = (document.getElementById('ev-data') || {}).value || '';
+      const horario = (document.getElementById('ev-horario') || {}).value || '';
+      const local = (document.getElementById('ev-local') || {}).value || '';
+      const endereco = (document.getElementById('ev-endereco') || {}).value || '';
+      const pontoReferencia = (document.getElementById('ev-referencia') || {}).value || '';
+      const orientacoes = (document.getElementById('ev-orientacoes') || {}).value || '';
+
+      if (!titulo.trim() || !local.trim() || !endereco.trim()) {
+        showToast('Preencha pelo menos Título, Local e Endereço do evento!', true);
         return;
       }
 
-      try {
-        await db.collection('avisos_comunidade').add({
-          texto,
-          autorNome: state.currentUser ? state.currentUser.nome : 'Administrador',
-          autorZap: state.currentUser ? state.currentUser.whatsapp : '3588341735',
-          criadoEm: new Date().toISOString()
-        });
+      const novoEvento = {
+        titulo: titulo.trim(),
+        data: data.trim() || 'Hoje',
+        horario: horario.trim() || '19:30',
+        local: local.trim(),
+        endereco: endereco.trim(),
+        pontoReferencia: pontoReferencia.trim(),
+        orientacoes: orientacoes.trim(),
+        texto: `${titulo} - ${data} às ${horario} em ${local} (${endereco})`,
+        autorNome: state.currentUser ? state.currentUser.nome : 'Administrador',
+        autorZap: state.currentUser ? state.currentUser.whatsapp : '3588341735',
+        criadoEm: new Date().toISOString()
+      };
 
-        input.value = '';
+      try {
+        await db.collection('avisos_comunidade').add(novoEvento);
+
+        const form = event.target;
+        if (form) form.reset();
+
         tocarSom('sucesso');
-        showToast('📢 Aviso publicado com sucesso para toda a comunidade!');
+        showToast('📢 Encontro/Evento publicado com sucesso para toda a comunidade!');
       } catch (err) {
-        console.error('Erro ao publicar aviso:', err);
-        showToast('Erro ao publicar aviso: ' + err.message, true);
+        console.error('Erro ao publicar evento:', err);
+        showToast('Erro ao publicar: ' + err.message, true);
       }
     }
 
@@ -2904,33 +2963,117 @@
             </div>
           </div>
 
-          <!-- MURAL DE AVISOS GERAIS DA COMUNIDADE (BROADCAST) -->
-          <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 14px; padding: 14px; margin-bottom: 16px;">
-            <div style="font-size: 0.82rem; font-weight: 800; color: #93c5fd; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
-              ${uiIcon('bell', 15, '#60a5fa')} Mural de Avisos da Pastoral Javé Nissi
+          <!-- MURAL DE AVISOS, ONDE VAI SER, HORÁRIOS, ENDEREÇO E PRÓXIMOS EVENTOS -->
+          <div style="background: rgba(15, 23, 42, 0.75); border: 1.5px solid rgba(59, 130, 246, 0.4); border-radius: 16px; padding: 16px; margin-bottom: 20px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+              <div style="font-size: 0.88rem; font-weight: 800; color: #93c5fd; display: flex; align-items: center; gap: 7px;">
+                ${uiIcon('bell', 16, '#60a5fa')} <span>Publicar Encontro & Próximos Eventos (Aviso Geral)</span>
+              </div>
+              <span style="font-size: 0.68rem; color: #a7f3d0; background: rgba(16, 185, 129, 0.2); padding: 2px 7px; border-radius: 6px; font-weight: 700;">Notifica Todos</span>
             </div>
 
-            ${avisoAtivo ? `
-              <div style="background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.35); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;">
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-                  <span style="font-size: 0.74rem; font-weight: 700; color: #60a5fa;">Aviso Ativo no App:</span>
-                  <button type="button" style="background: none; border: none; color: #f87171; font-size: 0.68rem; cursor: pointer; text-decoration: underline;" onclick="removerAvisoComunidade('${avisoAtivo.id}')">Remover</button>
+            <!-- Atalhos de Preenchimento Rápido com 1 Toque -->
+            <div style="display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap;">
+              <span style="font-size: 0.7rem; color: #94a3b8; align-self: center;">Preencher Rápido:</span>
+              <button type="button" class="btn btn-sm btn-outline" style="padding: 4px 9px; font-size: 0.7rem; border-color: rgba(59, 130, 246, 0.4); color: #93c5fd;" onclick="preencherTemplateEvento('grupo_oracao')">
+                ⭐ Grupo de Oração Hoje
+              </button>
+              <button type="button" class="btn btn-sm btn-outline" style="padding: 4px 9px; font-size: 0.7rem; border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7;" onclick="preencherTemplateEvento('missa')">
+                ⛪ Santa Missa & Adoração
+              </button>
+            </div>
+
+            <!-- Formulário Completo de Encontros / Eventos -->
+            <form onsubmit="publicarAvisoComunidade(event)" style="display: flex; flex-direction: column; gap: 10px;">
+              <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px;">
+                <div>
+                  <label class="form-label" style="font-size: 0.7rem; margin-bottom: 3px;">Título do Encontro / Evento</label>
+                  <input type="text" id="ev-titulo" class="form-control" style="padding: 8px 10px; font-size: 0.78rem;" placeholder="Ex: Grupo de Oração Javé Nissi" required />
                 </div>
-                <div style="font-size: 0.78rem; color: #f8fafc; font-weight: 500; line-height: 1.35;">
-                  ${avisoAtivo.texto}
-                </div>
-                <div style="font-size: 0.66rem; color: #94a3b8; margin-top: 4px;">
-                  Por: ${avisoAtivo.autorNome} às ${new Date(avisoAtivo.criadoEm).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'})}
+                <div>
+                  <label class="form-label" style="font-size: 0.7rem; margin-bottom: 3px;">Data do Evento</label>
+                  <input type="text" id="ev-data" class="form-control" style="padding: 8px 10px; font-size: 0.78rem;" placeholder="Ex: Hoje (Quinta-feira)" required />
                 </div>
               </div>
-            ` : ''}
 
-            <form onsubmit="publicarAvisoComunidade(event)" style="display: flex; gap: 6px; flex-wrap: wrap;">
-              <input type="text" id="input-aviso-adm" class="form-control" style="flex: 1; min-width: 200px; padding: 9px 12px; font-size: 0.78rem;" placeholder="Ex: Hoje haverá oração às 19:15 no salão principal..." required />
-              <button type="submit" class="btn btn-primary btn-sm" style="padding: 9px 14px; font-size: 0.76rem;">
-                ${uiIcon('send', 14)} <span>Publicar Aviso</span>
+              <div style="display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px;">
+                <div>
+                  <label class="form-label" style="font-size: 0.7rem; margin-bottom: 3px;">Horário de Início / Fim</label>
+                  <input type="text" id="ev-horario" class="form-control" style="padding: 8px 10px; font-size: 0.78rem;" placeholder="Ex: 19:30 às 21:00" required />
+                </div>
+                <div>
+                  <label class="form-label" style="font-size: 0.7rem; margin-bottom: 3px;">Onde vai ser (Local)</label>
+                  <input type="text" id="ev-local" class="form-control" style="padding: 8px 10px; font-size: 0.78rem;" placeholder="Ex: Salão Paroquial São Lourenço" required />
+                </div>
+              </div>
+
+              <div>
+                <label class="form-label" style="font-size: 0.7rem; margin-bottom: 3px;">Endereço Completo</label>
+                <input type="text" id="ev-endereco" class="form-control" style="padding: 8px 10px; font-size: 0.78rem;" placeholder="Ex: Rua Dr. Wenceslau Braz, 240 - Centro, São Lourenço/MG" required />
+              </div>
+
+              <div style="display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px;">
+                <div>
+                  <label class="form-label" style="font-size: 0.7rem; margin-bottom: 3px;">Ponto de Referência</label>
+                  <input type="text" id="ev-referencia" class="form-control" style="padding: 8px 10px; font-size: 0.78rem;" placeholder="Ex: Ao lado da Praça Brasil" />
+                </div>
+                <div>
+                  <label class="form-label" style="font-size: 0.7rem; margin-bottom: 3px;">Orientações para as Caronas</label>
+                  <input type="text" id="ev-orientacoes" class="form-control" style="padding: 8px 10px; font-size: 0.78rem;" placeholder="Ex: Saída dos carros às 18:50 dos bairros" />
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn-primary" style="padding: 11px 16px; font-size: 0.82rem; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 4px;">
+                ${uiIcon('send', 16)} <span>Publicar Encontro e Notificar Toda a Comunidade</span>
               </button>
             </form>
+
+            <!-- Lista de Próximos Eventos Cadastrados no Mural -->
+            ${(() => {
+              const eventos = state.proximosEventos || [];
+              if (eventos.length === 0) return '';
+
+              return `
+                <div style="margin-top: 16px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 12px;">
+                  <div style="font-size: 0.78rem; font-weight: 800; color: #cbd5e1; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;">
+                    <span>📅 Próximos Eventos Publicados (${eventos.length}):</span>
+                    <span style="font-size: 0.68rem; color: #94a3b8;">Visíveis para todos os fiéis</span>
+                  </div>
+
+                  ${eventos.map((ev, i) => `
+                    <div style="background: rgba(15, 23, 42, 0.7); border: 1.5px solid ${i === 0 ? 'rgba(59, 130, 246, 0.5)' : 'rgba(255,255,255,0.08)'}; border-radius: 12px; padding: 12px; margin-bottom: 8px;">
+                      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                        <span style="font-size: 0.82rem; font-weight: 800; color: #f8fafc;">
+                          ${ev.titulo || 'Encontro da Comunidade'}
+                        </span>
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                          ${i === 0 ? '<span style="font-size: 0.65rem; font-weight: 700; color: #6ee7b7; background: rgba(16, 185, 129, 0.2); padding: 2px 6px; border-radius: 4px;">Em Destaque</span>' : ''}
+                          <button type="button" class="btn btn-sm" style="padding: 3px 8px; font-size: 0.68rem; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5;" onclick="removerAvisoComunidade('${ev.id}')">
+                            ${uiIcon('trash', 11, '#f87171')} Remover
+                          </button>
+                        </div>
+                      </div>
+
+                      <div style="display: flex; align-items: center; gap: 10px; font-size: 0.72rem; color: #cbd5e1; margin-bottom: 4px; flex-wrap: wrap;">
+                        <span style="color: #93c5fd; font-weight: 700;">📅 ${ev.data || 'Hoje'}</span>
+                        <span style="color: #fde68a; font-weight: 700;">⏰ ${ev.horario || '19:30'}</span>
+                        <span style="color: #6ee7b7; font-weight: 700;">🏛️ ${ev.local || 'Salão'}</span>
+                      </div>
+
+                      <div style="font-size: 0.72rem; color: #94a3b8; line-height: 1.35;">
+                        📍 <strong>Endereço:</strong> ${ev.endereco || 'São Lourenço/MG'} ${ev.pontoReferencia ? '(' + ev.pontoReferencia + ')' : ''}
+                      </div>
+
+                      ${ev.orientacoes ? `
+                        <div style="font-size: 0.7rem; color: #cbd5e1; background: rgba(0,0,0,0.25); border-radius: 6px; padding: 4px 8px; margin-top: 4px;">
+                          💬 <em>${ev.orientacoes}</em>
+                        </div>
+                      ` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              `;
+            })()}
           </div>
 
           <!-- CARDS DE MÉTRICAS EM TEMPO REAL -->
@@ -3201,6 +3344,68 @@
                 </div>
               ` : ''}
             </div>
+
+            <!-- BANNER OFICIAL DO PRÓXIMO ENCONTRO / EVENTO DA COMUNIDADE JAVÉ NISSI -->
+            ${(() => {
+              const ev = state.eventoDestaque;
+              if (!ev) return '';
+
+              const outrosEventos = (state.proximosEventos || []).slice(1);
+
+              return `
+                <div style="background: linear-gradient(135deg, rgba(30, 58, 138, 0.35), rgba(16, 185, 129, 0.22)); border: 1.5px solid rgba(59, 130, 246, 0.5); border-radius: 16px; padding: 14px 16px; margin-bottom: 16px; text-align: left; box-shadow: 0 4px 20px rgba(0,0,0,0.35);">
+                  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; flex-wrap: wrap; gap: 6px;">
+                    <span style="font-size: 0.76rem; font-weight: 800; color: #93c5fd; display: flex; align-items: center; gap: 6px;">
+                      ${uiIcon('map-pin', 14, '#60a5fa')} PRÓXIMO ENCONTRO DA COMUNIDADE
+                    </span>
+                    <span style="font-size: 0.68rem; font-weight: 700; background: rgba(59, 130, 246, 0.25); color: #93c5fd; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(59, 130, 246, 0.4);">
+                      📅 ${ev.data || 'Hoje'}
+                    </span>
+                  </div>
+
+                  <h3 style="font-size: 1rem; font-weight: 800; color: #f8fafc; margin: 0 0 6px 0; line-height: 1.3;">
+                    ${ev.titulo || 'Grupo de Oração Javé Nissi'}
+                  </h3>
+
+                  <div style="display: flex; align-items: center; gap: 12px; font-size: 0.76rem; color: #cbd5e1; margin-bottom: 8px; flex-wrap: wrap;">
+                    <span style="color: #fde68a; font-weight: 700; display: flex; align-items: center; gap: 4px;">
+                      ${uiIcon('clock', 13, '#fde68a')} ${ev.horario || '19:30'}
+                    </span>
+                    <span style="color: #6ee7b7; font-weight: 700; display: flex; align-items: center; gap: 4px;">
+                      ${uiIcon('home', 13, '#10b981')} ${ev.local || 'Salão Paroquial'}
+                    </span>
+                  </div>
+
+                  <div style="font-size: 0.74rem; color: #cbd5e1; line-height: 1.4; margin-bottom: 6px;">
+                    📍 <strong>Endereço:</strong> ${ev.endereco || 'São Lourenço/MG'} ${ev.pontoReferencia ? '<span style="color:#94a3b8;">(' + ev.pontoReferencia + ')</span>' : ''}
+                  </div>
+
+                  ${ev.orientacoes ? `
+                    <div style="font-size: 0.72rem; color: #a7f3d0; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 6px 10px; margin-top: 6px;">
+                      💬 <strong>Aviso aos Fiéis:</strong> ${ev.orientacoes}
+                    </div>
+                  ` : ''}
+
+                  ${outrosEventos.length > 0 ? `
+                    <details style="margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 8px;">
+                      <summary style="font-size: 0.72rem; color: #93c5fd; font-weight: 700; cursor: pointer;">
+                        📅 Ver Outros Próximos Eventos (${outrosEventos.length})
+                      </summary>
+                      <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 6px;">
+                        ${outrosEventos.map(oe => `
+                          <div style="background: rgba(15, 23, 42, 0.6); border-radius: 8px; padding: 8px; font-size: 0.72rem;">
+                            <strong style="color: #f8fafc;">${oe.titulo}</strong>
+                            <div style="color: #94a3b8; margin-top: 2px;">
+                              📅 ${oe.data} às ${oe.horario} • 🏛️ ${oe.local}
+                            </div>
+                          </div>
+                        `).join('')}
+                      </div>
+                    </details>
+                  ` : ''}
+                </div>
+              `;
+            })()}
 
             <!-- PAINEL DO MOTORISTA OU PASSAGEIRO (SOMENTE SE NÃO ESTIVER NO PAINEL ADM) -->
             ${state.modoAdmAtivo ? '' : (isMotorista ? `
@@ -4228,6 +4433,7 @@
     // Inicializa a escuta em tempo real e a renderização na primeira carga
     setupUsuariosListener();
     setupSolicitacoesGeraisListener();
+    setupAvisosComunidadeListener();
     if (state.currentUser) {
       setupSolicitacoesListener();
       setupChatGlobalListener();
