@@ -386,6 +386,124 @@
       from { transform: translate(-50%, -20px); opacity: 0; }
       to { transform: translate(-50%, 0); opacity: 1; }
     }
+
+    /* Cards e Componentes do Painel de Passageiro & Motorista */
+    .status-card {
+      border-radius: 16px;
+      padding: 16px;
+      text-align: left;
+      margin-bottom: 18px;
+      transition: all 0.25s ease;
+    }
+
+    .status-card.waiting {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .status-card.confirmed {
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .driver-card {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+      text-align: left;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+
+    .driver-card:hover {
+      border-color: rgba(59, 130, 246, 0.4);
+      transform: translateY(-2px);
+    }
+
+    .driver-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .driver-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid #10b981;
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .driver-name {
+      font-size: 0.94rem;
+      font-weight: 800;
+      color: #f8fafc;
+      line-height: 1.2;
+    }
+
+    .driver-dist-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-top: 3px;
+    }
+
+    .badge-near {
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .badge-distance {
+      background: rgba(59, 130, 246, 0.15);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.25);
+    }
+
+    .car-info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 12px;
+      font-size: 0.76rem;
+    }
+
+    .btn-action-group {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-sm {
+      padding: 10px 12px;
+      font-size: 0.8rem;
+      border-radius: 10px;
+    }
+
+    .btn-whatsapp {
+      background: #25d366;
+      color: #0b2e13;
+      font-weight: 800;
+      border: none;
+    }
+
+    .btn-whatsapp:hover {
+      background: #20ba5a;
+    }
   </style>
 </head>
 <body>
@@ -467,6 +585,16 @@
           return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
         case 'alert':
           return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
+        case 'bell':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`;
+        case 'message-circle':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="m3 21 1.9-5.7a8.5 8.5 0 1 1 3.8 3.8z"/></svg>`;
+        case 'navigation':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>`;
+        case 'refresh':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>`;
+        case 'sparkles':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>`;
         default:
           return '';
       }
@@ -498,6 +626,47 @@
       "Ilha Antônio Dutra"
     ];
 
+    // Coordenadas dos bairros em São Lourenço - MG para proximidade real
+    const COORDENADAS_BAIRROS = {
+      "Centro (São Lourenço)": { lat: -22.1165, lng: -45.0535 },
+      "São Lourenço Velho": { lat: -22.1070, lng: -45.0640 },
+      "Bairro Federal": { lat: -22.1120, lng: -45.0430 },
+      "Nossa Senhora de Fátima": { lat: -22.1220, lng: -45.0560 },
+      "Vale dos Garcias": { lat: -22.1280, lng: -45.0450 },
+      "Solar dos Lagos": { lat: -22.1330, lng: -45.0390 },
+      "Santa Mônica": { lat: -22.1260, lng: -45.0620 },
+      "Vila Carioca": { lat: -22.1050, lng: -45.0400 },
+      "Bairro das Embaúbas": { lat: -22.1020, lng: -45.0510 },
+      "Santa Tereza": { lat: -22.1190, lng: -45.0670 },
+      "Bairro Ramon": { lat: -22.1240, lng: -45.0490 },
+      "Bairro Palmela": { lat: -22.1180, lng: -45.0350 },
+      "Bairro Canaã": { lat: -22.1080, lng: -45.0710 },
+      "Bairro Esperança": { lat: -22.1140, lng: -45.0740 },
+      "Bairro São Mateus": { lat: -22.1210, lng: -45.0730 },
+      "Vila Nova": { lat: -22.1030, lng: -45.0580 },
+      "Jardim das Acácias": { lat: -22.1300, lng: -45.0520 },
+      "Nossa Senhora de Lourdes": { lat: -22.1110, lng: -45.0480 },
+      "Cohab": { lat: -22.1270, lng: -45.0700 },
+      "Ilha Antônio Dutra": { lat: -22.1145, lng: -45.0585 }
+    };
+
+    function calcularDistanciaKm(b1, b2) {
+      if (!b1 || !b2) return 1.0;
+      if (b1 === b2) return 0.2; // Mesmo bairro!
+      const c1 = COORDENADAS_BAIRROS[b1];
+      const c2 = COORDENADAS_BAIRROS[b2];
+      if (!c1 || !c2) return 1.5;
+
+      const R = 6371;
+      const dLat = (c2.lat - c1.lat) * (Math.PI / 180);
+      const dLng = (c2.lng - c1.lng) * (Math.PI / 180);
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(c1.lat * Math.PI / 180) * Math.cos(c2.lat * Math.PI / 180) *
+                Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return Math.round(R * c * 10) / 10;
+    }
+
     // ==========================================
     // 3. CONEXÃO COM O FIREBASE
     // ==========================================
@@ -520,8 +689,28 @@
       currentAuthTab: 'login', // 'login' | 'cadastro'
       cadastroRole: 'motorista', // 'motorista' | 'passageiro'
       uploadedPhotoBase64: '',
-      currentUser: JSON.parse(localStorage.getItem('sl_current_user') || 'null')
+      currentUser: JSON.parse(localStorage.getItem('sl_current_user') || 'null'),
+      allUsers: []
     };
+
+    function setupUsuariosListener() {
+      if (!db) return;
+      db.collection('usuarios').onSnapshot((snapshot) => {
+        const list = [];
+        snapshot.forEach(doc => {
+          list.push({ id: doc.id, ...doc.data() });
+        });
+        state.allUsers = list;
+        if (state.currentUser) {
+          const atualizado = list.find(item => item.id === state.currentUser.id);
+          if (atualizado) {
+            state.currentUser = atualizado;
+            localStorage.setItem('sl_current_user', JSON.stringify(atualizado));
+          }
+          renderAuthContent();
+        }
+      }, (err) => console.warn('Erro ao escutar usuários:', err.message));
+    }
 
     // Inicializa ícones do cabeçalho
     document.getElementById('header-pin-icon').innerHTML = uiIcon('map-pin', 13, '#60a5fa');
@@ -595,6 +784,51 @@
     }
 
     // ==========================================
+    // 6.5 SINAIS SONOROS (WEB AUDIO API)
+    // ==========================================
+    function tocarSom(tipo = 'notificacao') {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        if (ctx.state === 'suspended') {
+          ctx.resume();
+        }
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (tipo === 'sucesso') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+          osc.frequency.setValueAtTime(783.99, ctx.currentTime + 0.12);
+          gain.gain.setValueAtTime(0.18, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.35);
+        } else if (tipo === 'alerta') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(440, ctx.currentTime);
+          osc.frequency.setValueAtTime(554.37, ctx.currentTime + 0.15);
+          gain.gain.setValueAtTime(0.15, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.32);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.32);
+        } else {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(880, ctx.currentTime);
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.4);
+        }
+      } catch (e) {
+        console.warn('AudioContext não disponível:', e);
+      }
+    }
+
+    // ==========================================
     // 7. TOAST DE AVISO
     // ==========================================
     let toastTimeout = null;
@@ -663,6 +897,8 @@
         // Salva usuário na sessão
         state.currentUser = userFound;
         localStorage.setItem('sl_current_user', JSON.stringify(userFound));
+        setupSolicitacoesListener();
+        tocarSom('sucesso');
         showToast(`Bem-vindo(a), ${userFound.nome.split(' ')[0]}!`);
         renderAuthContent();
 
@@ -765,6 +1001,8 @@
         const usuarioLogado = { id: docRefId, ...novoUsuario };
         state.currentUser = usuarioLogado;
         localStorage.setItem('sl_current_user', JSON.stringify(usuarioLogado));
+        setupSolicitacoesListener();
+        tocarSom('sucesso');
         
         showToast('Cadastro realizado com sucesso!');
         renderAuthContent();
@@ -779,10 +1017,155 @@
 
     // Logout
     function deslogar() {
+      if (solicitacoesUnsubscribe) {
+        solicitacoesUnsubscribe();
+        solicitacoesUnsubscribe = null;
+      }
       state.currentUser = null;
       localStorage.removeItem('sl_current_user');
       switchAuthTab('login');
       showToast('Você saiu da sua conta.');
+    }
+
+    // ==========================================
+    // 9.5 AÇÕES DO PASSAGEIRO
+    // ==========================================
+    async function alternarStatusCaronaPassageiro(jaPegou) {
+      if (!state.currentUser) return;
+      try {
+        await db.collection('usuarios').doc(state.currentUser.id).update({
+          jaPegouCaronaHoje: jaPegou,
+          horarioStatusCarona: new Date().toISOString()
+        });
+        state.currentUser.jaPegouCaronaHoje = jaPegou;
+        localStorage.setItem('sl_current_user', JSON.stringify(state.currentUser));
+        tocarSom(jaPegou ? 'sucesso' : 'alerta');
+        showToast(jaPegou ? '✓ Você marcou que já conseguiu carona!' : '✓ Status atualizado: Aguardando carona no ponto.');
+        renderAuthContent();
+      } catch (err) {
+        console.error('Erro ao alternar status:', err);
+        showToast('Erro ao atualizar status: ' + err.message, true);
+      }
+    }
+
+    async function handleSalvarPassageiro(event) {
+      event.preventDefault();
+      if (!state.currentUser) return;
+
+      const endereco = document.getElementById('pass-endereco').value.trim();
+      const qtd = parseInt(document.getElementById('pass-qtd').value) || 1;
+      const acomp = document.getElementById('pass-acomp').value.trim();
+
+      if (!endereco) {
+        showToast('Informe o seu ponto de embarque!', true);
+        return;
+      }
+
+      const btn = document.getElementById('btn-salvar-pass');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<span>Salvando...</span>`;
+      }
+
+      try {
+        await db.collection('usuarios').doc(state.currentUser.id).update({
+          enderecoCompleto: endereco,
+          qtdPessoas: qtd,
+          nomesAcompanhantes: acomp,
+          atualizadoEm: new Date().toISOString()
+        });
+
+        state.currentUser.enderecoCompleto = endereco;
+        state.currentUser.qtdPessoas = qtd;
+        state.currentUser.nomesAcompanhantes = acomp;
+        localStorage.setItem('sl_current_user', JSON.stringify(state.currentUser));
+
+        tocarSom('sucesso');
+        showToast('✓ Informações de embarque atualizadas!');
+        renderAuthContent();
+      } catch (err) {
+        console.error('Erro ao atualizar dados:', err);
+        showToast('Erro ao salvar: ' + err.message, true);
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `${uiIcon('check', 16)} <span>Atualizar Dados de Embarque</span>`;
+        }
+      }
+    }
+
+    function abrirWhatsAppMotorista(zap, nome) {
+      if (!zap) {
+        showToast('WhatsApp do motorista não informado!', true);
+        return;
+      }
+      const u = state.currentUser || {};
+      const acompTexto = u.nomesAcompanhantes ? ` (${u.nomesAcompanhantes})` : '';
+      const texto = 
+        `Olá ${nome}! Sou ${u.nome || 'Passageiro'}, membro da Comunidade São João Paulo II (Javé Nissi).\n` +
+        `Estou no bairro ${u.bairro || 'São Lourenço'} (${u.enderecoCompleto || 'ponto'})\n` +
+        `Somos ${u.qtdPessoas || 1} pessoa(s)${acompTexto}.\n` +
+        `Você ainda tem vaga de carona para o encontro hoje?`;
+      
+      const zapLimpo = zap.replace(/\D/g, '');
+      window.open(`https://wa.me/55${zapLimpo}?text=${encodeURIComponent(texto)}`, '_blank');
+    }
+
+    async function pedirCaronaParaMotorista(motoristaId, motoristaNome, motoristaZap) {
+      if (!state.currentUser) return;
+      const u = state.currentUser;
+
+      try {
+        await db.collection('solicitacoes_carona').add({
+          motoristaId,
+          motoristaNome,
+          passageiroId: u.id,
+          passageiroNome: u.nome,
+          passageiroBairro: u.bairro,
+          passageiroEndereco: u.enderecoCompleto,
+          passageiroZap: u.whatsapp,
+          passageiroQtd: u.qtdPessoas || 1,
+          passageiroAcomp: u.nomesAcompanhantes || '',
+          status: 'pendente',
+          criadoEm: new Date().toISOString()
+        });
+
+        tocarSom('sucesso');
+        showToast(`✓ Pedido enviado para ${motoristaNome}! Abrindo WhatsApp...`);
+        setTimeout(() => {
+          abrirWhatsAppMotorista(motoristaZap, motoristaNome);
+        }, 600);
+      } catch (err) {
+        console.error('Erro ao pedir carona:', err);
+        showToast('Erro ao enviar pedido: ' + err.message, true);
+      }
+    }
+
+    let solicitacoesUnsubscribe = null;
+    function setupSolicitacoesListener() {
+      if (!db || !state.currentUser) return;
+      if (solicitacoesUnsubscribe) solicitacoesUnsubscribe();
+
+      const isMotorista = state.currentUser.papelPadrao === 'motorista';
+      const campo = isMotorista ? 'motoristaId' : 'passageiroId';
+
+      solicitacoesUnsubscribe = db.collection('solicitacoes_carona')
+        .where(campo, '==', state.currentUser.id)
+        .onSnapshot(snapshot => {
+          snapshot.docChanges().forEach(change => {
+            if (change.type === 'added') {
+              const data = change.doc.data();
+              const diffMs = Date.now() - new Date(data.criadoEm || 0).getTime();
+              if (diffMs < 45000) {
+                tocarSom('notificacao');
+                if (isMotorista) {
+                  showToast(`🔔 ${data.passageiroNome} pediu carona no bairro ${data.passageiroBairro}!`);
+                } else {
+                  showToast(`🔔 Notificação de carona atualizada!`);
+                }
+              }
+            }
+          });
+        }, err => console.warn('Erro ao escutar solicitações:', err.message));
     }
 
     // Salvar Dados do Veículo pelo Motorista Logado
@@ -913,7 +1296,147 @@
                   </button>
                 </form>
               </div>
-            ` : ''}
+            ` : `
+              <!-- PAINEL DO PASSAGEIRO -->
+              <!-- 1. Status da Carona Hoje -->
+              <div class="status-card ${u.jaPegouCaronaHoje ? 'confirmed' : 'waiting'}">
+                <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+                  <div>
+                    <div style="font-size: 0.88rem; font-weight: 800; color: ${u.jaPegouCaronaHoje ? '#6ee7b7' : '#fcd34d'}; display: flex; align-items: center; gap: 6px;">
+                      ${u.jaPegouCaronaHoje ? uiIcon('check-circle', 18, '#10b981') : uiIcon('clock', 18, '#f59e0b')}
+                      <span>${u.jaPegouCaronaHoje ? 'Carona Combinada / A caminho' : 'Aguardando Carona no Ponto'}</span>
+                    </div>
+                    <p style="font-size: 0.74rem; color: #cbd5e1; margin-top: 4px; line-height: 1.35;">
+                      ${u.jaPegouCaronaHoje 
+                        ? 'Você avisou que já conseguiu carona para o encontro.' 
+                        : 'Os motoristas estão vendo você na lista de pessoas aguardando carona no seu bairro.'}
+                    </p>
+                  </div>
+                </div>
+                <button class="btn ${u.jaPegouCaronaHoje ? 'btn-outline' : 'btn-success'}" style="padding: 10px 14px; font-size: 0.8rem; margin-top: 8px;" onclick="alternarStatusCaronaPassageiro(${!u.jaPegouCaronaHoje})">
+                  ${u.jaPegouCaronaHoje ? uiIcon('refresh', 15) + ' <span>Preciso de Carona no Ponto</span>' : uiIcon('check', 15) + ' <span>Já Consegui Carona</span>'}
+                </button>
+              </div>
+
+              <!-- 2. Ponto de Embarque e Acompanhantes -->
+              <div style="background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 16px; padding: 16px; text-align: left; margin-bottom: 20px;">
+                <div style="font-size: 0.82rem; font-weight: 800; color: #93c5fd; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
+                  <span style="display: flex; align-items: center; gap: 6px;">
+                    ${uiIcon('map-pin', 15, '#60a5fa')} Meu Ponto e Acompanhantes
+                  </span>
+                  <span style="font-size: 0.7rem; color: #94a3b8; font-weight: 600;">(Embarque)</span>
+                </div>
+
+                <form onsubmit="handleSalvarPassageiro(event)">
+                  <div class="form-group" style="margin-bottom: 10px;">
+                    <label class="form-label" style="font-size: 0.72rem;">Ponto de Embarque / Endereço</label>
+                    <input type="text" id="pass-endereco" class="form-control" value="${u.enderecoCompleto || ''}" placeholder="Ex: Perto da padaria na rua principal" required />
+                  </div>
+
+                  <div style="display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; margin-bottom: 12px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label" style="font-size: 0.72rem;">Total de Pessoas</label>
+                      <select id="pass-qtd" class="form-control">
+                        <option value="1" ${(u.qtdPessoas || 1) === 1 ? 'selected' : ''}>1 Pessoa</option>
+                        <option value="2" ${u.qtdPessoas === 2 ? 'selected' : ''}>2 Pessoas</option>
+                        <option value="3" ${u.qtdPessoas === 3 ? 'selected' : ''}>3 Pessoas</option>
+                        <option value="4" ${u.qtdPessoas === 4 ? 'selected' : ''}>4 Pessoas</option>
+                      </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label" style="font-size: 0.72rem;">Acompanhantes</label>
+                      <input type="text" id="pass-acomp" class="form-control" value="${u.nomesAcompanhantes || ''}" placeholder="Ex: Esposa Maria" />
+                    </div>
+                  </div>
+
+                  <button type="submit" class="btn btn-primary" style="padding: 10px 14px; font-size: 0.82rem;" id="btn-salvar-pass">
+                    ${uiIcon('check', 16)} <span>Atualizar Dados de Embarque</span>
+                  </button>
+                </form>
+              </div>
+
+              <!-- 3. Motoristas Disponíveis Ordenados por Proximidade -->
+              <div style="margin-top: 10px; margin-bottom: 20px; text-align: left;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                  <h3 style="font-size: 0.95rem; font-weight: 800; color: #f8fafc; display: flex; align-items: center; gap: 7px;">
+                    ${uiIcon('car', 18, '#10b981')} <span>Motoristas Disponíveis (${(state.allUsers || []).filter(m => m.id !== u.id && m.papelPadrao === 'motorista').length})</span>
+                  </h3>
+                  <span style="font-size: 0.7rem; color: #94a3b8; font-weight: 600;">São Lourenço/MG</span>
+                </div>
+
+                ${(() => {
+                  const motoristas = (state.allUsers || [])
+                    .filter(m => m.id !== u.id && m.papelPadrao === 'motorista')
+                    .map(m => {
+                      const dist = calcularDistanciaKm(u.bairro, m.bairro);
+                      return { ...m, dist };
+                    })
+                    .sort((a, b) => a.dist - b.dist);
+
+                  if (motoristas.length === 0) {
+                    return `
+                      <div style="background: rgba(15, 23, 42, 0.6); border: 1px dashed var(--border-subtle); border-radius: 16px; padding: 24px 16px; text-align: center; color: var(--text-muted); font-size: 0.82rem;">
+                        <div style="margin-bottom: 8px;">${uiIcon('car', 32, '#64748b')}</div>
+                        <strong style="color: #cbd5e1; display: block; margin-bottom: 4px;">Nenhum motorista cadastrado ainda</strong>
+                        <p style="font-size: 0.74rem;">Assim que os irmãos motoristas entrarem com seus carros, você verá as caronas mais próximas aqui!</p>
+                      </div>
+                    `;
+                  }
+
+                  return motoristas.map(m => {
+                    const isSameBairro = m.bairro === u.bairro;
+                    return `
+                      <div class="driver-card">
+                        <div class="driver-header">
+                          ${m.fotoUrl ? `
+                            <img src="${m.fotoUrl}" class="driver-avatar" alt="${m.nome}" />
+                          ` : `
+                            <div class="driver-avatar">
+                              ${uiIcon('car', 24, '#10b981')}
+                            </div>
+                          `}
+                          <div style="flex: 1; min-width: 0;">
+                            <div class="driver-name">${m.nome}</div>
+                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                              <span style="font-size: 0.75rem; color: #94a3b8;">${m.bairro || 'São Lourenço'}</span>
+                              <span class="driver-dist-badge ${isSameBairro ? 'badge-near' : 'badge-distance'}">
+                                ${isSameBairro ? uiIcon('check-circle', 11, '#6ee7b7') + ' No seu Bairro' : uiIcon('navigation', 11, '#93c5fd') + ' ~' + m.dist + ' km'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <!-- Detalhes do Carro -->
+                        <div class="car-info-grid">
+                          <div>
+                            <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Veículo:</span>
+                            <strong style="color: #f8fafc; font-size: 0.8rem;">${m.veiculo || 'Carro particular'}</strong>
+                          </div>
+                          <div>
+                            <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Vagas no Carro:</span>
+                            <strong style="color: #34d399; font-size: 0.8rem;">${m.vagasTotal || 4} Vagas</strong>
+                          </div>
+                          <div style="grid-column: span 2; display: flex; align-items: center; gap: 6px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 6px; margin-top: 2px;">
+                            ${uiIcon('clock', 13, '#fde68a')}
+                            <span style="color: #cbd5e1; font-size: 0.74rem;">Horário de saída: <strong>${m.horarioSaida || '18:50'}</strong></span>
+                          </div>
+                        </div>
+
+                        <!-- Ações Rápidas -->
+                        <div class="btn-action-group">
+                          <button class="btn btn-primary btn-sm" onclick="pedirCaronaParaMotorista('${m.id}', '${m.nome.replace(/'/g, "\\'")}', '${m.whatsapp}')">
+                            ${uiIcon('bell', 15)} <span>Pedir Carona</span>
+                          </button>
+                          <button class="btn btn-whatsapp btn-sm" onclick="abrirWhatsAppMotorista('${m.whatsapp}', '${m.nome.replace(/'/g, "\\'")}')">
+                            ${uiIcon('message-circle', 15)} <span>WhatsApp</span>
+                          </button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('');
+                })()}
+              </div>
+            `}
 
             <div style="display: flex; flex-direction: column; gap: 10px;">
               <button class="btn btn-outline" onclick="deslogar()">
@@ -1091,7 +1614,11 @@
       `;
     }
 
-    // Inicializa a renderização na primeira carga
+    // Inicializa a escuta em tempo real e a renderização na primeira carga
+    setupUsuariosListener();
+    if (state.currentUser) {
+      setupSolicitacoesListener();
+    }
     renderAuthContent();
   </script>
 </body>
