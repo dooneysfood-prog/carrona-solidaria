@@ -1397,6 +1397,23 @@
       container.innerHTML = state.chatMensagens.map(m => {
         const isMe = m.remetenteId === (state.currentUser ? state.currentUser.id : '');
         const hora = m.timestamp ? new Date(m.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+        const isLembrete = m.tipoAviso === 'lembrete_embarque_4min' || (m.texto && m.texto.includes('ponto de embarque') && m.texto.includes('chegando'));
+        if (isLembrete) {
+          return `
+            <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(59, 130, 246, 0.15)); border: 1.5px solid rgba(16, 185, 129, 0.5); border-radius: 14px; padding: 12px 14px; margin: 10px 0; text-align: left; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.15);">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px;">
+                <span style="font-size: 0.74rem; font-weight: 800; color: #6ee7b7; display: flex; align-items: center; gap: 6px;">
+                  ${uiIcon('bell', 14, '#10b981')} Lembrete de Embarque (A cada 4 min)
+                </span>
+                <span style="font-size: 0.68rem; color: #fde68a; font-weight: 700; background: rgba(245, 158, 11, 0.2); padding: 2px 6px; border-radius: 5px;">${hora}</span>
+              </div>
+              <div style="font-size: 0.8rem; color: #f8fafc; line-height: 1.45; font-weight: 500;">
+                ${m.texto}
+              </div>
+            </div>
+          `;
+        }
+
         return `
           <div class="chat-bubble ${isMe ? 'chat-bubble-me' : 'chat-bubble-other'}">
             <div>${m.texto}</div>
@@ -1469,6 +1486,118 @@
         const inp = document.getElementById('chatInputText');
         if (inp) inp.focus();
       }, 100);
+    }
+
+    // ==========================================
+    // 9.6.1 MONITOR AUTOMÁTICO DE LEMBRETES DE EMBARQUE (A CADA 4 MINUTOS)
+    // ==========================================
+    let lembreteEmbarqueInterval = null;
+
+    function setupLembreteEmbarque4Minutos() {
+      if (lembreteEmbarqueInterval) {
+        clearInterval(lembreteEmbarqueInterval);
+        lembreteEmbarqueInterval = null;
+      }
+
+      const u = state.currentUser;
+      if (!u || u.papelPadrao !== 'passageiro') return;
+
+      const solicitacoes = state.minhasSolicitacoes || [];
+      const solicitacaoAtiva = solicitacoes.find(s => s.status === 'pendente' || s.status === 'aceita');
+      const temCaronaHoje = solicitacaoAtiva || (u.jaPegouCaronaHoje && u.caronaComMotorista);
+
+      if (!temCaronaHoje) return;
+
+      const solId = solicitacaoAtiva ? solicitacaoAtiva.id : ('carona_' + u.id);
+      const motId = solicitacaoAtiva ? solicitacaoAtiva.motoristaId : '';
+      const motNome = solicitacaoAtiva ? solicitacaoAtiva.motoristaNome : u.caronaComMotorista;
+      const storageKey = 'ultimo_lembrete_embarque_' + solId;
+
+      if (!localStorage.getItem(storageKey)) {
+        localStorage.setItem(storageKey, Date.now().toString());
+      }
+
+      // Intervalo executado a cada 1 segundo para atualizar o contador da UI e enviar aviso a cada 4 min
+      lembreteEmbarqueInterval = setInterval(() => {
+        const uAtual = state.currentUser;
+        if (!uAtual || uAtual.papelPadrao !== 'passageiro') {
+          clearInterval(lembreteEmbarqueInterval);
+          lembreteEmbarqueInterval = null;
+          return;
+        }
+
+        const ultimoEnvio = parseInt(localStorage.getItem(storageKey) || Date.now().toString(), 10);
+        const agora = Date.now();
+        const diffMs = agora - ultimoEnvio;
+        const intervaloMs = 4 * 60 * 1000; // 4 minutos
+        const restanteMs = Math.max(0, intervaloMs - diffMs);
+
+        const mins = Math.floor(restanteMs / 60000);
+        const secs = Math.floor((restanteMs % 60000) / 1000);
+        const tempoFmt = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+
+        const elCountdown = document.getElementById('countdown-lembrete-embarque');
+        if (elCountdown) {
+          elCountdown.innerHTML = `Próximo aviso em ${tempoFmt}`;
+        }
+
+        if (diffMs >= intervaloMs) {
+          localStorage.setItem(storageKey, Date.now().toString());
+          enviarLembreteEmbarqueAutomatico(solicitacaoAtiva, motId, motNome);
+        }
+      }, 1000);
+    }
+
+    async function dispararLembreteEmbarqueAgora() {
+      const u = state.currentUser;
+      if (!u) return;
+      const solicitacoes = state.minhasSolicitacoes || [];
+      const solicitacaoAtiva = solicitacoes.find(s => s.status === 'pendente' || s.status === 'aceita');
+      const solId = solicitacaoAtiva ? solicitacaoAtiva.id : ('carona_' + u.id);
+      const motId = solicitacaoAtiva ? solicitacaoAtiva.motoristaId : '';
+      const motNome = solicitacaoAtiva ? solicitacaoAtiva.motoristaNome : u.caronaComMotorista;
+      const storageKey = 'ultimo_lembrete_embarque_' + solId;
+
+      localStorage.setItem(storageKey, Date.now().toString());
+      await enviarLembreteEmbarqueAutomatico(solicitacaoAtiva, motId, motNome, true);
+    }
+
+    async function enviarLembreteEmbarqueAutomatico(sol, motId, motNome, manual = false) {
+      if (!state.currentUser) return;
+      const u = state.currentUser;
+      const mNome = motNome || (sol ? sol.motoristaNome : 'o motorista');
+      const mId = motId || (sol ? sol.motoristaId : '');
+
+      const textoAviso = `🚗 [Aviso de Embarque - Javé Nissi] Olá ${u.nome}! Por favor, permaneça no seu ponto de embarque e fique atento(a): o carro de ${mNome} está chegando!`;
+
+      try {
+        if (mId) {
+          const chatId = gerarChatId(u.id, mId);
+          await db.collection('chat_mensagens').add({
+            chatId,
+            remetenteId: mId,
+            remetenteNome: mNome,
+            remetenteFoto: '',
+            remetentePapel: 'motorista',
+            destinatarioId: u.id,
+            destinatarioNome: u.nome,
+            texto: textoAviso,
+            tipoAviso: 'lembrete_embarque_4min',
+            timestamp: new Date().toISOString()
+          });
+        }
+      } catch (err) {
+        console.warn('Erro ao registrar lembrete automático de embarque no chat:', err);
+      }
+
+      tocarSom('notificacao');
+      showToast(`🔔 Fique no ponto e atento! O carro de ${mNome} está chegando.`, false, () => {
+        if (mId) abrirChatCom(mId, mNome, '', 'motorista');
+      });
+
+      if (state.chatAtivo) {
+        renderChatMensagensApenas();
+      }
     }
 
     function setupChatGlobalListener() {
@@ -1583,6 +1712,7 @@
           list.sort((a, b) => new Date(b.criadoEm || 0) - new Date(a.criadoEm || 0));
           state.minhasSolicitacoes = list;
 
+          setupLembreteEmbarque4Minutos();
           snapshot.docChanges().forEach(change => {
             if (change.type === 'added') {
               const data = change.doc.data();
@@ -2369,6 +2499,29 @@
                         </div>
                       </div>
 
+                      <!-- ALERTA AUTOMÁTICO DE EMBARQUE A CADA 4 MINUTOS -->
+                      <div style="background: rgba(16, 185, 129, 0.12); border: 1.5px solid rgba(16, 185, 129, 0.4); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                          <div style="width: 10px; height: 10px; border-radius: 50%; background: #10b981; box-shadow: 0 0 10px #10b981; flex-shrink: 0;"></div>
+                          <div>
+                            <div style="font-size: 0.78rem; font-weight: 800; color: #6ee7b7; display: flex; align-items: center; gap: 5px;">
+                              ${uiIcon('bell', 13, '#10b981')} Monitor de Embarque Ativo (a cada 4 min)
+                            </div>
+                            <div style="font-size: 0.72rem; color: #cbd5e1; margin-top: 2px;">
+                              Fique no ponto e atento: avisos automáticos são enviados a cada 4 minutos!
+                            </div>
+                          </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: auto;">
+                          <span id="countdown-lembrete-embarque" style="font-size: 0.72rem; font-weight: 800; color: #fde68a; background: rgba(245, 158, 11, 0.2); padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(245, 158, 11, 0.35);">
+                            Próximo aviso em 04:00
+                          </span>
+                          <button type="button" class="btn btn-outline btn-sm" style="padding: 3px 8px; font-size: 0.7rem; border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7;" onclick="dispararLembreteEmbarqueAgora()">
+                            ${uiIcon('bell', 12)} Lembrar Agora
+                          </button>
+                        </div>
+                      </div>
+
                       <!-- Ações da Reserva -->
                       <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px;">
                         <button class="btn btn-chat btn-sm" onclick="abrirChatCom('${motId || (motObj ? motObj.id : '')}', '${motNome.replace(/'/g, "\\'")}', '${(motFoto || '').replace(/'/g, "\\'")}', 'motorista')">
@@ -2397,6 +2550,29 @@
                       <p style="font-size: 0.74rem; color: #cbd5e1; margin-bottom: 10px; line-height: 1.35;">
                         Você solicitou <strong>${pedidoPendente.passageiroQtd || 1} vaga(s)</strong> no carro de <strong>${motNome}</strong>. Aguarde a confirmação do motorista ou envie uma mensagem no chat.
                       </p>
+                      <!-- ALERTA AUTOMÁTICO DE EMBARQUE A CADA 4 MINUTOS -->
+                      <div style="background: rgba(245, 158, 11, 0.12); border: 1.5px solid rgba(245, 158, 11, 0.4); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                          <div style="width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 10px #f59e0b; flex-shrink: 0;"></div>
+                          <div>
+                            <div style="font-size: 0.78rem; font-weight: 800; color: #fde68a; display: flex; align-items: center; gap: 5px;">
+                              ${uiIcon('bell', 13, '#f59e0b')} Monitor de Embarque Ativo (a cada 4 min)
+                            </div>
+                            <div style="font-size: 0.72rem; color: #cbd5e1; margin-top: 2px;">
+                              Fique no ponto e atento: avisos automáticos são enviados a cada 4 minutos!
+                            </div>
+                          </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: auto;">
+                          <span id="countdown-lembrete-embarque" style="font-size: 0.72rem; font-weight: 800; color: #fde68a; background: rgba(245, 158, 11, 0.2); padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(245, 158, 11, 0.35);">
+                            Próximo aviso em 04:00
+                          </span>
+                          <button type="button" class="btn btn-outline btn-sm" style="padding: 3px 8px; font-size: 0.7rem; border-color: rgba(245, 158, 11, 0.4); color: #fde68a;" onclick="dispararLembreteEmbarqueAgora()">
+                            ${uiIcon('bell', 12)} Lembrar Agora
+                          </button>
+                        </div>
+                      </div>
+
                       <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px;">
                         <button class="btn btn-chat btn-sm" onclick="abrirChatCom('${pedidoPendente.motoristaId}', '${motNome.replace(/'/g, "\\'")}', '', 'motorista')">
                           ${uiIcon('chat', 15)} <span>Abrir Chat Mensagem</span>
