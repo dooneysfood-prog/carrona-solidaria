@@ -1380,6 +1380,134 @@
     }
 
     // ==========================================
+    // 9.5.0 CONFIRMAÇÃO DE EMBARQUE NO CARRO (ENCERRA OS AVISOS)
+    // ==========================================
+    async function confirmarEmbarquePassageiro(solicitacaoId, motoristaId, motoristaNome) {
+      if (!state.currentUser) return;
+      const u = state.currentUser;
+
+      try {
+        if (solicitacaoId) {
+          await db.collection('solicitacoes_carona').doc(solicitacaoId).update({
+            entrouNoCarro: true,
+            embarcadoEm: new Date().toISOString()
+          });
+        }
+
+        await db.collection('usuarios').doc(u.id).update({
+          entrouNoCarro: true
+        });
+
+        u.entrouNoCarro = true;
+        localStorage.setItem('sl_current_user', JSON.stringify(u));
+
+        // Para os avisos de 1 minuto imediatamente!
+        if (lembreteEmbarqueInterval) {
+          clearInterval(lembreteEmbarqueInterval);
+          lembreteEmbarqueInterval = null;
+        }
+
+        // Envia mensagem de confirmação de embarque no Chat
+        const mId = motoristaId || (state.minhasSolicitacoes && (state.minhasSolicitacoes.find(s => s.status === 'aceita') || {}).motoristaId);
+        const mNome = motoristaNome || u.caronaComMotorista || 'Motorista';
+        if (mId) {
+          const chatId = gerarChatId(u.id, mId);
+          await db.collection('chat_mensagens').add({
+            chatId,
+            remetenteId: u.id,
+            remetenteNome: u.nome,
+            remetenteFoto: u.fotoUrl || '',
+            remetentePapel: 'passageiro',
+            destinatarioId: mId,
+            destinatarioNome: mNome,
+            texto: `🎉 [Embarque Confirmado] Já entrei no carro! Avisos de chegada encerrados. Boa viagem rumo à Javé Nissi!`,
+            tipoAviso: 'embarque_confirmado',
+            timestamp: new Date().toISOString()
+          });
+        }
+
+        tocarSom('sucesso');
+        showToast('🎉 Embarque confirmado! Você já está no carro. Os avisos de 1 min foram encerrados. Boa viagem!');
+        renderAuthContent();
+      } catch (err) {
+        console.error('Erro ao confirmar embarque:', err);
+        showToast('Erro ao confirmar embarque: ' + err.message, true);
+      }
+    }
+
+    async function desfazerEmbarquePassageiro(solicitacaoId, motoristaId, motoristaNome) {
+      if (!state.currentUser) return;
+      const u = state.currentUser;
+
+      try {
+        if (solicitacaoId) {
+          await db.collection('solicitacoes_carona').doc(solicitacaoId).update({
+            entrouNoCarro: false
+          });
+        }
+
+        await db.collection('usuarios').doc(u.id).update({
+          entrouNoCarro: false
+        });
+
+        u.entrouNoCarro = false;
+        localStorage.setItem('sl_current_user', JSON.stringify(u));
+
+        // Reativa os avisos de 1 minuto
+        setupLembreteEmbarque4Minutos();
+
+        tocarSom('alerta');
+        showToast('Avisos de 1 minuto reativados: Fique atento no ponto!');
+        renderAuthContent();
+      } catch (err) {
+        console.error('Erro ao desfazer embarque:', err);
+        showToast('Erro: ' + err.message, true);
+      }
+    }
+
+    async function confirmarEmbarqueMotorista(solicitacaoId, passageiroId, passageiroNome) {
+      if (!state.currentUser) return;
+      const u = state.currentUser;
+
+      try {
+        if (solicitacaoId) {
+          await db.collection('solicitacoes_carona').doc(solicitacaoId).update({
+            entrouNoCarro: true,
+            embarcadoEm: new Date().toISOString()
+          });
+        }
+
+        if (passageiroId) {
+          await db.collection('usuarios').doc(passageiroId).update({
+            entrouNoCarro: true
+          });
+        }
+
+        // Envia mensagem no chat
+        const chatId = gerarChatId(u.id, passageiroId);
+        await db.collection('chat_mensagens').add({
+          chatId,
+          remetenteId: u.id,
+          remetenteNome: u.nome,
+          remetenteFoto: u.fotoUrl || '',
+          remetentePapel: 'motorista',
+          destinatarioId: passageiroId,
+          destinatarioNome: passageiroNome,
+          texto: `🎉 [Embarque Confirmado] ${passageiroNome} já entrou no carro! Avisos encerrados. Boa viagem!`,
+          tipoAviso: 'embarque_confirmado',
+          timestamp: new Date().toISOString()
+        });
+
+        tocarSom('sucesso');
+        showToast(`✓ ${passageiroNome} confirmado que já entrou no carro!`);
+        renderAuthContent();
+      } catch (err) {
+        console.error('Erro ao confirmar embarque pelo motorista:', err);
+        showToast('Erro: ' + err.message, true);
+      }
+    }
+
+    // ==========================================
     // 9.5.1 MENSAGENS RÁPIDAS (MOTORISTA E PASSAGEIRO)
     // ==========================================
     async function enviarMensagemRapidaChat(texto) {
@@ -1627,6 +1755,16 @@
 
       if (!temCaronaHoje) return;
 
+      // O AVISO SÓ PARA QUANDO O PASSAGEIRO CONFIRMA QUE ENTROU NO CARRO!
+      const jaEntrouNoCarro = (solicitacaoAtiva && solicitacaoAtiva.entrouNoCarro === true) || u.entrouNoCarro === true;
+      if (jaEntrouNoCarro) {
+        if (lembreteEmbarqueInterval) {
+          clearInterval(lembreteEmbarqueInterval);
+          lembreteEmbarqueInterval = null;
+        }
+        return;
+      }
+
       const solId = solicitacaoAtiva ? solicitacaoAtiva.id : ('carona_' + u.id);
       const motId = solicitacaoAtiva ? solicitacaoAtiva.motoristaId : '';
       const motNome = solicitacaoAtiva ? solicitacaoAtiva.motoristaNome : u.caronaComMotorista;
@@ -1640,6 +1778,14 @@
       lembreteEmbarqueInterval = setInterval(() => {
         const uAtual = state.currentUser;
         if (!uAtual || uAtual.papelPadrao !== 'passageiro') {
+          clearInterval(lembreteEmbarqueInterval);
+          lembreteEmbarqueInterval = null;
+          return;
+        }
+
+        // Se o passageiro confirmou que entrou no carro, o aviso para imediatamente!
+        const solAtual = (state.minhasSolicitacoes || []).find(s => s.status === 'pendente' || s.status === 'aceita');
+        if ((solAtual && solAtual.entrouNoCarro) || uAtual.entrouNoCarro) {
           clearInterval(lembreteEmbarqueInterval);
           lembreteEmbarqueInterval = null;
           return;
@@ -2010,6 +2156,7 @@
         });
         state.currentUser.jaPegouCaronaHoje = false;
         state.currentUser.caronaComMotorista = '';
+        state.currentUser.entrouNoCarro = false;
         localStorage.setItem('sl_current_user', JSON.stringify(state.currentUser));
 
         // Envia mensagem avisando o motorista no chat
@@ -2364,8 +2511,13 @@
                       <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 12px; padding: 12px; margin-bottom: 8px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
                           <div>
-                            <strong style="color: #f8fafc; font-size: 0.9rem;">${s.passageiroNome}</strong>
-                            <div style="font-size: 0.74rem; color: #94a3b8;">${s.passageiroBairro} • ${s.passageiroQtd || 1} vaga(s)</div>
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                              <strong style="color: #f8fafc; font-size: 0.9rem;">${s.passageiroNome}</strong>
+                              <span style="font-size: 0.68rem; font-weight: 700; background: ${s.entrouNoCarro ? 'rgba(16, 185, 129, 0.25)' : 'rgba(245, 158, 11, 0.2)'}; color: ${s.entrouNoCarro ? '#6ee7b7' : '#fde68a'}; padding: 2px 6px; border-radius: 6px; border: 1px solid ${s.entrouNoCarro ? 'rgba(16, 185, 129, 0.4)' : 'rgba(245, 158, 11, 0.35)'};">
+                                ${s.entrouNoCarro ? '✓ Já Entrou no Carro' : '⏳ No Ponto (Avisos de 1 min)'}
+                              </span>
+                            </div>
+                            <div style="font-size: 0.74rem; color: #94a3b8; margin-top: 2px;">${s.passageiroBairro} • ${s.passageiroQtd || 1} vaga(s)</div>
                           </div>
                           <button class="btn btn-chat btn-sm" style="padding: 6px 10px; font-size: 0.74rem; width: auto;" onclick="abrirChatCom('${s.passageiroId}', '${s.passageiroNome.replace(/'/g, "\\'")}', '', 'passageiro')">
                             ${uiIcon('chat', 13)} <span>Chat</span>
@@ -2382,6 +2534,11 @@
                           <button type="button" class="btn btn-sm" style="flex: 1; min-width: 115px; padding: 6px 10px; font-size: 0.73rem; background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.5); color: #fde68a; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;" onclick="enviarAvisoMotoristaParaPassageiro('${s.passageiroId}', '${s.passageiroNome.replace(/'/g, "\\'")}', 'fica_no_ponto')">
                             ${uiIcon('map-pin', 13, '#f59e0b')} <span>Fica no ponto</span>
                           </button>
+                          ${!s.entrouNoCarro ? `
+                            <button type="button" class="btn btn-sm" style="flex: 1.2; min-width: 150px; padding: 6px 10px; font-size: 0.73rem; background: rgba(16, 185, 129, 0.25); border: 1px solid #10b981; color: #6ee7b7; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;" onclick="confirmarEmbarqueMotorista('${s.id}', '${s.passageiroId}', '${s.passageiroNome.replace(/'/g, "\\'")}')">
+                              ${uiIcon('check-circle', 13, '#10b981')} <span>Marcar que Entrou</span>
+                            </button>
+                          ` : ''}
                         </div>
                         <div style="margin-top: 6px; text-align: right;">
                           <button class="btn-outline" style="border: none; background: transparent; color: #f87171; font-size: 0.7rem; cursor: pointer; text-decoration: underline;" onclick="liberarVagaPassageiro('${s.id}', '${s.passageiroId}', '${s.passageiroNome.replace(/'/g, "\\'")}')">
@@ -2627,6 +2784,69 @@
                         </div>
                       </div>
 
+                      ${(() => {
+                        const jaEntrouNoCarro = (reservaAtiva && reservaAtiva.entrouNoCarro === true) || u.entrouNoCarro === true;
+                        if (jaEntrouNoCarro) {
+                          return `
+                            <!-- STATUS DE EMBARQUE CONCLUIDO NO CARRO -->
+                            <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(59, 130, 246, 0.15)); border: 2px solid #10b981; border-radius: 14px; padding: 14px; margin-bottom: 12px; text-align: left; box-shadow: 0 0 16px rgba(16, 185, 129, 0.2);">
+                              <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px;">
+                                <span style="font-size: 0.88rem; font-weight: 800; color: #6ee7b7; display: flex; align-items: center; gap: 6px;">
+                                  ${uiIcon('check-circle', 18, '#10b981')} Embarque Confirmado no Carro!
+                                </span>
+                                <span style="font-size: 0.68rem; font-weight: 800; background: rgba(16, 185, 129, 0.3); color: #6ee7b7; padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(16, 185, 129, 0.4);">✓ No Carro</span>
+                              </div>
+                              <p style="font-size: 0.76rem; color: #cbd5e1; margin-bottom: 8px; line-height: 1.4;">
+                                Você confirmou que já entrou no carro de <strong>${motNome}</strong>. Os avisos automáticos de 1 minuto foram <strong>encerrados</strong>. Tenha um abençoado encontro na Comunidade Javé Nissi!
+                              </p>
+                              <div style="text-align: right;">
+                                <button type="button" class="btn-outline" style="border: none; background: transparent; color: #94a3b8; font-size: 0.7rem; cursor: pointer; text-decoration: underline;" onclick="desfazerEmbarquePassageiro('${solId}', '${motId || (motObj ? motObj.id : '')}', '${motNome.replace(/'/g, "\\'")}')">
+                                  Voltei para o ponto (Ainda não embarquei)
+                                </button>
+                              </div>
+                            </div>
+                          `;
+                        }
+
+                        return `
+                          <!-- BOTAO PRINCIPAL DE CONFIRMAR QUE ENTROU NO CARRO -->
+                          <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(59, 130, 246, 0.16)); border: 2px solid #10b981; border-radius: 14px; padding: 14px; margin-bottom: 12px; text-align: center; box-shadow: 0 4px 18px rgba(16, 185, 129, 0.25);">
+                            <div style="font-size: 0.9rem; font-weight: 800; color: #6ee7b7; margin-bottom: 4px; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                              ${uiIcon('car', 18, '#10b981')} Já Entrou no Carro?
+                            </div>
+                            <p style="font-size: 0.76rem; color: #cbd5e1; margin-bottom: 10px; line-height: 1.35;">
+                              Clique no botão abaixo assim que entrar no carro para <strong>confirmar seu embarque e parar os avisos de chegada</strong>.
+                            </p>
+                            <button type="button" class="btn btn-success" style="width: 100%; padding: 12px 16px; font-size: 0.88rem; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4); border-radius: 10px;" onclick="confirmarEmbarquePassageiro('${solId}', '${motId || (motObj ? motObj.id : '')}', '${motNome.replace(/'/g, "\\'")}')">
+                              ${uiIcon('check-circle', 18)} <span>Já Entrei no Carro! (Confirmar Embarque)</span>
+                            </button>
+                          </div>
+
+                          <!-- ALERTA AUTOMÁTICO DE EMBARQUE A CADA 1 MINUTO -->
+                          <div style="background: rgba(16, 185, 129, 0.12); border: 1.5px solid rgba(16, 185, 129, 0.4); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                              <div style="width: 10px; height: 10px; border-radius: 50%; background: #10b981; box-shadow: 0 0 10px #10b981; flex-shrink: 0;"></div>
+                              <div>
+                                <div style="font-size: 0.78rem; font-weight: 800; color: #6ee7b7; display: flex; align-items: center; gap: 5px;">
+                                  ${uiIcon('bell', 13, '#10b981')} Monitor de Embarque Ativo (a cada 1 min)
+                                </div>
+                                <div style="font-size: 0.72rem; color: #cbd5e1; margin-top: 2px;">
+                                  Avisos a cada 1 minuto ativos até você confirmar que entrou no carro!
+                                </div>
+                              </div>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: auto;">
+                              <span id="countdown-lembrete-embarque" style="font-size: 0.72rem; font-weight: 800; color: #fde68a; background: rgba(245, 158, 11, 0.2); padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(245, 158, 11, 0.35);">
+                                Próximo aviso em 01:00
+                              </span>
+                              <button type="button" class="btn btn-outline btn-sm" style="padding: 3px 8px; font-size: 0.7rem; border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7;" onclick="dispararLembreteEmbarqueAgora()">
+                                ${uiIcon('bell', 12)} Lembrar Agora
+                              </button>
+                            </div>
+                          </div>
+                        `;
+                      })()}
+
                       <!-- BOTOES DE RESPOSTA RAPIDA DO PASSAGEIRO -->
                       <div style="background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px;">
                         <div style="font-size: 0.73rem; font-weight: 700; color: #93c5fd; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
@@ -2645,28 +2865,7 @@
                         </div>
                       </div>
 
-                      <!-- ALERTA AUTOMÁTICO DE EMBARQUE A CADA 4 MINUTOS -->
-                      <div style="background: rgba(16, 185, 129, 0.12); border: 1.5px solid rgba(16, 185, 129, 0.4); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                          <div style="width: 10px; height: 10px; border-radius: 50%; background: #10b981; box-shadow: 0 0 10px #10b981; flex-shrink: 0;"></div>
-                          <div>
-                            <div style="font-size: 0.78rem; font-weight: 800; color: #6ee7b7; display: flex; align-items: center; gap: 5px;">
-                              ${uiIcon('bell', 13, '#10b981')} Monitor de Embarque Ativo (a cada 1 min)
-                            </div>
-                            <div style="font-size: 0.72rem; color: #cbd5e1; margin-top: 2px;">
-                              Fique no ponto e atento: avisos automáticos são enviados a cada 1 minuto!
-                            </div>
-                          </div>
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: auto;">
-                          <span id="countdown-lembrete-embarque" style="font-size: 0.72rem; font-weight: 800; color: #fde68a; background: rgba(245, 158, 11, 0.2); padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(245, 158, 11, 0.35);">
-                            Próximo aviso em 01:00
-                          </span>
-                          <button type="button" class="btn btn-outline btn-sm" style="padding: 3px 8px; font-size: 0.7rem; border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7;" onclick="dispararLembreteEmbarqueAgora()">
-                            ${uiIcon('bell', 12)} Lembrar Agora
-                          </button>
-                        </div>
-                      </div>
+
 
                       <!-- Ações da Reserva -->
                       <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px;">
