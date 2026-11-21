@@ -59,7 +59,75 @@
       width: 100%;
       max-width: 460px;
       margin: 0 auto;
-      padding-bottom: 40px;
+      padding-bottom: 85px; /* espaço para o menu inferior estilo aplicativo */
+    }
+
+    /* BARRA DE NAVEGAÇÃO INFERIOR FIXA (ESTILO APLICATIVO NATIVO) */
+    .bottom-nav-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 66px;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      z-index: 990;
+      box-shadow: 0 -4px 25px rgba(0, 0, 0, 0.5);
+      padding: 0 6px calc(env(safe-area-inset-bottom, 0px) + 2px) 6px;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    .bottom-nav-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: #94a3b8;
+      font-size: 0.68rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      padding: 6px 3px;
+      border-radius: 12px;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      text-decoration: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .bottom-nav-item:active {
+      transform: scale(0.92);
+    }
+
+    .bottom-nav-item.active {
+      color: #10b981;
+    }
+
+    .bottom-nav-item.active-admin {
+      color: #f59e0b;
+    }
+
+    .bottom-nav-item.active-passenger {
+      color: #60a5fa;
+    }
+
+    .bottom-nav-indicator {
+      width: 18px;
+      height: 3px;
+      border-radius: 2px;
+      background: currentColor;
+      position: absolute;
+      bottom: 2px;
     }
 
     /* Cabeçalho da Comunidade */
@@ -640,6 +708,9 @@
       <!-- O formulário ativo é renderizado dinamicamente aqui -->
     </div>
   </div>
+
+  <!-- BARRA DE NAVEGAÇÃO INFERIOR FIXA (ESTILO APLICATIVO NATIVO) -->
+  <nav class="bottom-nav-bar" id="bottom-nav-bar" style="display: none;"></nav>
 
   <!-- Toast de Notificações -->
   <div class="toast-box" id="toast-message"></div>
@@ -2393,6 +2464,173 @@
     // ==========================================
 
     // ==========================================
+    // 9.7.9 MENU INFERIOR FIXO ESTILO APLICATIVO (BOTTOM NAVIGATION BAR)
+    // ==========================================
+    function clicarBottomTab(tab) {
+      const u = state.currentUser;
+      if (!u) return;
+      tocarSom('notificacao');
+
+      if (tab === 'adm') {
+        alternarParaPainelAdm();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (tab === 'motorista') {
+        state.modoAdmAtivo = false;
+        alternarPapelUsuario('motorista');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (tab === 'passageiro') {
+        state.modoAdmAtivo = false;
+        alternarPapelUsuario('passageiro');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (tab === 'inicio') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (tab === 'passageiros') {
+        const el = document.querySelector('h3');
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+      if (tab === 'ponto') {
+        const el = document.getElementById('pass-endereco') || document.querySelector('.form-group');
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+      if (tab === 'alternar') {
+        const novo = u.papelPadrao === 'motorista' ? 'passageiro' : 'motorista';
+        alternarPapelUsuario(novo);
+        return;
+      }
+      if (tab === 'chat') {
+        if (u.papelPadrao === 'passageiro') {
+          const res = (state.minhasSolicitacoes || []).find(s => s.status === 'aceita' || s.status === 'pendente');
+          if (res) {
+            abrirChatCom(res.motoristaId, res.motoristaNome, '', 'motorista');
+            return;
+          }
+        } else {
+          const aceitas = (state.minhasSolicitacoes || []).filter(s => s.status === 'aceita');
+          if (aceitas.length > 0) {
+            abrirChatCom(aceitas[0].passageiroId, aceitas[0].passageiroNome, '', 'passageiro');
+            return;
+          }
+        }
+        showToast('💬 Abra o chat clicando no botão Chat de qualquer motorista ou passageiro abaixo!');
+        return;
+      }
+      if (tab === 'sair') {
+        deslogar();
+        return;
+      }
+    }
+
+    function renderBottomNavBar() {
+      const nav = document.getElementById('bottom-nav-bar');
+      if (!nav) return;
+      const u = state.currentUser;
+      if (!u) {
+        nav.style.display = 'none';
+        const wrap = document.querySelector('.app-wrapper');
+        if (wrap) wrap.style.paddingBottom = '40px';
+        return;
+      }
+
+      nav.style.display = 'flex';
+      const wrap = document.querySelector('.app-wrapper');
+      if (wrap) wrap.style.paddingBottom = '85px';
+
+      const isAdmin = u.isAdmin === true || u.papelPadrao === 'admin' || (u.whatsapp && u.whatsapp.endsWith('88341735'));
+      const isMotorista = u.papelPadrao === 'motorista';
+      const isAdmAtivo = state.modoAdmAtivo;
+
+      let tabsHtml = '';
+
+      if (isAdmin) {
+        tabsHtml = `
+          <button type="button" class="bottom-nav-item ${isAdmAtivo ? 'active-admin' : ''}" onclick="clicarBottomTab('adm')">
+            ${uiIcon('shield', 22, isAdmAtivo ? '#f59e0b' : '#94a3b8')}
+            <span>Painel ADM</span>
+            ${isAdmAtivo ? '<div class="bottom-nav-indicator"></div>' : ''}
+          </button>
+          <button type="button" class="bottom-nav-item ${!isAdmAtivo && isMotorista ? 'active' : ''}" onclick="clicarBottomTab('motorista')">
+            ${uiIcon('car', 22, !isAdmAtivo && isMotorista ? '#10b981' : '#94a3b8')}
+            <span>Modo Carro</span>
+            ${!isAdmAtivo && isMotorista ? '<div class="bottom-nav-indicator"></div>' : ''}
+          </button>
+          <button type="button" class="bottom-nav-item ${!isAdmAtivo && !isMotorista ? 'active-passenger' : ''}" onclick="clicarBottomTab('passageiro')">
+            ${uiIcon('users', 22, !isAdmAtivo && !isMotorista ? '#60a5fa' : '#94a3b8')}
+            <span>Passageiro</span>
+            ${!isAdmAtivo && !isMotorista ? '<div class="bottom-nav-indicator"></div>' : ''}
+          </button>
+          <button type="button" class="bottom-nav-item" onclick="clicarBottomTab('chat')">
+            ${uiIcon('chat', 22, '#94a3b8')}
+            <span>Mensagens</span>
+          </button>
+          <button type="button" class="bottom-nav-item" onclick="clicarBottomTab('sair')">
+            ${uiIcon('key', 20, '#f87171')}
+            <span style="color:#f87171;">Sair</span>
+          </button>
+        `;
+      } else if (isMotorista) {
+        tabsHtml = `
+          <button type="button" class="bottom-nav-item active" onclick="clicarBottomTab('inicio')">
+            ${uiIcon('car', 22, '#10b981')}
+            <span>Meu Carro</span>
+            <div class="bottom-nav-indicator"></div>
+          </button>
+          <button type="button" class="bottom-nav-item" onclick="clicarBottomTab('passageiros')">
+            ${uiIcon('users', 22, '#94a3b8')}
+            <span>Passageiros</span>
+          </button>
+          <button type="button" class="bottom-nav-item" onclick="clicarBottomTab('chat')">
+            ${uiIcon('chat', 22, '#94a3b8')}
+            <span>Mensagens</span>
+          </button>
+          <button type="button" class="bottom-nav-item" onclick="clicarBottomTab('alternar')">
+            ${uiIcon('refresh', 20, '#60a5fa')}
+            <span>Virar Passag.</span>
+          </button>
+          <button type="button" class="bottom-nav-item" onclick="clicarBottomTab('sair')">
+            ${uiIcon('key', 20, '#94a3b8')}
+            <span>Sair</span>
+          </button>
+        `;
+      } else {
+        tabsHtml = `
+          <button type="button" class="bottom-nav-item active-passenger" onclick="clicarBottomTab('inicio')">
+            ${uiIcon('car', 22, '#60a5fa')}
+            <span>Caronas</span>
+            <div class="bottom-nav-indicator"></div>
+          </button>
+          <button type="button" class="bottom-nav-item" onclick="clicarBottomTab('ponto')">
+            ${uiIcon('map-pin', 22, '#94a3b8')}
+            <span>Meu Ponto</span>
+          </button>
+          <button type="button" class="bottom-nav-item" onclick="clicarBottomTab('chat')">
+            ${uiIcon('chat', 22, '#94a3b8')}
+            <span>Mensagens</span>
+          </button>
+          <button type="button" class="bottom-nav-item" onclick="clicarBottomTab('alternar')">
+            ${uiIcon('refresh', 20, '#10b981')}
+            <span>Virar Motor.</span>
+          </button>
+          <button type="button" class="bottom-nav-item" onclick="clicarBottomTab('sair')">
+            ${uiIcon('key', 20, '#94a3b8')}
+            <span>Sair</span>
+          </button>
+        `;
+      }
+
+      nav.innerHTML = tabsHtml;
+    }
+
+    // ==========================================
     // 9.8 FUNÇÕES DO PAINEL ADMINISTRATIVO (ADMIN RAFAEL)
     // ==========================================
     function preencherLoginAdmin() {
@@ -2833,6 +3071,7 @@
     function renderAuthContent() {
       const c = document.getElementById('auth-content');
       if (!c) return;
+      renderBottomNavBar();
 
       // Se o usuário já estiver conectado, exibe o cartão do perfil logado
       if (state.currentUser) {
