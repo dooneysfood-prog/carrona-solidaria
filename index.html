@@ -1443,6 +1443,13 @@
       }
 
       const chatId = gerarChatId(state.currentUser.id, outroId);
+
+      // Se a janela de mensagem já está aberta com esta pessoa, apenas atualiza mensagens sem perder foco
+      if (state.chatAtivo && state.chatAtivo.chatId === chatId) {
+        renderChatMensagensApenas();
+        return;
+      }
+
       state.chatAtivo = {
         chatId,
         outroId,
@@ -2016,9 +2023,11 @@
       }
 
       tocarSom('notificacao');
-      showToast(`🔔 Fica no ponto, estou chegando! (Carro de ${mNome})`, false, () => {
-        if (mId) abrirChatCom(mId, mNome, '', 'motorista');
-      });
+      showToast(`🔔 Fica no ponto, estou chegando! (Carro de ${mNome})`);
+      // Abre a janela de mensagem automaticamente para o passageiro!
+      if (mId) {
+        abrirChatCom(mId, mNome, '', 'motorista');
+      }
 
       if (state.chatAtivo) {
         renderChatMensagensApenas();
@@ -2029,9 +2038,17 @@
       if (!db || !state.currentUser) return;
       if (chatGlobalListenerUnsub) chatGlobalListenerUnsub();
 
+      let isPrimeiraCargaChat = true;
+
       chatGlobalListenerUnsub = db.collection('chat_mensagens')
         .where('destinatarioId', '==', state.currentUser.id)
         .onSnapshot((snapshot) => {
+          if (isPrimeiraCargaChat) {
+            snapshot.forEach(doc => seenChatDocIds.add(doc.id));
+            isPrimeiraCargaChat = false;
+            return;
+          }
+
           snapshot.docChanges().forEach((change) => {
             if (change.type === 'added') {
               const msg = change.doc.data();
@@ -2040,15 +2057,13 @@
               if (seenChatDocIds.has(docId)) return;
               seenChatDocIds.add(docId);
 
-              const diffMs = Date.now() - new Date(msg.timestamp || 0).getTime();
-              if (diffMs < 60000) {
-                tocarSom('notificacao');
-                // Abre a janela de mensagem automaticamente tanto para motorista quanto para passageiro!
+              tocarSom('notificacao');
+              // Abre a janela de mensagem automaticamente tanto para passageiro quanto para motorista!
+              abrirChatCom(msg.remetenteId, msg.remetenteNome, msg.remetenteFoto, msg.remetentePapel);
+
+              showToast(`💬 Mensagem de ${msg.remetenteNome}: ${msg.texto.substring(0, 45)}${msg.texto.length > 45 ? '...' : ''}`, false, () => {
                 abrirChatCom(msg.remetenteId, msg.remetenteNome, msg.remetenteFoto, msg.remetentePapel);
-                showToast(`💬 Mensagem de ${msg.remetenteNome}: ${msg.texto.substring(0, 35)}${msg.texto.length > 35 ? '...' : ''}`, false, () => {
-                  abrirChatCom(msg.remetenteId, msg.remetenteNome, msg.remetenteFoto, msg.remetentePapel);
-                });
-              }
+              });
             }
           });
         }, (err) => console.warn('Erro ao escutar mensagens globais:', err));
@@ -2139,8 +2154,8 @@
 
           setupLembreteEmbarque4Minutos();
           snapshot.docChanges().forEach(change => {
+            const data = change.doc.data();
             if (change.type === 'added') {
-              const data = change.doc.data();
               const diffMs = Date.now() - new Date(data.criadoEm || 0).getTime();
               if (diffMs < 45000) {
                 tocarSom('notificacao');
@@ -2153,10 +2168,20 @@
                     abrirChatCom(data.passageiroId, data.passageiroNome, '', 'passageiro');
                   }, 400);
                 } else {
-                  showToast(`🔔 Notificação de carona atualizada!`, false, () => {
+                  showToast(`🔔 Carona solicitada para ${data.motoristaNome}! Abrindo mensagem...`);
+                  setTimeout(() => {
                     abrirChatCom(data.motoristaId, data.motoristaNome, '', 'motorista');
-                  });
+                  }, 400);
                 }
+              }
+            } else if (change.type === 'modified') {
+              // Notifica o passageiro em tempo real quando o motorista confirma e aceita a carona!
+              if (!isMotorista && data.status === 'aceita') {
+                tocarSom('sucesso');
+                showToast(`🎉 Sua carona foi confirmada por ${data.motoristaNome}! Abrindo mensagem...`);
+                setTimeout(() => {
+                  abrirChatCom(data.motoristaId, data.motoristaNome, '', 'motorista');
+                }, 400);
               }
             }
           });
