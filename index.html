@@ -1465,6 +1465,12 @@
       if (!state.currentUser) return;
       const u = state.currentUser;
 
+      const motoristaDoc = (state.allUsers || []).find(m => m.id === motoristaId);
+      if (motoristaDoc && motoristaDoc.precisaCaronaHoje) {
+        showToast('Este motorista pausou as caronas para hoje.', true);
+        return;
+      }
+
       try {
         await db.collection('solicitacoes_carona').add({
           motoristaId,
@@ -1818,7 +1824,7 @@
                         <p style="font-size: 0.74rem; color: #cbd5e1; margin-top: 4px; line-height: 1.35;">
                           ${disponivel 
                             ? 'Seu carro está visível para os passageiros da comunidade que precisam de carona.' 
-                            : 'Você está marcado como indisponível para dar carona hoje.'}
+                            : 'Você está marcado como indisponível para dar carona hoje para passageiros.'}
                         </p>
                       </div>
                     </div>
@@ -2148,20 +2154,23 @@
 
                   return motoristas.map(m => {
                     const isSameBairro = m.bairro === u.bairro;
+                    const isPausado = m.precisaCaronaHoje === true;
                     return `
-                      <div class="driver-card">
+                      <div class="driver-card" style="${isPausado ? 'border-color: rgba(245, 158, 11, 0.4); opacity: 0.95;' : ''}">
                         <div class="driver-header">
                           ${m.fotoUrl ? `
                             <img src="${m.fotoUrl}" class="driver-avatar" alt="${m.nome}" />
                           ` : `
                             <div class="driver-avatar">
-                              ${uiIcon('car', 24, '#10b981')}
+                              ${uiIcon('car', 24, isPausado ? '#f59e0b' : '#10b981')}
                             </div>
                           `}
                           <div style="flex: 1; min-width: 0;">
                             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
                               <div class="driver-name">${m.nome}</div>
-                              <span style="font-size: 0.68rem; color: #6ee7b7; font-weight: 700; background: rgba(16, 185, 129, 0.15); padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(16, 185, 129, 0.25);">Motorista Voluntário</span>
+                              <span style="font-size: 0.68rem; color: ${isPausado ? '#fcd34d' : '#6ee7b7'}; font-weight: 700; background: ${isPausado ? 'rgba(245, 158, 11, 0.15)' : 'rgba(16, 185, 129, 0.15)'}; padding: 2px 7px; border-radius: 6px; border: 1px solid ${isPausado ? 'rgba(245, 158, 11, 0.3)' : 'rgba(16, 185, 129, 0.25)'};">
+                                ${isPausado ? 'Caronas Pausadas' : 'Motorista Voluntário'}
+                              </span>
                             </div>
                             <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 3px;">
                               <span style="font-size: 0.75rem; color: #94a3b8;">${m.bairro || 'São Lourenço'}</span>
@@ -2171,6 +2180,16 @@
                             </div>
                           </div>
                         </div>
+
+                        ${isPausado ? `
+                          <!-- AVISO DE CARONAS PAUSADAS PARA OS PASSAGEIROS -->
+                          <div style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 0.76rem; color: #fde68a;">
+                            <div style="font-weight: 800; display: flex; align-items: center; gap: 6px; margin-bottom: 3px;">
+                              ${uiIcon('clock', 14, '#f59e0b')} Caronas Pausadas para Hoje
+                            </div>
+                            <span style="color: #cbd5e1;">Você está marcado como indisponível para dar carona hoje. para passageiros</span>
+                          </div>
+                        ` : ''}
 
                         <!-- Detalhes do Carro -->
                         <div class="car-info-grid">
@@ -2190,9 +2209,15 @@
 
                         <!-- Ações Rápidas: Pedir Carona e Chat Mensagem -->
                         <div class="btn-action-group">
-                          <button class="btn btn-primary btn-sm" onclick="pedirCaronaParaMotorista('${m.id}', '${m.nome.replace(/'/g, "\\'")}', '${(m.fotoUrl || '').replace(/'/g, "\\'")}')">
-                            ${uiIcon('bell', 15)} <span>Pedir Carona</span>
-                          </button>
+                          ${isPausado ? `
+                            <button class="btn btn-outline btn-sm" disabled style="opacity: 0.65; cursor: not-allowed; border-color: rgba(245, 158, 11, 0.4); color: #fde68a;">
+                              ${uiIcon('clock', 14)} <span>Caronas Pausadas</span>
+                            </button>
+                          ` : `
+                            <button class="btn btn-primary btn-sm" onclick="pedirCaronaParaMotorista('${m.id}', '${m.nome.replace(/'/g, "\\'")}', '${(m.fotoUrl || '').replace(/'/g, "\\'")}')">
+                              ${uiIcon('bell', 15)} <span>Pedir Carona</span>
+                            </button>
+                          `}
                           <button class="btn btn-chat btn-sm" onclick="abrirChatCom('${m.id}', '${m.nome.replace(/'/g, "\\'")}', '${(m.fotoUrl || '').replace(/'/g, "\\'")}', 'motorista')">
                             ${uiIcon('chat', 15)} <span>Chat Mensagem</span>
                           </button>
