@@ -946,18 +946,20 @@
     // 7. TOAST DE AVISO
     // ==========================================
     let toastTimeout = null;
-    function showToast(text, isError = false) {
+    function showToast(text, isError = false, onClickHandler = null) {
       const t = document.getElementById('toast-message');
       if (!t) return;
       t.style.display = 'flex';
-      t.style.borderColor = isError ? 'rgba(239, 68, 68, 0.5)' : 'rgba(16, 185, 129, 0.5)';
-      t.style.color = isError ? '#fca5a5' : '#6ee7b7';
-      t.innerHTML = `${isError ? uiIcon('alert', 18, '#ef4444') : uiIcon('check-circle', 18, '#10b981')} <span>${text}</span>`;
+      t.style.cursor = onClickHandler ? 'pointer' : 'default';
+      t.onclick = onClickHandler ? () => { onClickHandler(); t.style.display = 'none'; } : null;
+      t.style.borderColor = isError ? 'rgba(239, 68, 68, 0.5)' : 'rgba(59, 130, 246, 0.5)';
+      t.style.color = isError ? '#fca5a5' : '#93c5fd';
+      t.innerHTML = `${isError ? uiIcon('alert', 18, '#ef4444') : uiIcon('chat', 18, '#60a5fa')} <span>${text}</span>`;
       
       if (toastTimeout) clearTimeout(toastTimeout);
       toastTimeout = setTimeout(() => {
         t.style.display = 'none';
-      }, 4000);
+      }, 5000);
     }
 
     // ==========================================
@@ -1448,11 +1450,11 @@
               const diffMs = Date.now() - new Date(msg.timestamp || 0).getTime();
               if (diffMs < 60000) {
                 tocarSom('notificacao');
-                if (state.chatAtivo && state.chatAtivo.outroId === msg.remetenteId) {
-                  // Chat já aberto
-                } else {
-                  showToast(`💬 ${msg.remetenteNome}: ${msg.texto.substring(0, 35)}${msg.texto.length > 35 ? '...' : ''}`);
-                }
+                // Abre a janela de mensagem automaticamente tanto para motorista quanto para passageiro!
+                abrirChatCom(msg.remetenteId, msg.remetenteNome, msg.remetenteFoto, msg.remetentePapel);
+                showToast(`💬 Mensagem de ${msg.remetenteNome}: ${msg.texto.substring(0, 35)}${msg.texto.length > 35 ? '...' : ''}`, false, () => {
+                  abrirChatCom(msg.remetenteId, msg.remetenteNome, msg.remetenteFoto, msg.remetentePapel);
+                });
               }
             }
           });
@@ -1496,10 +1498,11 @@
         });
 
         tocarSom('sucesso');
-        showToast(`✓ Pedido de carona enviado para ${motoristaNome}!`);
+        showToast(`✓ Pedido de carona enviado para ${motoristaNome}! Abrindo mensagem...`);
+        // Abre imediatamente a janela de mensagem para o passageiro
         setTimeout(() => {
           abrirChatCom(motoristaId, motoristaNome, motoristaFoto, 'motorista');
-        }, 500);
+        }, 300);
       } catch (err) {
         console.error('Erro ao pedir carona:', err);
         showToast('Erro ao enviar pedido: ' + err.message, true);
@@ -1531,9 +1534,17 @@
               if (diffMs < 45000) {
                 tocarSom('notificacao');
                 if (isMotorista) {
-                  showToast(`🔔 ${data.passageiroNome} pediu carona no bairro ${data.passageiroBairro}!`);
+                  showToast(`🔔 ${data.passageiroNome} pediu carona no bairro ${data.passageiroBairro}!`, false, () => {
+                    abrirChatCom(data.passageiroId, data.passageiroNome, '', 'passageiro');
+                  });
+                  // Abre a janela de mensagem para o motorista ver o pedido e conversar!
+                  setTimeout(() => {
+                    abrirChatCom(data.passageiroId, data.passageiroNome, '', 'passageiro');
+                  }, 400);
                 } else {
-                  showToast(`🔔 Notificação de carona atualizada!`);
+                  showToast(`🔔 Notificação de carona atualizada!`, false, () => {
+                    abrirChatCom(data.motoristaId, data.motoristaNome, '', 'motorista');
+                  });
                 }
               }
             }
@@ -1576,7 +1587,11 @@
         });
 
         tocarSom('sucesso');
-        showToast(`✓ Carona aceita para ${passageiroNome}!`);
+        showToast(`✓ Carona aceita para ${passageiroNome}! Abrindo mensagem...`);
+        // Abre imediatamente a janela de mensagem para o motorista conversar com o passageiro
+        setTimeout(() => {
+          abrirChatCom(passageiroId, passageiroNome, passageiroFoto, 'passageiro');
+        }, 300);
         renderAuthContent();
       } catch (err) {
         console.error('Erro ao aceitar carona:', err);
