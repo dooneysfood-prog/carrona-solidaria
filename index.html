@@ -494,15 +494,117 @@
       border-radius: 10px;
     }
 
-    .btn-whatsapp {
-      background: #25d366;
-      color: #0b2e13;
+    .btn-chat {
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+      color: #ffffff;
       font-weight: 800;
       border: none;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
     }
 
-    .btn-whatsapp:hover {
-      background: #20ba5a;
+    .btn-chat:hover {
+      background: linear-gradient(135deg, #1d4ed8, #2563eb);
+    }
+
+    /* MODAL DO CHAT EM TEMPO REAL */
+    .chat-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      background: rgba(3, 7, 18, 0.82);
+      backdrop-filter: blur(8px);
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      animation: fadeIn 0.2s ease-out;
+    }
+
+    .chat-modal {
+      width: 100%;
+      max-width: 480px;
+      height: 85vh;
+      max-height: 680px;
+      background: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 24px 24px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 -12px 45px rgba(0, 0, 0, 0.75);
+      animation: slideUpModal 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes slideUpModal {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .chat-header {
+      padding: 14px 18px;
+      background: #1e293b;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .chat-body {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #070d19;
+    }
+
+    .chat-bubble {
+      max-width: 82%;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      line-height: 1.45;
+      word-break: break-word;
+      position: relative;
+    }
+
+    .chat-bubble-me {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #ffffff;
+      border-radius: 18px 18px 4px 18px;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+    }
+
+    .chat-bubble-other {
+      align-self: flex-start;
+      background: #1e293b;
+      color: #f1f5f9;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px 18px 18px 4px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+
+    .chat-footer {
+      padding: 12px 14px;
+      background: #1e293b;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+    }
+
+    .chat-input {
+      flex: 1;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 0.9rem;
+      color: #f8fafc;
+      outline: none;
+    }
+
+    .chat-input:focus {
+      border-color: #3b82f6;
     }
   </style>
 </head>
@@ -541,6 +643,9 @@
 
   <!-- Toast de Notificações -->
   <div class="toast-box" id="toast-message"></div>
+
+  <!-- Container do Chat em Tempo Real -->
+  <div id="chat-modal-container"></div>
 
   <script>
     // ==========================================
@@ -595,6 +700,12 @@
           return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>`;
         case 'sparkles':
           return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>`;
+        case 'chat':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`;
+        case 'send':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`;
+        case 'x':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
         default:
           return '';
       }
@@ -690,7 +801,9 @@
       cadastroRole: 'motorista', // 'motorista' | 'passageiro'
       uploadedPhotoBase64: '',
       currentUser: JSON.parse(localStorage.getItem('sl_current_user') || 'null'),
-      allUsers: []
+      allUsers: [],
+      chatAtivo: null, // { chatId, outroId, outroNome, outroFoto, outroPapel }
+      chatMensagens: []
     };
 
     function setupUsuariosListener() {
@@ -898,6 +1011,7 @@
         state.currentUser = userFound;
         localStorage.setItem('sl_current_user', JSON.stringify(userFound));
         setupSolicitacoesListener();
+        setupChatGlobalListener();
         tocarSom('sucesso');
         showToast(`Bem-vindo(a), ${userFound.nome.split(' ')[0]}!`);
         renderAuthContent();
@@ -1002,6 +1116,7 @@
         state.currentUser = usuarioLogado;
         localStorage.setItem('sl_current_user', JSON.stringify(usuarioLogado));
         setupSolicitacoesListener();
+        setupChatGlobalListener();
         tocarSom('sucesso');
         
         showToast('Cadastro realizado com sucesso!');
@@ -1021,7 +1136,18 @@
         solicitacoesUnsubscribe();
         solicitacoesUnsubscribe = null;
       }
+      if (chatListenerUnsub) {
+        chatListenerUnsub();
+        chatListenerUnsub = null;
+      }
+      if (chatGlobalListenerUnsub) {
+        chatGlobalListenerUnsub();
+        chatGlobalListenerUnsub = null;
+      }
       state.currentUser = null;
+      state.chatAtivo = null;
+      state.chatMensagens = [];
+      renderChatModal();
       localStorage.removeItem('sl_current_user');
       switchAuthTab('login');
       showToast('Você saiu da sua conta.');
@@ -1093,24 +1219,246 @@
       }
     }
 
-    function abrirWhatsAppMotorista(zap, nome) {
-      if (!zap) {
-        showToast('WhatsApp do motorista não informado!', true);
-        return;
-      }
-      const u = state.currentUser || {};
-      const acompTexto = u.nomesAcompanhantes ? ` (${u.nomesAcompanhantes})` : '';
-      const texto = 
-        `Olá ${nome}! Sou ${u.nome || 'Passageiro'}, membro da Comunidade São João Paulo II (Javé Nissi).\n` +
-        `Estou no bairro ${u.bairro || 'São Lourenço'} (${u.enderecoCompleto || 'ponto'})\n` +
-        `Somos ${u.qtdPessoas || 1} pessoa(s)${acompTexto}.\n` +
-        `Você ainda tem vaga de carona para o encontro hoje?`;
-      
-      const zapLimpo = zap.replace(/\D/g, '');
-      window.open(`https://wa.me/55${zapLimpo}?text=${encodeURIComponent(texto)}`, '_blank');
+    // ==========================================
+    // 9.6 SISTEMA DE CHAT INTERNO EM TEMPO REAL
+    // ==========================================
+    let chatListenerUnsub = null;
+    let chatGlobalListenerUnsub = null;
+    let seenChatDocIds = new Set();
+
+    function gerarChatId(id1, id2) {
+      return [String(id1), String(id2)].sort().join('__');
     }
 
-    async function pedirCaronaParaMotorista(motoristaId, motoristaNome, motoristaZap) {
+    function abrirChatCom(outroId, outroNome, outroFoto, outroPapel) {
+      if (!state.currentUser) {
+        showToast('Faça login para conversar no chat!', true);
+        return;
+      }
+      if (state.currentUser.id === outroId) {
+        showToast('Você já está na sua própria conta!', true);
+        return;
+      }
+
+      const chatId = gerarChatId(state.currentUser.id, outroId);
+      state.chatAtivo = {
+        chatId,
+        outroId,
+        outroNome: outroNome || 'Participante',
+        outroFoto: outroFoto || '',
+        outroPapel: outroPapel || 'participante'
+      };
+      state.chatMensagens = [];
+      renderChatModal();
+
+      if (chatListenerUnsub) {
+        chatListenerUnsub();
+        chatListenerUnsub = null;
+      }
+
+      if (db) {
+        chatListenerUnsub = db.collection('chat_mensagens')
+          .where('chatId', '==', chatId)
+          .onSnapshot((snapshot) => {
+            const msgs = [];
+            const docIds = new Set();
+            snapshot.forEach(doc => {
+              docIds.add(doc.id);
+              seenChatDocIds.add(doc.id);
+              msgs.push({ id: doc.id, ...doc.data() });
+            });
+
+            // Preserva mensagens otimistas
+            state.chatMensagens.forEach(m => {
+              if (m.id && m.id.startsWith('temp_') && !docIds.has(m.id)) {
+                const jaTem = msgs.some(real => real.remetenteId === m.remetenteId && real.texto === m.texto && Math.abs(new Date(real.timestamp) - new Date(m.timestamp)) < 2500);
+                if (!jaTem) msgs.push(m);
+              }
+            });
+
+            msgs.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+            state.chatMensagens = msgs;
+            renderChatMensagensApenas();
+          }, (err) => console.error('Erro ao escutar chat:', err));
+      }
+    }
+
+    function fecharChat() {
+      if (chatListenerUnsub) {
+        chatListenerUnsub();
+        chatListenerUnsub = null;
+      }
+      state.chatAtivo = null;
+      state.chatMensagens = [];
+      renderChatModal();
+    }
+
+    async function enviarMensagemChat(e) {
+      e.preventDefault();
+      if (!state.chatAtivo || !state.currentUser) return;
+      const input = document.getElementById('chatInputText');
+      if (!input) return;
+      const texto = input.value.trim();
+      if (!texto) return;
+
+      const meuId = state.currentUser.id;
+      const meuNome = state.currentUser.nome;
+      const meuFoto = state.currentUser.fotoUrl || '';
+      const meuPapel = state.currentUser.papelPadrao || 'participante';
+
+      const timestamp = new Date().toISOString();
+      const tempId = 'temp_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
+
+      const novaMsg = {
+        chatId: state.chatAtivo.chatId,
+        remetenteId: meuId,
+        remetenteNome: meuNome,
+        remetenteFoto: meuFoto,
+        remetentePapel: meuPapel,
+        destinatarioId: state.chatAtivo.outroId,
+        destinatarioNome: state.chatAtivo.outroNome,
+        texto,
+        timestamp
+      };
+
+      input.value = '';
+      input.focus();
+
+      state.chatMensagens.push({ id: tempId, ...novaMsg });
+      seenChatDocIds.add(tempId);
+      renderChatMensagensApenas();
+      tocarSom('sucesso');
+
+      try {
+        await db.collection('chat_mensagens').add(novaMsg);
+      } catch (err) {
+        console.error('Erro ao enviar mensagem:', err);
+        showToast('Erro ao enviar mensagem: ' + err.message, true);
+      }
+    }
+
+    function renderChatMensagensApenas() {
+      const container = document.getElementById('chat-messages-body');
+      if (!container || !state.chatAtivo) return;
+
+      if (state.chatMensagens.length === 0) {
+        container.innerHTML = `
+          <div style="text-align: center; margin: auto; color: #64748b; font-size: 0.82rem; padding: 20px;">
+            <div style="margin-bottom: 8px;">${uiIcon('chat', 32, '#475569')}</div>
+            <strong style="color: #cbd5e1;">Conversa com ${state.chatAtivo.outroNome}</strong>
+            <p style="margin-top: 4px; font-size: 0.74rem;">Envie uma mensagem em tempo real para combinar ponto e horário da carona.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = state.chatMensagens.map(m => {
+        const isMe = m.remetenteId === (state.currentUser ? state.currentUser.id : '');
+        const hora = m.timestamp ? new Date(m.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+        return `
+          <div class="chat-bubble ${isMe ? 'chat-bubble-me' : 'chat-bubble-other'}">
+            <div>${m.texto}</div>
+            <div style="font-size: 0.65rem; opacity: 0.75; text-align: ${isMe ? 'right' : 'left'}; margin-top: 4px;">
+              ${hora} ${isMe ? '✓' : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function renderChatModal() {
+      const modalCont = document.getElementById('chat-modal-container');
+      if (!modalCont) return;
+
+      if (!state.chatAtivo) {
+        modalCont.innerHTML = '';
+        return;
+      }
+
+      const c = state.chatAtivo;
+      const isMotorista = c.outroPapel === 'motorista';
+
+      modalCont.innerHTML = `
+        <div class="chat-overlay" id="chatOverlay" onclick="if(event.target === this) fecharChat()">
+          <div class="chat-modal">
+            <div class="chat-header">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                ${c.outroFoto ? `
+                  <img src="${c.outroFoto}" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid ${isMotorista ? '#10b981' : '#3b82f6'};" />
+                ` : `
+                  <div style="width: 40px; height: 40px; border-radius: 50%; background: #1e293b; display: flex; align-items: center; justify-content: center; border: 2px solid ${isMotorista ? '#10b981' : '#3b82f6'}; color: ${isMotorista ? '#10b981' : '#3b82f6'};">
+                    ${isMotorista ? uiIcon('car', 20) : uiIcon('user', 20)}
+                  </div>
+                `}
+                <div>
+                  <div style="font-size: 0.94rem; font-weight: 800; color: #f8fafc; line-height: 1.2;">${c.outroNome}</div>
+                  <div style="display: flex; align-items: center; gap: 5px; font-size: 0.7rem; color: ${isMotorista ? '#6ee7b7' : '#93c5fd'}; margin-top: 2px;">
+                    <span>${isMotorista ? '🚗 Motorista Voluntário' : '🙋 Passageiro da Comunidade'}</span>
+                    <span>•</span>
+                    <span style="color: #10b981; font-weight: 700;">Online</span>
+                  </div>
+                </div>
+              </div>
+              <button onclick="fecharChat()" style="background: rgba(255,255,255,0.08); border: none; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #94a3b8; cursor: pointer; transition: background 0.2s;">
+                ${uiIcon('x', 18)}
+              </button>
+            </div>
+
+            <div class="chat-body" id="chat-messages-body">
+              <!-- Mensagens renderizadas dinamicamente -->
+            </div>
+
+            <form class="chat-footer" onsubmit="enviarMensagemChat(event)">
+              <div style="display: flex; gap: 8px; align-items: center; width: 100%;">
+                <input type="text" id="chatInputText" class="chat-input" placeholder="Digite uma mensagem..." autocomplete="off" required />
+                <button type="submit" class="btn btn-primary" style="width: 44px; height: 44px; padding: 0; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;">
+                  ${uiIcon('send', 18)}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+
+      renderChatMensagensApenas();
+      setTimeout(() => {
+        const inp = document.getElementById('chatInputText');
+        if (inp) inp.focus();
+      }, 100);
+    }
+
+    function setupChatGlobalListener() {
+      if (!db || !state.currentUser) return;
+      if (chatGlobalListenerUnsub) chatGlobalListenerUnsub();
+
+      chatGlobalListenerUnsub = db.collection('chat_mensagens')
+        .where('destinatarioId', '==', state.currentUser.id)
+        .onSnapshot((snapshot) => {
+          snapshot.docChanges().forEach((change) => {
+            if (change.type === 'added') {
+              const msg = change.doc.data();
+              const docId = change.doc.id;
+
+              if (seenChatDocIds.has(docId)) return;
+              seenChatDocIds.add(docId);
+
+              const diffMs = Date.now() - new Date(msg.timestamp || 0).getTime();
+              if (diffMs < 60000) {
+                tocarSom('notificacao');
+                if (state.chatAtivo && state.chatAtivo.outroId === msg.remetenteId) {
+                  // Chat já aberto
+                } else {
+                  showToast(`💬 ${msg.remetenteNome}: ${msg.texto.substring(0, 35)}${msg.texto.length > 35 ? '...' : ''}`);
+                }
+              }
+            }
+          });
+        }, (err) => console.warn('Erro ao escutar mensagens globais:', err));
+    }
+
+    async function pedirCaronaParaMotorista(motoristaId, motoristaNome, motoristaFoto) {
       if (!state.currentUser) return;
       const u = state.currentUser;
 
@@ -1129,11 +1477,28 @@
           criadoEm: new Date().toISOString()
         });
 
+        // Envia mensagem direta no Chat da carona
+        const chatId = gerarChatId(u.id, motoristaId);
+        const acompTexto = u.nomesAcompanhantes ? ` (${u.nomesAcompanhantes})` : '';
+        const msgTexto = `Olá ${motoristaNome}! Sou ${u.nome}. Estou no bairro ${u.bairro} (${u.enderecoCompleto}) e solicitei uma carona no seu carro para ${u.qtdPessoas || 1} pessoa(s)${acompTexto}. Você tem vaga disponível?`;
+
+        await db.collection('chat_mensagens').add({
+          chatId,
+          remetenteId: u.id,
+          remetenteNome: u.nome,
+          remetenteFoto: u.fotoUrl || '',
+          remetentePapel: 'passageiro',
+          destinatarioId: motoristaId,
+          destinatarioNome: motoristaNome,
+          texto: msgTexto,
+          timestamp: new Date().toISOString()
+        });
+
         tocarSom('sucesso');
-        showToast(`✓ Pedido enviado para ${motoristaNome}! Abrindo WhatsApp...`);
+        showToast(`✓ Pedido de carona enviado para ${motoristaNome}!`);
         setTimeout(() => {
-          abrirWhatsAppMotorista(motoristaZap, motoristaNome);
-        }, 600);
+          abrirChatCom(motoristaId, motoristaNome, motoristaFoto, 'motorista');
+        }, 500);
       } catch (err) {
         console.error('Erro ao pedir carona:', err);
         showToast('Erro ao enviar pedido: ' + err.message, true);
@@ -1430,13 +1795,13 @@
                           </div>
                         </div>
 
-                        <!-- Ações Rápidas -->
+                        <!-- Ações Rápidas: Pedir Carona e Chat Mensagem -->
                         <div class="btn-action-group">
-                          <button class="btn btn-primary btn-sm" onclick="pedirCaronaParaMotorista('${m.id}', '${m.nome.replace(/'/g, "\\'")}', '${m.whatsapp}')">
+                          <button class="btn btn-primary btn-sm" onclick="pedirCaronaParaMotorista('${m.id}', '${m.nome.replace(/'/g, "\\'")}', '${(m.fotoUrl || '').replace(/'/g, "\\'")}')">
                             ${uiIcon('bell', 15)} <span>Pedir Carona</span>
                           </button>
-                          <button class="btn btn-whatsapp btn-sm" onclick="abrirWhatsAppMotorista('${m.whatsapp}', '${m.nome.replace(/'/g, "\\'")}')">
-                            ${uiIcon('message-circle', 15)} <span>WhatsApp</span>
+                          <button class="btn btn-chat btn-sm" onclick="abrirChatCom('${m.id}', '${m.nome.replace(/'/g, "\\'")}', '${(m.fotoUrl || '').replace(/'/g, "\\'")}', 'motorista')">
+                            ${uiIcon('chat', 15)} <span>Chat Mensagem</span>
                           </button>
                         </div>
                       </div>
@@ -1626,6 +1991,7 @@
     setupUsuariosListener();
     if (state.currentUser) {
       setupSolicitacoesListener();
+      setupChatGlobalListener();
     }
     renderAuthContent();
   </script>
