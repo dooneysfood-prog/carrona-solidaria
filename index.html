@@ -757,6 +757,8 @@
           return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`;
         case 'clock':
           return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
+        case 'trash':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18m-2 0v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6m3 0V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2m-6 5v6m4-6v6"/></svg>`;
         case 'arrow-right':
           return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
         case 'alert':
@@ -2691,6 +2693,53 @@
       }
     }
 
+    async function adminExcluirUsuario(usuarioId, usuarioNome, papel) {
+      if (!state.currentUser) return;
+      if (usuarioId === state.currentUser.id) {
+        showToast('Você não pode excluir sua própria conta de administrador!', true);
+        return;
+      }
+
+      const tipoTexto = papel === 'motorista' ? 'o motorista' : 'o passageiro';
+      if (!confirm(`Atenção Administrador:\n\nDeseja realmente excluir permanentemente ${tipoTexto} "${usuarioNome}" da Comunidade?\n\nEsta ação apagará o cadastro e cancelará as caronas vinculadas a este usuário.`)) {
+        return;
+      }
+
+      try {
+        const isMotorista = papel === 'motorista';
+        const campo = isMotorista ? 'motoristaId' : 'passageiroId';
+        const snapSols = await db.collection('solicitacoes_carona')
+          .where(campo, '==', usuarioId)
+          .get();
+
+        const batch = db.batch();
+        snapSols.forEach(doc => {
+          batch.delete(doc.ref);
+        });
+
+        if (isMotorista) {
+          const passVinculados = (state.allUsers || []).filter(u => u.caronaComMotorista === usuarioNome || u.caronaComMotorista === usuarioId);
+          passVinculados.forEach(p => {
+            batch.update(db.collection('usuarios').doc(p.id), {
+              jaPegouCaronaHoje: false,
+              caronaComMotorista: '',
+              entrouNoCarro: false
+            });
+          });
+        }
+
+        batch.delete(db.collection('usuarios').doc(usuarioId));
+        await batch.commit();
+
+        tocarSom('alerta');
+        showToast(`✓ Cadastro de "${usuarioNome}" excluído com sucesso pelo Administrador!`);
+        renderAuthContent();
+      } catch (err) {
+        console.error('Erro ao excluir usuário:', err);
+        showToast('Erro ao excluir usuário: ' + err.message, true);
+      }
+    }
+
     async function adminPausarMotorista(motoristaId, pausar) {
       try {
         await db.collection('usuarios').doc(motoristaId).update({
@@ -2989,12 +3038,15 @@
                   </div>
 
                   <!-- Ações Administrativas do Motorista -->
-                  <div style="display: flex; gap: 6px;">
-                    <button type="button" class="btn btn-sm btn-outline" style="flex: 1; padding: 5px 8px; font-size: 0.7rem; border-color: rgba(245, 158, 11, 0.4); color: #fde68a;" onclick="adminPausarMotorista('${m.id}', ${!isPausado})">
-                      ${isPausado ? uiIcon('check', 12) + ' Reativar Caronas' : uiIcon('clock', 12) + ' Pausar Caronas'}
+                  <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-sm btn-outline" style="flex: 1; min-width: 110px; padding: 5px 8px; font-size: 0.7rem; border-color: rgba(245, 158, 11, 0.4); color: #fde68a;" onclick="adminPausarMotorista('${m.id}', ${!isPausado})">
+                      ${isPausado ? uiIcon('check', 12) + ' Reativar' : uiIcon('clock', 12) + ' Pausar'}
                     </button>
-                    <button type="button" class="btn btn-chat btn-sm" style="flex: 1; padding: 5px 8px; font-size: 0.7rem;" onclick="abrirChatCom('${m.id}', '${m.nome.replace(/'/g, "\\'")}', '${(m.fotoUrl || '').replace(/'/g, "\\'")}', 'motorista')">
-                      ${uiIcon('chat', 12)} Chat com Motorista
+                    <button type="button" class="btn btn-chat btn-sm" style="flex: 1; min-width: 90px; padding: 5px 8px; font-size: 0.7rem;" onclick="abrirChatCom('${m.id}', '${m.nome.replace(/'/g, "\\'")}', '${(m.fotoUrl || '').replace(/'/g, "\\'")}', 'motorista')">
+                      ${uiIcon('chat', 12)} Chat
+                    </button>
+                    <button type="button" class="btn btn-sm" style="padding: 5px 10px; font-size: 0.7rem; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.45); color: #fca5a5; border-radius: 8px; display: inline-flex; align-items: center; gap: 4px;" onclick="adminExcluirUsuario('${m.id}', '${m.nome.replace(/'/g, "\\'")}', 'motorista')">
+                      ${uiIcon('trash', 12, '#f87171')} <span>Excluir</span>
                     </button>
                   </div>
                 </div>
@@ -3041,8 +3093,11 @@
 
                   <!-- Ações do Passageiro pelo Admin -->
                   <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-                    <button type="button" class="btn btn-chat btn-sm" style="flex: 1; min-width: 120px; padding: 5px 8px; font-size: 0.7rem;" onclick="abrirChatCom('${p.id}', '${p.nome.replace(/'/g, "\\'")}', '${(p.fotoUrl || '').replace(/'/g, "\\'")}', 'passageiro')">
+                    <button type="button" class="btn btn-chat btn-sm" style="flex: 1; min-width: 80px; padding: 5px 8px; font-size: 0.7rem;" onclick="abrirChatCom('${p.id}', '${p.nome.replace(/'/g, "\\'")}', '${(p.fotoUrl || '').replace(/'/g, "\\'")}', 'passageiro')">
                       ${uiIcon('chat', 12)} Chat
+                    </button>
+                    <button type="button" class="btn btn-sm" style="padding: 5px 10px; font-size: 0.7rem; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.45); color: #fca5a5; border-radius: 8px; display: inline-flex; align-items: center; gap: 4px;" onclick="adminExcluirUsuario('${p.id}', '${p.nome.replace(/'/g, "\\'")}', 'passageiro')">
+                      ${uiIcon('trash', 12, '#f87171')} <span>Excluir</span>
                     </button>
 
                     ${!temCarona ? `
