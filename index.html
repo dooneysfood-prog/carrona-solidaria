@@ -2164,24 +2164,57 @@
                     `;
                   }
 
-                  return passageirosAguardando.map(p => {
+                  const pMaisProximo = passageirosAguardando[0];
+
+                  const alertaPassageiroHtml = `
+                    <!-- ALERTA DO PASSAGEIRO MAIS PRÓXIMO NA LISTA -->
+                    <div style="background: linear-gradient(135deg, rgba(59, 130, 246, 0.16), rgba(16, 185, 129, 0.12)); border: 1.5px solid rgba(59, 130, 246, 0.45); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; text-align: left;">
+                      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                        <span style="font-size: 0.82rem; font-weight: 800; color: #93c5fd; display: flex; align-items: center; gap: 6px;">
+                          ${uiIcon('navigation', 14, '#60a5fa')} Passageiro Mais Próximo da sua Saída
+                        </span>
+                        <span style="font-size: 0.68rem; font-weight: 700; background: rgba(59, 130, 246, 0.25); color: #93c5fd; padding: 2px 7px; border-radius: 6px;">
+                          ~${pMaisProximo.dist} km • ${pMaisProximo.bairro === u.bairro ? 'No seu Bairro' : pMaisProximo.bairro}
+                        </span>
+                      </div>
+                      <p style="font-size: 0.74rem; color: #cbd5e1; margin-bottom: 8px; line-height: 1.4;">
+                        <strong style="color: #f8fafc;">${pMaisProximo.nome}</strong> está mais perto do seu trajeto (${pMaisProximo.qtdPessoas || 1} vaga(s) em <span style="color: #6ee7b7;">${pMaisProximo.enderecoCompleto || pMaisProximo.bairro}</span>).
+                      </p>
+                      <div style="display: flex; gap: 8px;">
+                        <button class="btn btn-success btn-sm" style="flex: 1.3; padding: 7px 12px; font-size: 0.75rem;" onclick="oferecerCaronaParaPassageiro('${pMaisProximo.id}', '${pMaisProximo.nome.replace(/'/g, "\\'")}', '${(pMaisProximo.fotoUrl || '').replace(/'/g, "\\'")}', '${(pMaisProximo.bairro || '').replace(/'/g, "\\'")}', '${(pMaisProximo.enderecoCompleto || '').replace(/'/g, "\\'")}', ${pMaisProximo.qtdPessoas || 1}, '${(pMaisProximo.nomesAcompanhantes || '').replace(/'/g, "\\'")}')">
+                          ${uiIcon('car', 14)} <span>Dar Carona (Mais Próximo)</span>
+                        </button>
+                        <button class="btn btn-chat btn-sm" style="flex: 1; padding: 7px 12px; font-size: 0.75rem;" onclick="abrirChatCom('${pMaisProximo.id}', '${pMaisProximo.nome.replace(/'/g, "\\'")}', '${(pMaisProximo.fotoUrl || '').replace(/'/g, "\\'")}', 'passageiro')">
+                          ${uiIcon('chat', 14)} <span>Chat</span>
+                        </button>
+                      </div>
+                    </div>
+                  `;
+
+                  return alertaPassageiroHtml + passageirosAguardando.map((p, idx) => {
                     const isSameBairro = p.bairro === u.bairro;
+                    const isMaisProximo = idx === 0;
                     return `
-                      <div class="driver-card" style="border-left: 3px solid ${isSameBairro ? '#10b981' : '#3b82f6'};">
+                      <div class="driver-card" style="border-left: 3px solid ${isMaisProximo ? '#10b981' : isSameBairro ? '#10b981' : '#3b82f6'};${isMaisProximo ? ' border-color: rgba(16, 185, 129, 0.5); box-shadow: 0 0 14px rgba(16, 185, 129, 0.15);' : ''}">
                         <div class="driver-header">
                           ${p.fotoUrl ? `
-                            <img src="${p.fotoUrl}" class="driver-avatar" alt="${p.nome}" style="border-color: #3b82f6;" />
+                            <img src="${p.fotoUrl}" class="driver-avatar" alt="${p.nome}" style="border-color: ${isMaisProximo ? '#10b981' : '#3b82f6'};" />
                           ` : `
-                            <div class="driver-avatar" style="border-color: #3b82f6; color: #3b82f6;">
+                            <div class="driver-avatar" style="border-color: ${isMaisProximo ? '#10b981' : '#3b82f6'}; color: ${isMaisProximo ? '#10b981' : '#3b82f6'};">
                               ${uiIcon('user', 24)}
                             </div>
                           `}
                           <div style="flex: 1; min-width: 0;">
                             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
                               <div class="driver-name">${p.nome}</div>
-                              <span style="font-size: 0.68rem; color: #93c5fd; font-weight: 700; background: rgba(59, 130, 246, 0.15); padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(59, 130, 246, 0.25);">
-                                ${p.qtdPessoas || 1} vaga(s)
-                              </span>
+                              <div style="display: flex; align-items: center; gap: 4px;">
+                                ${isMaisProximo ? `
+                                  <span style="font-size: 0.68rem; color: #fde68a; font-weight: 700; background: rgba(245, 158, 11, 0.2); padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(245, 158, 11, 0.35);">⭐ Mais Próximo</span>
+                                ` : ''}
+                                <span style="font-size: 0.68rem; color: #93c5fd; font-weight: 700; background: rgba(59, 130, 246, 0.15); padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(59, 130, 246, 0.25);">
+                                  ${p.qtdPessoas || 1} vaga(s)
+                                </span>
+                              </div>
                             </div>
                             <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 3px;">
                               <span style="font-size: 0.75rem; color: #94a3b8;">${p.bairro || 'São Lourenço'}</span>
@@ -2463,29 +2496,90 @@
                     `;
                   }
 
-                  return motoristas.map(m => {
+                  const motoristaMaisProximo = motoristas[0];
+                  const vInfo0 = calcularVagasMotorista(motoristaMaisProximo);
+                  const isPausado0 = motoristaMaisProximo.precisaCaronaHoje;
+                  const temReserva0 = (reservaAtiva && reservaAtiva.motoristaId === motoristaMaisProximo.id) || (u.jaPegouCaronaHoje && u.caronaComMotorista === motoristaMaisProximo.nome);
+
+                  const alertaCarroProximoHtml = `
+                    <!-- ALERTA DE CARRO MAIS PRÓXIMO DO ENDEREÇO DO PASSAGEIRO -->
+                    <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(59, 130, 246, 0.12)); border: 1.5px solid rgba(16, 185, 129, 0.45); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; text-align: left;">
+                      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                        <span style="font-size: 0.82rem; font-weight: 800; color: #6ee7b7; display: flex; align-items: center; gap: 6px;">
+                          ${uiIcon('navigation', 14, '#10b981')} Carro Mais Próximo do seu Embarque
+                        </span>
+                        <span style="font-size: 0.68rem; font-weight: 700; background: rgba(16, 185, 129, 0.25); color: #6ee7b7; padding: 2px 7px; border-radius: 6px;">
+                          ~${motoristaMaisProximo.dist} km • ${motoristaMaisProximo.bairro === u.bairro ? 'No seu Bairro' : motoristaMaisProximo.bairro}
+                        </span>
+                      </div>
+                      <p style="font-size: 0.74rem; color: #cbd5e1; margin-bottom: 8px; line-height: 1.4;">
+                        Encontramos o carro mais perto do seu endereço: <strong style="color: #f8fafc;">${motoristaMaisProximo.nome}</strong> (${motoristaMaisProximo.veiculo || 'Carro particular'}) com saída às <strong style="color: #fde68a;">${motoristaMaisProximo.horarioSaida || '18:50'}</strong>.
+                      </p>
+                      <div style="display: flex; gap: 8px;">
+                        ${(() => {
+                          if (temReserva0) {
+                            return `
+                              <button class="btn btn-success btn-sm" style="flex: 1.3; padding: 7px 12px; font-size: 0.75rem;" onclick="abrirChatCom('${motoristaMaisProximo.id}', '${motoristaMaisProximo.nome.replace(/'/g, "\\'")}', '${(motoristaMaisProximo.fotoUrl || '').replace(/'/g, "\\'")}', 'motorista')">
+                                ${uiIcon('check-circle', 14)} <span>Sua Vaga Reservada Aqui</span>
+                              </button>
+                            `;
+                          }
+                          if (isPausado0) {
+                            return `
+                              <button class="btn btn-outline btn-sm" disabled style="flex: 1.3; opacity: 0.65; cursor: not-allowed; border-color: rgba(245, 158, 11, 0.4); color: #fde68a; padding: 7px 12px; font-size: 0.75rem;">
+                                ${uiIcon('clock', 14)} <span>Caronas Pausadas</span>
+                              </button>
+                            `;
+                          }
+                          if (vInfo0.lotado) {
+                            return `
+                              <button class="btn btn-outline btn-sm" disabled style="flex: 1.3; opacity: 0.65; cursor: not-allowed; border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; padding: 7px 12px; font-size: 0.75rem;">
+                                ${uiIcon('x-circle', 14)} <span>Carro Lotado (0 vagas)</span>
+                              </button>
+                            `;
+                          }
+                          return `
+                            <button class="btn btn-primary btn-sm" style="flex: 1.3; padding: 7px 12px; font-size: 0.75rem;" onclick="pedirCaronaParaMotorista('${motoristaMaisProximo.id}', '${motoristaMaisProximo.nome.replace(/'/g, "\\'")}', '${(motoristaMaisProximo.fotoUrl || '').replace(/'/g, "\\'")}')">
+                              ${uiIcon('bell', 14)} <span>Pedir Carona no Mais Próximo</span>
+                            </button>
+                          `;
+                        })()}
+                        <button class="btn btn-chat btn-sm" style="flex: 1; padding: 7px 12px; font-size: 0.75rem;" onclick="abrirChatCom('${motoristaMaisProximo.id}', '${motoristaMaisProximo.nome.replace(/'/g, "\\'")}', '${(motoristaMaisProximo.fotoUrl || '').replace(/'/g, "\\'")}', 'motorista')">
+                          ${uiIcon('chat', 14)} <span>Chat</span>
+                        </button>
+                      </div>
+                    </div>
+                  `;
+
+                  return alertaCarroProximoHtml + motoristas.map((m, idx) => {
                     const isSameBairro = m.bairro === u.bairro;
+                    const isMaisProximo = idx === 0;
                     const isPausado = m.precisaCaronaHoje === true;
                     const temMinhaReserva = (reservaAtiva && reservaAtiva.motoristaId === m.id) || (u.jaPegouCaronaHoje && u.caronaComMotorista === m.nome);
                     const temMeuPedidoPendente = pedidoPendente && pedidoPendente.motoristaId === m.id;
                     const vagasInfo = calcularVagasMotorista(m);
 
                     return `
-                      <div class="driver-card" style="${temMinhaReserva ? 'border-color: rgba(16, 185, 129, 0.6); background: rgba(16, 185, 129, 0.05);' : isPausado ? 'border-color: rgba(245, 158, 11, 0.4); opacity: 0.95;' : vagasInfo.lotado ? 'border-color: rgba(239, 68, 68, 0.35); opacity: 0.9;' : ''}">
+                      <div class="driver-card" style="${temMinhaReserva ? 'border-color: rgba(16, 185, 129, 0.6); background: rgba(16, 185, 129, 0.05);' : isMaisProximo ? 'border-color: rgba(16, 185, 129, 0.55); box-shadow: 0 0 16px rgba(16, 185, 129, 0.15);' : isPausado ? 'border-color: rgba(245, 158, 11, 0.4); opacity: 0.95;' : vagasInfo.lotado ? 'border-color: rgba(239, 68, 68, 0.35); opacity: 0.9;' : ''}">
                         <div class="driver-header">
                           ${m.fotoUrl ? `
                             <img src="${m.fotoUrl}" class="driver-avatar" alt="${m.nome}" />
                           ` : `
                             <div class="driver-avatar">
-                              ${uiIcon('car', 24, temMinhaReserva ? '#10b981' : isPausado ? '#f59e0b' : vagasInfo.lotado ? '#f87171' : '#10b981')}
+                              ${uiIcon('car', 24, temMinhaReserva ? '#10b981' : isMaisProximo ? '#10b981' : isPausado ? '#f59e0b' : vagasInfo.lotado ? '#f87171' : '#10b981')}
                             </div>
                           `}
                           <div style="flex: 1; min-width: 0;">
                             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
                               <div class="driver-name">${m.nome}</div>
-                              <span style="font-size: 0.68rem; color: ${temMinhaReserva ? '#6ee7b7' : isPausado ? '#fcd34d' : vagasInfo.lotado ? '#fca5a5' : '#6ee7b7'}; font-weight: 700; background: ${temMinhaReserva ? 'rgba(16, 185, 129, 0.25)' : isPausado ? 'rgba(245, 158, 11, 0.15)' : vagasInfo.lotado ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)'}; padding: 2px 7px; border-radius: 6px; border: 1px solid ${temMinhaReserva ? 'rgba(16, 185, 129, 0.45)' : isPausado ? 'rgba(245, 158, 11, 0.3)' : vagasInfo.lotado ? 'rgba(239, 68, 68, 0.3)' : 'rgba(16, 185, 129, 0.25)'};">
-                                ${temMinhaReserva ? 'Sua Vaga Reservada' : isPausado ? 'Caronas Pausadas' : vagasInfo.lotado ? 'Carro Lotado' : 'Motorista Voluntário'}
-                              </span>
+                              <div style="display: flex; align-items: center; gap: 4px;">
+                                ${isMaisProximo ? `
+                                  <span style="font-size: 0.68rem; color: #fde68a; font-weight: 700; background: rgba(245, 158, 11, 0.2); padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(245, 158, 11, 0.35);">⭐ Carro Mais Próximo</span>
+                                ` : ''}
+                                <span style="font-size: 0.68rem; color: ${temMinhaReserva ? '#6ee7b7' : isPausado ? '#fcd34d' : vagasInfo.lotado ? '#fca5a5' : '#6ee7b7'}; font-weight: 700; background: ${temMinhaReserva ? 'rgba(16, 185, 129, 0.25)' : isPausado ? 'rgba(245, 158, 11, 0.15)' : vagasInfo.lotado ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)'}; padding: 2px 7px; border-radius: 6px; border: 1px solid ${temMinhaReserva ? 'rgba(16, 185, 129, 0.45)' : isPausado ? 'rgba(245, 158, 11, 0.3)' : vagasInfo.lotado ? 'rgba(239, 68, 68, 0.3)' : 'rgba(16, 185, 129, 0.25)'};">
+                                  ${temMinhaReserva ? 'Sua Vaga Reservada' : isPausado ? 'Caronas Pausadas' : vagasInfo.lotado ? 'Carro Lotado' : 'Motorista Voluntário'}
+                                </span>
+                              </div>
                             </div>
                             <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 3px;">
                               <span style="font-size: 0.75rem; color: #94a3b8;">${m.bairro || 'São Lourenço'}</span>
