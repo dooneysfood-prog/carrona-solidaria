@@ -358,8 +358,8 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 3px;
-      padding: 6px 4px;
+      gap: 4px;
+      padding: 7px 4px;
       border-radius: 12px;
       background: transparent;
       border: none;
@@ -367,22 +367,26 @@
       cursor: pointer;
       font-size: 0.72rem;
       font-weight: 700;
-      transition: all 0.2s ease;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
     .nav-tab-item.active {
       color: #60a5fa;
-      background: rgba(37, 99, 235, 0.14);
+      background: rgba(37, 99, 235, 0.16);
+      box-shadow: inset 0 0 14px rgba(59, 130, 246, 0.18);
     }
 
     .nav-tab-icon {
-      font-size: 1.3rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       line-height: 1;
-      transition: transform 0.2s ease;
+      transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
     .nav-tab-item.active .nav-tab-icon {
-      transform: translateY(-2px) scale(1.1);
+      transform: translateY(-2px) scale(1.12);
+      filter: drop-shadow(0 2px 8px rgba(96, 165, 250, 0.45));
     }
 
     /* Pílula do WhatsApp */
@@ -801,6 +805,85 @@
       db = firebase.firestore();
     } catch(err) {
       console.error('Erro de conexão:', err);
+    }
+
+    // ==========================================
+    // SISTEMA PROFISSIONAL DE ÍCONES VETORIAIS (SVG)
+    // ==========================================
+    function uiIcon(name, size = 18, color = 'currentColor', extraStyle = '') {
+      const s = size;
+      const c = color;
+      const sw = 2;
+      const b = `style="display:inline-block; vertical-align:middle; flex-shrink:0; ${extraStyle}"`;
+      
+      switch(name) {
+        case 'car':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h2a1 1 0 0 0 1-1v-3.5a1.5 1.5 0 0 0-.44-1.06l-2.5-2.5A1.5 1.5 0 0 0 16 7.5H8a1.5 1.5 0 0 0-1.06.44l-2.5 2.5A1.5 1.5 0 0 0 4 11.5V15a1 1 0 0 0 1 1h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>`;
+        case 'users':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`;
+        case 'user':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+        case 'user-plus':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>`;
+        case 'shield':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`;
+        case 'shield-check':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>`;
+        case 'lock':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
+        case 'key':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>`;
+        case 'chat':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`;
+        case 'bell':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`;
+        case 'bell-ring':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/><path d="M22 8c0-2.3-.8-4.3-2-6"/></svg>`;
+        case 'map-pin':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`;
+        case 'home':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`;
+        case 'whatsapp':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L0 24l6.335-1.662c1.746.953 3.71 1.456 5.712 1.457h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>`;
+        case 'log-out':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`;
+        case 'log-in':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>`;
+        case 'send':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`;
+        case 'clock':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
+        case 'check':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+        case 'check-double':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg>`;
+        case 'check-circle':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`;
+        case 'alert':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
+        case 'alert-triangle':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+        case 'refresh':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`;
+        case 'megaphone':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>`;
+        case 'zap':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
+        case 'x':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+        case 'trash':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
+        case 'search':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`;
+        case 'volume':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
+        case 'eye':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+        case 'plus':
+          return `<svg ${b} viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+        default:
+          return '';
+      }
     }
 
     // 2. SINTETIZADOR SONORO DE ALTA POTÊNCIA (TOCA E VIBRA O CELULAR)
@@ -2707,18 +2790,23 @@
                 <span>AO VIVO</span>
               </div>
             ` : `
-              <span class="badge-tag badge-yellow" style="font-size:0.68rem; padding:3px 8px;">🔒 RESTRITO</span>
+              <span class="badge-tag badge-yellow" style="font-size:0.68rem; padding:3px 8px; display:inline-flex; align-items:center; gap:4px;">
+                ${uiIcon('lock', 12)} RESTRITO
+              </span>
             `}
             ${state.currentUser || state.isAdminLogado ? `
-              <button onclick="abrirUltimaConversaOuLista()" style="background:rgba(59,130,246,0.18); border:1px solid rgba(59,130,246,0.4); color:#93c5fd; border-radius:10px; padding:6px 11px; cursor:pointer; font-size:0.75rem; font-weight:700; display:flex; align-items:center; gap:5px;" title="Abrir Mensagens do Chat">
-                💬 Chat
+              <button onclick="abrirUltimaConversaOuLista()" style="background:rgba(59,130,246,0.18); border:1px solid rgba(59,130,246,0.4); color:#93c5fd; border-radius:10px; padding:6px 11px; cursor:pointer; font-size:0.75rem; font-weight:700; display:flex; align-items:center; gap:6px;" title="Abrir Mensagens do Chat">
+                ${uiIcon('chat', 15, '#93c5fd')}
+                <span>Chat</span>
               </button>
-              <button onclick="acaoSairGeral()" style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.35); color:#fca5a5; border-radius:10px; padding:6px 12px; cursor:pointer; font-size:0.75rem; font-weight:700; display:flex; align-items:center; gap:4px;">
-                🚪 Sair
+              <button onclick="acaoSairGeral()" style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.35); color:#fca5a5; border-radius:10px; padding:6px 12px; cursor:pointer; font-size:0.75rem; font-weight:700; display:flex; align-items:center; gap:5px;">
+                ${uiIcon('log-out', 14, '#fca5a5')}
+                <span>Sair</span>
               </button>
             ` : `
-              <button onclick="setTab('login')" style="background:rgba(59,130,246,0.15); border:1px solid rgba(59,130,246,0.35); color:#93c5fd; border-radius:10px; padding:6px 12px; cursor:pointer; font-size:0.75rem; font-weight:700; display:flex; align-items:center; gap:4px;">
-                🔑 Entrar
+              <button onclick="setTab('login')" style="background:rgba(59,130,246,0.15); border:1px solid rgba(59,130,246,0.35); color:#93c5fd; border-radius:10px; padding:6px 12px; cursor:pointer; font-size:0.75rem; font-weight:700; display:flex; align-items:center; gap:5px;">
+                ${uiIcon('log-in', 14, '#93c5fd')}
+                <span>Entrar</span>
               </button>
             `}
           </div>
@@ -2727,7 +2815,7 @@
         <!-- Barra de Localidade -->
         <div style="background:rgba(10, 15, 28, 0.7); border-bottom:1px solid rgba(255,255,255,0.06); padding:8px 18px; font-size:0.75rem; display:flex; justify-content:space-between; align-items:center;">
           <span style="color:#94a3b8; display:flex; align-items:center; gap:5px;">
-            📍 <strong style="color:#60a5fa;">São Lourenço</strong> • Minas Gerais
+            ${uiIcon('map-pin', 14, '#60a5fa')} <strong style="color:#60a5fa;">São Lourenço</strong> • Minas Gerais
           </span>
           <span style="color:#fde68a; font-weight:700;">Javé Nissi</span>
         </div>
@@ -2741,26 +2829,26 @@
 
         let badgeTexto = 'ALARME TOCANDO NO SEU CELULAR';
         let badgeClass = 'badge-yellow';
-        let icone = '🚗💨';
+        let iconeHtml = uiIcon('car', 48, '#60a5fa');
 
         if (isPedidoCarona) {
-          badgeTexto = '🚗🙋 NOVO PEDIDO DE CARONA!';
+          badgeTexto = 'NOVO PEDIDO DE CARONA!';
           badgeClass = 'badge-green';
-          icone = '🔔🙋';
+          iconeHtml = uiIcon('bell-ring', 50, '#10b981');
         } else if (isComunicado) {
-          badgeTexto = '📢 COMUNICADO OFICIAL DO ADMINISTRADOR';
+          badgeTexto = 'COMUNICADO OFICIAL DO ADMINISTRADOR';
           badgeClass = 'badge-yellow';
-          icone = '📢';
+          iconeHtml = uiIcon('megaphone', 50, '#f59e0b');
         } else if (isResgate) {
-          badgeTexto = '🚨 CHAMADO URGENTE DO ADMINISTRADOR';
+          badgeTexto = 'CHAMADO URGENTE DO ADMINISTRADOR';
           badgeClass = 'badge-red';
-          icone = '🚨';
+          iconeHtml = uiIcon('alert-triangle', 50, '#ef4444');
         }
 
         html += `
           <div class="alarm-overlay">
             <div class="alarm-card" style="${isResgate ? 'border: 2px solid #ef4444; box-shadow: 0 0 45px rgba(239, 68, 68, 0.45);' : (isPedidoCarona ? 'border: 2px solid #10b981; box-shadow: 0 0 45px rgba(16, 185, 129, 0.45);' : '')}">
-              <div class="alarm-car-icon">${icone}</div>
+              <div class="alarm-car-icon" style="margin-bottom:8px;">${iconeHtml}</div>
               <span class="badge-tag ${badgeClass}" style="margin-bottom:12px; font-size:0.82rem; padding:5px 14px;">
                 ${badgeTexto}
               </span>
@@ -2779,24 +2867,27 @@
               
               <div style="display:flex; flex-direction:column; gap:8px;">
                 ${isPedidoCarona ? `
-                  <button class="btn btn-success" style="padding:13px; font-size:0.92rem; font-weight:800;" onclick="pararAlarme(); avisarMotoristaIndoBuscar('${escapeHtml(state.activeAlarm.passageiro || 'Passageiro')}', '${escapeHtml(state.activeAlarm.endereco)}', '${(state.currentUser && state.currentUser.nome) || 'Motorista Voluntário'}', '${state.activeAlarm.passageiroId || ''}');">
-                    🚗💨 Aceitar e Avisar que Já Estou Indo Buscar!
+                  <button class="btn btn-success" style="padding:13px; font-size:0.92rem; font-weight:800; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="pararAlarme(); avisarMotoristaIndoBuscar('${escapeHtml(state.activeAlarm.passageiro || 'Passageiro')}', '${escapeHtml(state.activeAlarm.endereco)}', '${(state.currentUser && state.currentUser.nome) || 'Motorista Voluntário'}', '${state.activeAlarm.passageiroId || ''}');">
+                    ${uiIcon('zap', 18)}
+                    <span>Aceitar e Avisar que Já Estou Indo Buscar!</span>
                   </button>
                   ${state.activeAlarm.passageiroId ? `
-                    <button class="btn btn-primary" style="padding:11px; font-size:0.86rem;" onclick="pararAlarme(); abrirChatCom('${state.activeAlarm.passageiroId}', '${escapeHtml(state.activeAlarm.passageiro || 'Passageiro')}', '', 'passageiro');">
-                      💬 Abrir Chat com ${state.activeAlarm.passageiro ? escapeHtml(state.activeAlarm.passageiro.split(' ')[0]) : 'Passageiro'}
+                    <button class="btn btn-primary" style="padding:11px; font-size:0.86rem; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="pararAlarme(); abrirChatCom('${state.activeAlarm.passageiroId}', '${escapeHtml(state.activeAlarm.passageiro || 'Passageiro')}', '', 'passageiro');">
+                      ${uiIcon('chat', 16)}
+                      <span>Abrir Chat com ${state.activeAlarm.passageiro ? escapeHtml(state.activeAlarm.passageiro.split(' ')[0]) : 'Passageiro'}</span>
                     </button>
                   ` : ''}
-                  <button class="btn btn-outline" style="padding:8px; font-size:0.8rem; border-color:rgba(255,255,255,0.2); color:#cbd5e1;" onclick="pararAlarme()">
-                    ✕ Fechar Aviso
+                  <button class="btn btn-outline" style="padding:8px; font-size:0.8rem; border-color:rgba(255,255,255,0.2); color:#cbd5e1; display:flex; align-items:center; justify-content:center; gap:6px;" onclick="pararAlarme()">
+                    ${uiIcon('x', 14)} Fechar Aviso
                   </button>
                 ` : (isComunicado ? `
-                  <button class="btn btn-primary" onclick="pararAlarme()" style="padding:14px; font-size:0.95rem; font-weight:800;">
-                    ✓ Confirmar Leitura / Fechar Aviso
+                  <button class="btn btn-primary" onclick="pararAlarme()" style="padding:14px; font-size:0.95rem; font-weight:800; display:flex; align-items:center; justify-content:center; gap:8px;">
+                    ${uiIcon('check-circle', 18)} Confirmar Leitura / Fechar Aviso
                   </button>
                 ` : `
-                  <button class="btn btn-success" onclick="pararAlarme()" style="padding:14px; font-size:1rem; font-weight:800;">
-                    ${isResgate ? '✓ ENTENDI / VOU VERIFICAR AGORA' : '✓ JÁ ESTOU NO PONTO AGUARDANDO!'}
+                  <button class="btn btn-success" onclick="pararAlarme()" style="padding:14px; font-size:1rem; font-weight:800; display:flex; align-items:center; justify-content:center; gap:8px;">
+                    ${uiIcon('check', 18)}
+                    <span>${isResgate ? 'ENTENDI / VOU VERIFICAR AGORA' : 'JÁ ESTOU NO PONTO AGUARDANDO!'}</span>
                   </button>
                 `)}
               </div>
@@ -2813,8 +2904,10 @@
         html += `
           <div style="background:linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(15, 23, 42, 0.95)); border:2px solid #f59e0b; border-radius:18px; padding:14px 16px; margin-bottom:16px; box-shadow:0 8px 25px rgba(245,158,11,0.2);">
             <div style="display:flex; justify-content:space-between; align-items:flex-start;">
-              <div style="display:flex; align-items:center; gap:8px;">
-                <span style="font-size:1.35rem;">📢</span>
+              <div style="display:flex; align-items:center; gap:10px;">
+                <div style="background:rgba(245, 158, 11, 0.2); width:36px; height:36px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#f59e0b; flex-shrink:0;">
+                  ${uiIcon('megaphone', 20, '#f59e0b')}
+                </div>
                 <div>
                   <span class="badge-tag badge-yellow" style="font-size:0.67rem; margin-bottom:2px;">COMUNICADO DO ADMINISTRADOR</span>
                   <strong style="font-size:0.95rem; color:#fde68a; display:block;">
@@ -2822,11 +2915,11 @@
                   </strong>
                 </div>
               </div>
-              <button class="btn btn-outline btn-sm" style="font-size:0.68rem; padding:4px 8px; border-color:rgba(245,158,11,0.4); color:#fde68a;" onclick="soundAlarm.playChime()">
-                🔊 Som
+              <button class="btn btn-outline btn-sm" style="font-size:0.68rem; padding:4px 9px; border-color:rgba(245,158,11,0.4); color:#fde68a; display:flex; align-items:center; gap:4px;" onclick="soundAlarm.playChime()">
+                ${uiIcon('volume', 13, '#fde68a')} Som
               </button>
             </div>
-            <p style="font-size:0.82rem; color:#cbd5e1; margin-top:8px; line-height:1.45; background:rgba(0,0,0,0.3); padding:8px 12px; border-radius:10px;">
+            <p style="font-size:0.82rem; color:#cbd5e1; margin-top:10px; line-height:1.45; background:rgba(0,0,0,0.3); padding:8px 12px; border-radius:10px;">
               ${escapeHtml(comRecente.mensagem)}
             </p>
           </div>
@@ -2863,7 +2956,9 @@
             <div style="background:linear-gradient(135deg, rgba(6, 78, 59, 0.9), rgba(15, 23, 42, 0.95)); border:1px solid rgba(16, 185, 129, 0.4); border-radius:20px; padding:16px; margin-bottom:16px; box-shadow:0 10px 25px rgba(6,78,59,0.3);">
               <div style="display:flex; justify-content:space-between; align-items:flex-start;">
                 <div>
-                  <span class="badge-tag badge-green" style="margin-bottom:6px;">🚗 CARONAS DISPONÍVEIS</span>
+                  <span class="badge-tag badge-green" style="margin-bottom:6px; display:inline-flex; align-items:center; gap:5px;">
+                    ${uiIcon('car', 13)} CARONAS DISPONÍVEIS
+                  </span>
                   <h2 style="font-size:1.2rem; font-weight:800; color:#f8fafc; letter-spacing:-0.01em;">
                     Motoristas por Proximidade
                   </h2>
@@ -2882,7 +2977,8 @@
             <div class="card card-animate-enter" style="padding:14px; margin-bottom:16px; border-color:rgba(59, 130, 246, 0.35);">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
                 <label style="font-size:0.8rem; font-weight:800; color:#60a5fa; display:flex; align-items:center; gap:6px;">
-                  <span>📍 Onde você está em São Lourenço?</span>
+                  ${uiIcon('map-pin', 15, '#60a5fa')}
+                  <span>Onde você está em São Lourenço?</span>
                 </label>
                 <span class="badge-tag badge-blue" style="font-size:0.68rem;">ORDENADO POR PROXIMIDADE</span>
               </div>
@@ -2891,15 +2987,17 @@
               </select>
               <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.76rem;">
                 <span style="color:#94a3b8;">Mais perto de: <strong style="color:#f8fafc;">${state.meuBairroAtual}</strong></span>
-                <button class="btn btn-sm ${state.filtroApenasMeuBairro ? 'btn-primary' : 'btn-outline'}" onclick="toggleFiltroMeuBairro()" style="padding:5px 10px; font-size:0.72rem;">
-                  ${state.filtroApenasMeuBairro ? '✓ Só Meu Bairro' : '🔍 Filtrar Só Meu Bairro'}
+                <button class="btn btn-sm ${state.filtroApenasMeuBairro ? 'btn-primary' : 'btn-outline'}" onclick="toggleFiltroMeuBairro()" style="padding:5px 10px; font-size:0.72rem; display:inline-flex; align-items:center; gap:5px;">
+                  ${state.filtroApenasMeuBairro ? `${uiIcon('check', 12)} Só Meu Bairro` : `${uiIcon('search', 12)} Filtrar Só Meu Bairro`}
                 </button>
               </div>
             </div>
 
             ${listaMotoristas.length === 0 ? `
               <div class="card card-animate-enter" style="text-align:center; padding:32px 20px; color:#94a3b8;">
-                <div style="font-size:2.4rem; margin-bottom:10px;">🚗</div>
+                <div style="margin-bottom:10px; color:#64748b;">
+                  ${uiIcon('car', 44, '#64748b')}
+                </div>
                 <h3 style="color:#f8fafc; font-size:1rem; margin-bottom:6px;">Nenhum motorista disponível</h3>
                 <p style="font-size:0.82rem; margin-bottom:16px;">${state.filtroApenasMeuBairro ? 'Nenhum motorista no bairro ' + state.meuBairroAtual : 'Ainda não há motoristas cadastrados.'}</p>
                 ${state.filtroApenasMeuBairro ? `
@@ -2907,8 +3005,8 @@
                     Ver Motoristas de Bairros Vizinhos
                   </button>
                 ` : `
-                  <button class="btn btn-success btn-sm" style="margin:0 auto;" onclick="setTab('cadastro')">
-                    ➕ Cadastrar Primeiro Motorista
+                  <button class="btn btn-success btn-sm" style="margin:0 auto; display:inline-flex; align-items:center; gap:6px;" onclick="setTab('cadastro')">
+                    ${uiIcon('plus', 14)} Cadastrar Primeiro Motorista
                   </button>
                 `}
               </div>
@@ -2929,8 +3027,8 @@
               return `
                 <div class="card card-animate-enter" style="border:2px solid ${precisaCarona ? '#ef4444' : (mesmoBairro ? '#10b981' : 'rgba(255,255,255,0.08)')}; margin-bottom:16px; position:relative; overflow:hidden;">
                   ${mesmoBairro && !precisaCarona ? `
-                    <div style="background:linear-gradient(135deg, #059669, #10b981); color:#fff; font-size:0.68rem; font-weight:800; padding:4px 12px; position:absolute; top:0; right:0; border-bottom-left-radius:12px; box-shadow:0 2px 8px rgba(16,185,129,0.4);">
-                      ⭐ MESMO BAIRRO (Vizinho perto!)
+                    <div style="background:linear-gradient(135deg, #059669, #10b981); color:#fff; font-size:0.68rem; font-weight:800; padding:4px 12px; position:absolute; top:0; right:0; border-bottom-left-radius:12px; box-shadow:0 2px 8px rgba(16,185,129,0.4); display:flex; align-items:center; gap:4px;">
+                      ${uiIcon('check-circle', 11, '#fff')} MESMO BAIRRO (Vizinho perto!)
                     </div>
                   ` : ''}
 
@@ -2939,10 +3037,12 @@
                       ${foto ? `
                         <img src="${foto}" class="driver-avatar-img" alt="${nome}" style="border-color:${precisaCarona ? '#ef4444' : (mesmoBairro ? '#10b981' : '#3b82f6')};" />
                       ` : `
-                        <div class="user-avatar-placeholder" style="border:2px solid ${precisaCarona ? '#ef4444' : '#10b981'};">🚗</div>
+                        <div class="user-avatar-placeholder" style="border:2px solid ${precisaCarona ? '#ef4444' : '#10b981'}; display:flex; align-items:center; justify-content:center;">
+                          ${uiIcon('car', 24, precisaCarona ? '#ef4444' : '#10b981')}
+                        </div>
                       `}
-                      <div class="avatar-badge-icon" style="background:${precisaCarona ? '#ef4444' : '#10b981'}; color:#fff;">
-                        ${precisaCarona ? '!' : '✓'}
+                      <div class="avatar-badge-icon" style="background:${precisaCarona ? '#ef4444' : '#10b981'}; color:#fff; display:flex; align-items:center; justify-content:center;">
+                        ${precisaCarona ? uiIcon('alert-triangle', 12, '#fff') : uiIcon('check', 12, '#fff')}
                       </div>
                     </div>
 
@@ -2956,26 +3056,27 @@
 
                       <!-- Chips de Informações -->
                       <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:6px;">
-                        <span class="info-chip" style="color:#6ee7b7; border-color:rgba(16,185,129,0.3);">
-                          🚙 ${veiculo}
+                        <span class="info-chip" style="color:#6ee7b7; border-color:rgba(16,185,129,0.3); display:inline-flex; align-items:center; gap:5px;">
+                          ${uiIcon('car', 13, '#6ee7b7')} ${veiculo}
                         </span>
-                        <span class="info-chip" style="color:#93c5fd; border-color:rgba(59,130,246,0.3);">
-                          👥 ${vagas} Vagas
+                        <span class="info-chip" style="color:#93c5fd; border-color:rgba(59,130,246,0.3); display:inline-flex; align-items:center; gap:5px;">
+                          ${uiIcon('users', 13, '#93c5fd')} ${vagas} Vagas
                         </span>
-                        <span class="info-chip" style="color:#fde68a; border-color:rgba(245,158,11,0.3);">
-                          ⏰ Saída ${hora}
+                        <span class="info-chip" style="color:#fde68a; border-color:rgba(245,158,11,0.3); display:inline-flex; align-items:center; gap:5px;">
+                          ${uiIcon('clock', 13, '#fde68a')} Saída ${hora}
                         </span>
                       </div>
 
                       <!-- Onde o motorista mora em São Lourenço -->
                       <div style="color:#cbd5e1; font-size:0.79rem; margin-top:8px; background:rgba(10, 15, 28, 0.7); padding:9px 11px; border-radius:10px; border:1px solid rgba(255,255,255,0.06); line-height:1.4;">
-                        <div>🏠 <strong>Onde mora:</strong> <span style="color:#fde68a;">${endereco}</span></div>
-                        <div style="margin-top:2px;">📍 <strong>Bairro:</strong> <span style="color:#60a5fa; font-weight:700;">${bairro}</span></div>
+                        <div>${uiIcon('home', 14, '#fde68a')} <strong>Onde mora:</strong> <span style="color:#fde68a;">${endereco}</span></div>
+                        <div style="margin-top:2px;">${uiIcon('map-pin', 14, '#60a5fa')} <strong>Bairro:</strong> <span style="color:#60a5fa; font-weight:700;">${bairro}</span></div>
                       </div>
 
                       <div style="margin-top:8px;">
                         <a href="https://wa.me/55${zap}" target="_blank" class="whatsapp-pill">
-                          <span>💬 WhatsApp: ${zap}</span>
+                          ${uiIcon('whatsapp', 14, '#4ade80')}
+                          <span>WhatsApp: ${zap}</span>
                         </a>
                       </div>
                     </div>
@@ -2984,33 +3085,33 @@
                   <!-- Status de precisar de carona hoje -->
                   ${precisaCarona ? `
                     <div style="background:rgba(239, 68, 68, 0.15); border:1px solid rgba(239, 68, 68, 0.4); border-radius:12px; padding:10px 12px; margin-top:12px;">
-                      <span style="color:#fca5a5; font-size:0.8rem; font-weight:800; display:block;">
-                        🙋🚨 STATUS: HOJE PRECISA DE CARONA (Sem carro hoje)
+                      <span style="color:#fca5a5; font-size:0.8rem; font-weight:800; display:flex; align-items:center; gap:6px;">
+                        ${uiIcon('alert-triangle', 14, '#fca5a5')} STATUS: HOJE PRECISA DE CARONA (Sem carro hoje)
                       </span>
                       <p style="color:#cbd5e1; font-size:0.75rem; margin:3px 0 8px 0;">
                         Este motorista está a pé hoje e foi adicionado à lista de passageiros em São Lourenço para um vizinho dar carona a ele!
                       </p>
                       ${(state.isAdminLogado || (state.currentUser && (state.currentUser.id === m.id || state.currentUser.whatsapp === m.whatsapp))) ? `
-                        <button class="btn btn-outline btn-sm" style="width:100%; border-color:#10b981; color:#6ee7b7; font-size:0.77rem;" onclick="alternarPrecisoCaronaHoje('${m.id}', false)">
-                          ↩️ Voltar a Oferecer Carona (Carro Rodando)
+                        <button class="btn btn-outline btn-sm" style="width:100%; border-color:#10b981; color:#6ee7b7; font-size:0.77rem; display:inline-flex; align-items:center; justify-content:center; gap:6px;" onclick="alternarPrecisoCaronaHoje('${m.id}', false)">
+                          ${uiIcon('refresh', 13)} Voltar a Oferecer Carona (Carro Rodando)
                         </button>
                       ` : ''}
                     </div>
                   ` : `
                     <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px; margin-top:14px; display:flex; flex-direction:column; gap:8px;">
                       ${(state.isAdminLogado || (state.currentUser && (state.currentUser.id === m.id || state.currentUser.whatsapp === m.whatsapp))) ? `
-                        <button class="btn btn-success" style="padding:12px; font-size:0.88rem;" onclick="avisarMotoristaIndoBuscar('Passageiros do Bairro ${bairro}', '${endereco}', '${nome}')">
-                          🚗💨 Avisar Passageiros que Estou Indo (Ficar no Ponto Já!)
+                        <button class="btn btn-success" style="padding:12px; font-size:0.88rem; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="avisarMotoristaIndoBuscar('Passageiros do Bairro ${bairro}', '${endereco}', '${nome}')">
+                          ${uiIcon('zap', 16)} Avisar Passageiros que Estou Indo (Ficar no Ponto Já!)
                         </button>
-                        <button class="btn btn-warning btn-sm" onclick="alternarPrecisoCaronaHoje('${m.id}', true)" style="font-size:0.78rem; padding:9px;">
-                          🔄 Sou eu mas hoje meu carro quebrou ("Preciso de carona!")
+                        <button class="btn btn-warning btn-sm" onclick="alternarPrecisoCaronaHoje('${m.id}', true)" style="font-size:0.78rem; padding:9px; display:flex; align-items:center; justify-content:center; gap:6px;">
+                          ${uiIcon('refresh', 13)} Sou eu mas hoje meu carro quebrou ("Preciso de carona!")
                         </button>
                       ` : `
                         <button class="btn btn-success" style="padding:12px; font-size:0.88rem; width:100%; font-weight:800; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="pedirCaronaParaMotorista('${m.id}', '${nome.replace(/'/g, "\\'")}', '${veiculo}')">
-                          🔔🚗 Pedir Carona para ${nome.split(' ')[0]} (Tocar no Celular Dele Já!)
+                          ${uiIcon('bell-ring', 16)} Pedir Carona para ${nome.split(' ')[0]} (Tocar no Celular Dele Já!)
                         </button>
                         <button class="btn btn-primary" style="padding:10px; font-size:0.84rem; width:100%; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="abrirChatCom('${m.id}', '${nome.replace(/'/g, "\\'")}', '${m.fotoUrl || ''}', 'motorista')">
-                          💬 Conversar no Chat com ${nome.split(' ')[0]}
+                          ${uiIcon('chat', 15)} Conversar no Chat com ${nome.split(' ')[0]}
                         </button>
                       `}
                     </div>
@@ -3388,20 +3489,20 @@
 
       html += `</div>`; // screen-content
 
-      // BARRA DE NAVEGAÇÃO FLUTUANTE INFERIOR
+      // BARRA DE NAVEGAÇÃO FLUTUANTE INFERIOR PROFISSIONAL
       if (!isAprovado) {
         html += `
           <nav class="bottom-nav-bar">
             <button class="nav-tab-item ${state.currentTab === 'login' || (!['cadastro', 'membros', 'pendente'].includes(state.currentTab)) ? 'active' : ''}" onclick="setTab('login')">
-              <span class="nav-tab-icon">${isPendente ? '⏳' : '🔑'}</span>
+              <span class="nav-tab-icon">${isPendente ? uiIcon('clock', 21) : uiIcon('key', 21)}</span>
               <span>${isPendente ? 'Meu Status' : 'Entrar'}</span>
             </button>
             <button class="nav-tab-item ${state.currentTab === 'cadastro' ? 'active' : ''}" onclick="setTab('cadastro')">
-              <span class="nav-tab-icon">➕</span>
+              <span class="nav-tab-icon">${uiIcon('user-plus', 21)}</span>
               <span>Cadastrar</span>
             </button>
             <button class="nav-tab-item ${state.currentTab === 'membros' ? 'active' : ''}" onclick="setTab('membros')">
-              <span class="nav-tab-icon">${state.isAdminLogado ? '🛡️' : '🔒'}</span>
+              <span class="nav-tab-icon">${state.isAdminLogado ? uiIcon('shield-check', 21) : uiIcon('lock', 21)}</span>
               <span>${state.isAdminLogado ? 'Admin' : 'Painel ADM'}</span>
             </button>
           </nav>
@@ -3410,23 +3511,23 @@
         html += `
           <nav class="bottom-nav-bar">
             <button class="nav-tab-item ${state.currentTab === 'motoristas' ? 'active' : ''}" onclick="setTab('motoristas')">
-              <span class="nav-tab-icon">🚗</span>
+              <span class="nav-tab-icon">${uiIcon('car', 21)}</span>
               <span>Motoristas</span>
             </button>
             <button class="nav-tab-item ${state.currentTab === 'passageiros' ? 'active' : ''}" onclick="setTab('passageiros')">
-              <span class="nav-tab-icon">🙋</span>
+              <span class="nav-tab-icon">${uiIcon('users', 21)}</span>
               <span>Passageiros</span>
             </button>
             <button class="nav-tab-item ${state.currentTab === 'meu_perfil' ? 'active' : ''}" onclick="setTab('meu_perfil')">
-              <span class="nav-tab-icon">👤</span>
+              <span class="nav-tab-icon">${uiIcon('user', 21)}</span>
               <span>Meu Perfil</span>
             </button>
             <button class="nav-tab-item ${state.currentTab === 'cadastro' ? 'active' : ''}" onclick="setTab('cadastro')">
-              <span class="nav-tab-icon">➕</span>
+              <span class="nav-tab-icon">${uiIcon('user-plus', 21)}</span>
               <span>Cadastrar</span>
             </button>
             <button class="nav-tab-item ${state.currentTab === 'membros' ? 'active' : ''}" onclick="setTab('membros')">
-              <span class="nav-tab-icon">${state.isAdminLogado ? '🛡️' : '🔒'}</span>
+              <span class="nav-tab-icon">${state.isAdminLogado ? uiIcon('shield-check', 21) : uiIcon('lock', 21)}</span>
               <span>${state.isAdminLogado ? 'Admin' : 'Painel ADM'}</span>
             </button>
           </nav>
