@@ -13,6 +13,10 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
+  <!-- Leaflet Maps (100% Gratuito - OpenStreetMap) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
   <!-- Fonte Moderna -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -674,7 +678,41 @@
     .chat-input:focus {
       border-color: #3b82f6;
     }
-  </style>
+  
+    /* Modal de Mapa GPS Leaflet (100% Gratuito) */
+    .gps-map-modal {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(7, 11, 20, 0.88);
+      backdrop-filter: blur(8px);
+      z-index: 10000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .gps-map-card {
+      background: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 20px;
+      width: 100%;
+      max-width: 480px;
+      overflow: hidden;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+    }
+    .leaflet-popup-content-wrapper {
+      background: #1e293b !important;
+      color: #f8fafc !important;
+      border-radius: 10px !important;
+      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+      font-size: 0.78rem !important;
+    }
+    .leaflet-popup-tip {
+      background: #1e293b !important;
+    }
+</style>
 </head>
 <body>
 
@@ -717,6 +755,7 @@
 
   <!-- Container do Chat em Tempo Real -->
   <div id="chat-modal-container"></div>
+  <div id="gps-map-modal-container"></div>
 
   <script>
     // ==========================================
@@ -1333,6 +1372,316 @@
     }
 
     // Logout
+    // ==========================================
+    // 9.8 SISTEMA DE GPS E MAPA EM TEMPO REAL (100% GRATUITO)
+    // ==========================================
+    let gpsMotoristaWatchId = null;
+    let gpsLiveMap = null;
+
+    function calcularDistanciaGpsMetros(lat1, lon1, lat2, lon2) {
+      if (!lat1 || !lon1 || !lat2 || !lon2) return null;
+      const R = 6371e3; // Raio da Terra em metros
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      return Math.round(R * c);
+    }
+
+    function formatarDistanciaGps(metros) {
+      if (metros === null || metros === undefined) return 'Calculando...';
+      if (metros < 1000) return `${metros} metros`;
+      return `${(metros / 1000).toFixed(1)} km`;
+    }
+
+    // 1. GPS DO PASSAGEIRO: Captura Ponto Exato de Embarque
+    async function capturarGpsPassageiro() {
+      if (!navigator.geolocation) {
+        showToast('Geolocalização não suportada pelo seu navegador.', true);
+        return;
+      }
+
+      const btn = document.getElementById('btn-gps-pass');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<span>Buscando satélite GPS...</span>`;
+      }
+
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        const precisao = Math.round(pos.coords.accuracy || 10);
+
+        if (!state.currentUser) return;
+        const u = state.currentUser;
+
+        let enderecoTxt = '';
+        try {
+          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
+          if (res.ok) {
+            const data = await res.json();
+            const road = data.address?.road || '';
+            const houseNumber = data.address?.house_number ? `, ${data.address.house_number}` : '';
+            const suburb = data.address?.suburb || data.address?.neighbourhood || '';
+            if (road) {
+              enderecoTxt = `${road}${houseNumber}${suburb ? ' - ' + suburb : ''}`;
+            }
+          }
+        } catch (e) {
+          console.log('Nominatim não acessível, usando coordenadas.');
+        }
+
+        if (!enderecoTxt) {
+          enderecoTxt = `Ponto GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)} (~precisão ${precisao}m)`;
+        }
+
+        const inpEndereco = document.getElementById('pass-endereco');
+        if (inpEndereco) {
+          inpEndereco.value = enderecoTxt;
+        }
+
+        const localizacaoGps = {
+          lat,
+          lng,
+          precisao,
+          atualizadoEm: new Date().toISOString()
+        };
+
+        try {
+          await db.collection('usuarios').doc(u.id).update({
+            localizacaoGps,
+            enderecoCompleto: enderecoTxt,
+            atualizadoEm: new Date().toISOString()
+          });
+
+          const solicitacoes = state.minhasSolicitacoes || [];
+          const ativa = solicitacoes.find(s => s.status === 'pendente' || s.status === 'aceita');
+          if (ativa) {
+            await db.collection('solicitacoes_carona').doc(ativa.id).update({
+              passageiroLat: lat,
+              passageiroLng: lng,
+              passageiroEndereco: enderecoTxt
+            });
+          }
+
+          u.localizacaoGps = localizacaoGps;
+          u.enderecoCompleto = enderecoTxt;
+          localStorage.setItem('sl_current_user', JSON.stringify(u));
+
+          tocarSom('sucesso');
+          showToast(`📍 Ponto de embarque marcado com precisão de ~${precisao}m!`);
+          renderAuthContent();
+        } catch (err) {
+          console.error('Erro ao salvar GPS:', err);
+          showToast('Erro ao salvar coordenadas: ' + err.message, true);
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = `${uiIcon('navigation', 12, '#60a5fa')} <span>Marcar Meu Ponto pelo GPS</span>`;
+          }
+        }
+      }, (err) => {
+        console.warn('Erro ao obter GPS:', err);
+        showToast('Permissão de GPS necessária. Ative a localização no seu celular.', true);
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `${uiIcon('navigation', 12, '#60a5fa')} <span>Marcar Meu Ponto pelo GPS</span>`;
+        }
+      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
+    }
+
+    // 2. GPS DO MOTORISTA: Transmissão em Tempo Real
+    function alternarGpsMotorista() {
+      if (gpsMotoristaWatchId !== null) {
+        navigator.geolocation.clearWatch(gpsMotoristaWatchId);
+        gpsMotoristaWatchId = null;
+        if (state.currentUser) {
+          state.currentUser.gpsTransmitindo = false;
+          db.collection('usuarios').doc(state.currentUser.id).update({
+            gpsTransmitindo: false,
+            atualizadoEm: new Date().toISOString()
+          }).catch(() => {});
+        }
+        tocarSom('alerta');
+        showToast('🛰️ Transmissão de GPS pausada.');
+        renderAuthContent();
+      } else {
+        if (!navigator.geolocation) {
+          showToast('Geolocalização não suportada pelo seu dispositivo.', true);
+          return;
+        }
+
+        gpsMotoristaWatchId = navigator.geolocation.watchPosition(async (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          const velocidade = pos.coords.speed ? Math.round(pos.coords.speed * 3.6) : 0;
+
+          if (!state.currentUser) return;
+          const u = state.currentUser;
+
+          const localizacaoGps = {
+            lat,
+            lng,
+            velocidade,
+            atualizadoEm: new Date().toISOString()
+          };
+
+          try {
+            await db.collection('usuarios').doc(u.id).update({
+              localizacaoGps,
+              gpsTransmitindo: true,
+              atualizadoEm: new Date().toISOString()
+            });
+            u.localizacaoGps = localizacaoGps;
+            u.gpsTransmitindo = true;
+          } catch (e) {
+            console.warn('Erro ao transmitir GPS do motorista:', e);
+          }
+        }, (err) => {
+          console.warn('Erro no watchPosition do motorista:', err);
+          showToast('Permissão de GPS necessária para transmitir trajeto.', true);
+        }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 3000 });
+
+        if (state.currentUser) {
+          state.currentUser.gpsTransmitindo = true;
+        }
+        tocarSom('sucesso');
+        showToast('🟢 GPS Ativado! Sua localização está sendo transmitida em tempo real para os passageiros.');
+        renderAuthContent();
+      }
+    }
+
+    // 3. ABRIR ROTA NO WAZE OU GOOGLE MAPS (100% GRATUITO)
+    function abrirRotaExternaGps(endereco, lat, lng) {
+      if (lat && lng) {
+        const urlMaps = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+        window.open(urlMaps, '_blank');
+      } else if (endereco) {
+        const urlMaps = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(endereco + ', São Lourenço - MG')}`;
+        window.open(urlMaps, '_blank');
+      } else {
+        showToast('Endereço ou coordenada de destino não informada.', true);
+      }
+    }
+
+    // 4. MODAL DO MAPA INTERATIVO AO VIVO (LEAFLET + OSM)
+    function abrirMapaAoVivo(motoristaNome, motLat, motLng, passageiroNome, passLat, passLng) {
+      const modalCont = document.getElementById('gps-map-modal-container');
+      if (!modalCont) return;
+
+      const pLat = passLat || -22.1156;
+      const pLng = passLng || -45.0539;
+      const mLat = motLat || (pLat + 0.005);
+      const mLng = motLng || (pLng + 0.005);
+
+      const distanciaMetros = (motLat && motLng && passLat && passLng) 
+        ? calcularDistanciaGpsMetros(motLat, motLng, passLat, passLng) 
+        : null;
+
+      const distTexto = formatarDistanciaGps(distanciaMetros);
+      const tempoEstMin = distanciaMetros ? Math.max(1, Math.round(distanciaMetros / 350)) : null;
+
+      modalCont.innerHTML = `
+        <div class="gps-map-modal" onclick="if(event.target === this) fecharMapaAoVivo()">
+          <div class="gps-map-card">
+            <!-- Cabeçalho -->
+            <div style="padding: 14px 16px; background: #1e293b; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: space-between;">
+              <div>
+                <div style="font-size: 0.92rem; font-weight: 800; color: #f8fafc; display: flex; align-items: center; gap: 6px;">
+                  ${uiIcon('navigation', 16, '#10b981')} <span>Acompanhamento em Tempo Real</span>
+                </div>
+                <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 2px;">
+                  ${distanciaMetros !== null ? `📍 Distância atual: <strong style="color: #6ee7b7;">${distTexto}</strong> (~ ${tempoEstMin} min)` : 'Trajeto entre motorista e ponto de embarque'}
+                </div>
+              </div>
+              <button type="button" onclick="fecharMapaAoVivo()" style="background: rgba(255,255,255,0.08); border: none; border-radius: 50%; width: 32px; height: 32px; color: #cbd5e1; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; font-weight: bold;">
+                ✕
+              </button>
+            </div>
+
+            <!-- Container do Leaflet -->
+            <div id="leaflet-map-view" style="width: 100%; height: 340px; background: #070b14;"></div>
+
+            <!-- Rodapé com Detalhes e Ações -->
+            <div style="padding: 12px 16px; background: #1e293b; border-top: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+              <div style="font-size: 0.73rem; color: #cbd5e1;">
+                <div>🚗 <strong>Motorista:</strong> ${motoristaNome}</div>
+                <div style="margin-top: 2px;">🙋 <strong>Passageiro:</strong> ${passageiroNome}</div>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" style="padding: 7px 12px; font-size: 0.74rem;" onclick="abrirRotaExternaGps('', ${pLat}, ${pLng})">
+                ${uiIcon('navigation', 13)} <span>Abrir no Waze</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      setTimeout(() => {
+        try {
+          if (typeof L === 'undefined') {
+            console.warn('Leaflet não carregado');
+            return;
+          }
+
+          if (gpsLiveMap) {
+            gpsLiveMap.remove();
+            gpsLiveMap = null;
+          }
+
+          const map = L.map('leaflet-map-view').setView([pLat, pLng], 15);
+          gpsLiveMap = map;
+
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap'
+          }).addTo(map);
+
+          const iconPass = L.divIcon({
+            className: 'custom-gps-icon',
+            html: '<div style="background: #3b82f6; width: 30px; height: 30px; border-radius: 50%; border: 3px solid #ffffff; box-shadow: 0 4px 10px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; font-size: 15px;">🙋</div>',
+            iconSize: [30, 30],
+            iconAnchor: [15, 15]
+          });
+
+          const iconCar = L.divIcon({
+            className: 'custom-gps-icon',
+            html: '<div style="background: #10b981; width: 32px; height: 32px; border-radius: 50%; border: 3px solid #ffffff; box-shadow: 0 4px 10px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; font-size: 16px;">🚗</div>',
+            iconSize: [32, 32],
+            iconAnchor: [16, 16]
+          });
+
+          L.marker([pLat, pLng], { icon: iconPass }).addTo(map)
+            .bindPopup(`<b>Ponto de Embarque</b><br>${passageiroNome}`)
+            .openPopup();
+
+          L.marker([mLat, mLng], { icon: iconCar }).addTo(map)
+            .bindPopup(`<b>Carro de ${motoristaNome}</b><br>${distTexto}`);
+
+          const polyline = L.polyline([[mLat, mLng], [pLat, pLng]], {
+            color: '#10b981',
+            weight: 3,
+            dashArray: '6, 8',
+            opacity: 0.8
+          }).addTo(map);
+
+          map.fitBounds(polyline.getBounds().pad(0.3));
+        } catch (e) {
+          console.error('Erro ao montar mapa Leaflet:', e);
+        }
+      }, 200);
+    }
+
+    function fecharMapaAoVivo() {
+      if (gpsLiveMap) {
+        gpsLiveMap.remove();
+        gpsLiveMap = null;
+      }
+      const modalCont = document.getElementById('gps-map-modal-container');
+      if (modalCont) modalCont.innerHTML = '';
+    }
+
     function deslogar() {
       if (solicitacoesUnsubscribe) {
         solicitacoesUnsubscribe();
@@ -3707,6 +4056,27 @@
                 `;
               })()}
 
+              <!-- Card de Controle de GPS do Motorista -->
+              <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(59, 130, 246, 0.12)); border: 1.5px solid ${u.gpsTransmitindo ? 'rgba(16, 185, 129, 0.65)' : 'rgba(255, 255, 255, 0.1)'}; border-radius: 16px; padding: 14px; margin-bottom: 20px; text-align: left;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                  <div>
+                    <div style="font-size: 0.84rem; font-weight: 800; color: ${u.gpsTransmitindo ? '#6ee7b7' : '#f8fafc'}; display: flex; align-items: center; gap: 6px;">
+                      ${uiIcon('navigation', 15, u.gpsTransmitindo ? '#10b981' : '#94a3b8')} 
+                      <span>GPS em Tempo Real (${u.gpsTransmitindo ? 'Transmitindo' : 'Pausado'})</span>
+                    </div>
+                    <p style="font-size: 0.72rem; color: #cbd5e1; margin-top: 3px; line-height: 1.35;">
+                      ${u.gpsTransmitindo 
+                        ? '🟢 Sua localização está sendo transmitida aos passageiros em tempo real.' 
+                        : 'Ligue o GPS ao sair de casa para os passageiros acompanharem o carro chegando.'}
+                    </p>
+                  </div>
+                  <button type="button" class="btn ${u.gpsTransmitindo ? 'btn-danger' : 'btn-success'} btn-sm" style="padding: 8px 14px; font-size: 0.76rem; white-space: nowrap;" onclick="alternarGpsMotorista()">
+                    ${uiIcon(u.gpsTransmitindo ? 'x-circle' : 'navigation', 14)} 
+                    <span>${u.gpsTransmitindo ? 'Pausar GPS' : 'Ativar GPS'}</span>
+                  </button>
+                </div>
+              </div>
+
               <!-- 4. Passageiros Aguardando Carona no Bairro (Classificados por Proximidade) -->
               <div style="margin-top: 10px; margin-bottom: 20px; text-align: left;">
                 <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
@@ -4099,6 +4469,59 @@
                           Os motoristas voluntários estão vendo você na lista de pessoas aguardando no seu bairro. Escolha um motorista abaixo para pedir sua carona!
                         </p>
                       </div>
+                    </div>
+                  </div>
+                `;
+              })()}
+
+              <!-- Painel de Radar GPS em Tempo Real para o Passageiro -->
+              ${(() => {
+                const solicitacoes = state.minhasSolicitacoes || [];
+                const resAtiva = solicitacoes.find(s => s.status === 'aceita');
+                const pedPendente = solicitacoes.find(s => s.status === 'pendente');
+                const solAtiva = resAtiva || pedPendente;
+                const temCarona = solAtiva || (u.jaPegouCaronaHoje && u.caronaComMotorista);
+
+                if (!temCarona) return '';
+
+                const motId = solAtiva ? solAtiva.motoristaId : '';
+                const motNome = solAtiva ? solAtiva.motoristaNome : (u.caronaComMotorista || 'Motorista');
+                const motDoc = (state.allUsers || []).find(m => (motId && m.id === motId) || m.nome === motNome);
+                const motGps = motDoc ? motDoc.localizacaoGps : null;
+                const isTransmitindo = motDoc ? motDoc.gpsTransmitindo : false;
+                const passGps = u.localizacaoGps;
+
+                const distMetros = (motGps && passGps) 
+                  ? calcularDistanciaGpsMetros(motGps.lat, motGps.lng, passGps.lat, passGps.lng) 
+                  : null;
+                const distFmt = formatarDistanciaGps(distMetros);
+                const tempoAprox = distMetros ? Math.max(1, Math.round(distMetros / 350)) : null;
+
+                return `
+                  <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(59, 130, 246, 0.12)); border: 1.5px solid rgba(16, 185, 129, 0.45); border-radius: 16px; padding: 14px; margin-bottom: 20px; text-align: left;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                      <span style="font-size: 0.84rem; font-weight: 800; color: #6ee7b7; display: flex; align-items: center; gap: 6px;">
+                        ${uiIcon('navigation', 15, '#10b981')} Radar de Aproximação (GPS do Carro)
+                      </span>
+                      <span style="font-size: 0.68rem; font-weight: 700; background: ${isTransmitindo ? 'rgba(16, 185, 129, 0.25)' : 'rgba(245, 158, 11, 0.2)'}; color: ${isTransmitindo ? '#6ee7b7' : '#fde68a'}; padding: 2px 7px; border-radius: 6px;">
+                        ${isTransmitindo ? '🟢 GPS Ao Vivo' : '🛰️ Aguardando Motorista'}
+                      </span>
+                    </div>
+
+                    <div style="font-size: 0.77rem; color: #f8fafc; line-height: 1.4; margin-bottom: 10px;">
+                      ${isTransmitindo && distMetros !== null ? `
+                        O carro de <strong style="color: #6ee7b7;">${motNome}</strong> está a <strong style="color: #fde68a;">${distFmt}</strong> de você (chega em aprox. <strong>${tempoAprox} min</strong>).
+                      ` : isTransmitindo ? `
+                        O motorista <strong style="color: #6ee7b7;">${motNome}</strong> está com GPS ativado transmitindo o trajeto!
+                      ` : `
+                        O motorista <strong style="color: #f8fafc;">${motNome}</strong> ainda não iniciou a transmissão do GPS. Assim que ele ligar o percurso, o carrinho ao vivo aparecerá aqui!
+                      `}
+                    </div>
+
+                    <div style="display: flex; gap: 8px;">
+                      <button type="button" class="btn btn-success btn-sm" style="flex: 1; padding: 8px 12px; font-size: 0.75rem;" onclick="abrirMapaAoVivo('${motNome}', ${motGps ? motGps.lat : 'null'}, ${motGps ? motGps.lng : 'null'}, '${u.nome}', ${passGps ? passGps.lat : 'null'}, ${passGps ? passGps.lng : 'null'})">
+                        ${uiIcon('navigation', 14)} <span>Ver Mapa do Trajeto ao Vivo</span>
+                      </button>
                     </div>
                   </div>
                 `;
