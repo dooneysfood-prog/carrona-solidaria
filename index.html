@@ -1379,6 +1379,106 @@
       }
     }
 
+    // ==========================================
+    // 9.5.1 MENSAGENS RÁPIDAS (MOTORISTA E PASSAGEIRO)
+    // ==========================================
+    async function enviarMensagemRapidaChat(texto) {
+      if (!state.chatAtivo || !state.currentUser || !texto) return;
+      const meuId = state.currentUser.id;
+      const meuNome = state.currentUser.nome;
+      const meuFoto = state.currentUser.fotoUrl || '';
+      const meuPapel = state.currentUser.papelPadrao || 'participante';
+      const timestamp = new Date().toISOString();
+      const tempId = 'temp_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
+
+      const novaMsg = {
+        chatId: state.chatAtivo.chatId,
+        remetenteId: meuId,
+        remetenteNome: meuNome,
+        remetenteFoto: meuFoto,
+        remetentePapel: meuPapel,
+        destinatarioId: state.chatAtivo.outroId,
+        destinatarioNome: state.chatAtivo.outroNome,
+        texto,
+        timestamp
+      };
+
+      state.chatMensagens.push({ id: tempId, ...novaMsg });
+      seenChatDocIds.add(tempId);
+      renderChatMensagensApenas();
+      tocarSom('sucesso');
+
+      try {
+        await db.collection('chat_mensagens').add(novaMsg);
+      } catch (err) {
+        console.error('Erro ao enviar mensagem rápida no chat:', err);
+      }
+    }
+
+    async function enviarAvisoMotoristaParaPassageiro(passageiroId, passageiroNome, tipo) {
+      if (!state.currentUser) return;
+      const u = state.currentUser;
+      const chatId = gerarChatId(u.id, passageiroId);
+      const isJaChegando = tipo === 'ja_chegando';
+      const texto = isJaChegando 
+        ? `🚗 Olá ${passageiroNome}! Já estou chegando no seu ponto de embarque, fique atento(a)!`
+        : `📍 Olá ${passageiroNome}! Fica no ponto de embarque, estou quase aí!`;
+
+      try {
+        await db.collection('chat_mensagens').add({
+          chatId,
+          remetenteId: u.id,
+          remetenteNome: u.nome,
+          remetenteFoto: u.fotoUrl || '',
+          remetentePapel: 'motorista',
+          destinatarioId: passageiroId,
+          destinatarioNome: passageiroNome,
+          texto,
+          timestamp: new Date().toISOString()
+        });
+        tocarSom('sucesso');
+        showToast(isJaChegando ? `✓ Aviso enviado para ${passageiroNome}: Já estou chegando!` : `✓ Aviso enviado para ${passageiroNome}: Fica no ponto!`);
+      } catch (err) {
+        console.error('Erro ao enviar aviso:', err);
+        showToast('Erro ao enviar aviso: ' + err.message, true);
+      }
+    }
+
+    async function enviarAvisoPassageiroParaMotorista(motoristaId, motoristaNome, tipo) {
+      if (!state.currentUser) return;
+      const u = state.currentUser;
+      const mId = motoristaId || (state.minhasSolicitacoes && (state.minhasSolicitacoes.find(s => s.status === 'aceita') || {}).motoristaId);
+      const mNome = motoristaNome || u.caronaComMotorista || 'Motorista';
+      if (!mId) {
+        showToast('Nenhum motorista vinculado no momento.', true);
+        return;
+      }
+      const chatId = gerarChatId(u.id, mId);
+      const isNoPonto = tipo === 'ja_no_ponto';
+      const texto = isNoPonto
+        ? `✅ Olá ${mNome}! OK, já estou aqui no ponto de embarque te aguardando!`
+        : `🚶‍♂️ Olá ${mNome}! Estou chegando no ponto de embarque, chego em instantes!`;
+
+      try {
+        await db.collection('chat_mensagens').add({
+          chatId,
+          remetenteId: u.id,
+          remetenteNome: u.nome,
+          remetenteFoto: u.fotoUrl || '',
+          remetentePapel: 'passageiro',
+          destinatarioId: mId,
+          destinatarioNome: mNome,
+          texto,
+          timestamp: new Date().toISOString()
+        });
+        tocarSom('sucesso');
+        showToast(isNoPonto ? `✓ Mensagem enviada para ${mNome}: OK, já estou no ponto!` : `✓ Mensagem enviada para ${mNome}: Estou chegando no ponto!`);
+      } catch (err) {
+        console.error('Erro ao enviar mensagem:', err);
+        showToast('Erro ao enviar mensagem: ' + err.message, true);
+      }
+    }
+
     function renderChatMensagensApenas() {
       const container = document.getElementById('chat-messages-body');
       if (!container || !state.chatAtivo) return;
@@ -1469,14 +1569,33 @@
               <!-- Mensagens renderizadas dinamicamente -->
             </div>
 
-            <form class="chat-footer" onsubmit="enviarMensagemChat(event)">
-              <div style="display: flex; gap: 8px; align-items: center; width: 100%;">
+            <div class="chat-footer" style="display: flex; flex-direction: column; gap: 8px;">
+              <!-- BOTOES DE MENSAGENS RAPIDAS NO CHAT -->
+              <div style="display: flex; gap: 6px; overflow-x: auto; width: 100%; padding-bottom: 2px;">
+                ${isMotorista ? `
+                  <button type="button" class="btn btn-sm" style="padding: 5px 10px; font-size: 0.72rem; white-space: nowrap; border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7; background: rgba(16, 185, 129, 0.12); border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 4px;" onclick="enviarMensagemRapidaChat('✅ OK, já estou no ponto!')">
+                    ${uiIcon('check', 12, '#10b981')} OK, já estou no ponto
+                  </button>
+                  <button type="button" class="btn btn-sm" style="padding: 5px 10px; font-size: 0.72rem; white-space: nowrap; border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd; background: rgba(59, 130, 246, 0.12); border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 4px;" onclick="enviarMensagemRapidaChat('🚶‍♂️ Estou chegando no ponto!')">
+                    ${uiIcon('navigation', 12, '#60a5fa')} Estou chegando no ponto
+                  </button>
+                ` : `
+                  <button type="button" class="btn btn-sm" style="padding: 5px 10px; font-size: 0.72rem; white-space: nowrap; border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7; background: rgba(16, 185, 129, 0.12); border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 4px;" onclick="enviarMensagemRapidaChat('🚗 Já estou chegando! Fique atento(a).')">
+                    ${uiIcon('car', 12, '#10b981')} Já estou chegando
+                  </button>
+                  <button type="button" class="btn btn-sm" style="padding: 5px 10px; font-size: 0.72rem; white-space: nowrap; border: 1px solid rgba(245, 158, 11, 0.4); color: #fde68a; background: rgba(245, 158, 11, 0.12); border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 4px;" onclick="enviarMensagemRapidaChat('📍 Fica no ponto! Estou quase aí.')">
+                    ${uiIcon('map-pin', 12, '#f59e0b')} Fica no ponto
+                  </button>
+                `}
+              </div>
+
+              <form onsubmit="enviarMensagemChat(event)" style="display: flex; gap: 8px; align-items: center; width: 100%;">
                 <input type="text" id="chatInputText" class="chat-input" placeholder="Digite uma mensagem..." autocomplete="off" required />
                 <button type="submit" class="btn btn-primary" style="width: 44px; height: 44px; padding: 0; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;">
                   ${uiIcon('send', 18)}
                 </button>
-              </div>
-            </form>
+              </form>
+            </div>
           </div>
         </div>
       `;
@@ -2255,6 +2374,15 @@
                         <div style="font-size: 0.74rem; color: #cbd5e1; margin-top: 4px; word-break: break-word;">
                           ${uiIcon('map-pin', 12, '#60a5fa')} <strong>Embarque:</strong> ${s.passageiroEndereco || 'Ponto de encontro'}
                         </div>
+                        <!-- BOTOES DE AVISO DO MOTORISTA AO PASSAGEIRO -->
+                        <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); display: flex; gap: 6px; flex-wrap: wrap;">
+                          <button type="button" class="btn btn-sm" style="flex: 1; min-width: 135px; padding: 6px 10px; font-size: 0.73rem; background: rgba(16, 185, 129, 0.18); border: 1px solid rgba(16, 185, 129, 0.5); color: #6ee7b7; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;" onclick="enviarAvisoMotoristaParaPassageiro('${s.passageiroId}', '${s.passageiroNome.replace(/'/g, "\\'")}', 'ja_chegando')">
+                            ${uiIcon('car', 13, '#10b981')} <span>Já estou chegando</span>
+                          </button>
+                          <button type="button" class="btn btn-sm" style="flex: 1; min-width: 115px; padding: 6px 10px; font-size: 0.73rem; background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.5); color: #fde68a; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;" onclick="enviarAvisoMotoristaParaPassageiro('${s.passageiroId}', '${s.passageiroNome.replace(/'/g, "\\'")}', 'fica_no_ponto')">
+                            ${uiIcon('map-pin', 13, '#f59e0b')} <span>Fica no ponto</span>
+                          </button>
+                        </div>
                         <div style="margin-top: 6px; text-align: right;">
                           <button class="btn-outline" style="border: none; background: transparent; color: #f87171; font-size: 0.7rem; cursor: pointer; text-decoration: underline;" onclick="liberarVagaPassageiro('${s.id}', '${s.passageiroId}', '${s.passageiroNome.replace(/'/g, "\\'")}')">
                             Liberar esta vaga
@@ -2496,6 +2624,24 @@
                             </span>
                             <strong style="color: #f8fafc; font-size: 0.82rem; line-height: 1.45; word-break: break-word; overflow-wrap: break-word; white-space: normal; display: block;">${pontoEmbarque}</strong>
                           </div>
+                        </div>
+                      </div>
+
+                      <!-- BOTOES DE RESPOSTA RAPIDA DO PASSAGEIRO -->
+                      <div style="background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px;">
+                        <div style="font-size: 0.73rem; font-weight: 700; color: #93c5fd; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
+                          <span style="display: flex; align-items: center; gap: 5px;">
+                            ${uiIcon('chat', 13, '#60a5fa')} Avisar o Motorista com 1 Toque:
+                          </span>
+                          <span style="font-size: 0.65rem; color: #94a3b8;">${motNome}</span>
+                        </div>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                          <button type="button" class="btn btn-sm" style="flex: 1; min-width: 140px; padding: 8px 10px; font-size: 0.74rem; background: rgba(16, 185, 129, 0.18); border: 1px solid rgba(16, 185, 129, 0.45); color: #6ee7b7; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="enviarAvisoPassageiroParaMotorista('${motId || (motObj ? motObj.id : '')}', '${motNome.replace(/'/g, "\\'")}', 'ja_no_ponto')">
+                            ${uiIcon('check', 13, '#10b981')} <span>OK, já estou no ponto</span>
+                          </button>
+                          <button type="button" class="btn btn-sm" style="flex: 1; min-width: 140px; padding: 8px 10px; font-size: 0.74rem; background: rgba(59, 130, 246, 0.18); border: 1px solid rgba(59, 130, 246, 0.45); color: #93c5fd; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="enviarAvisoPassageiroParaMotorista('${motId || (motObj ? motObj.id : '')}', '${motNome.replace(/'/g, "\\'")}', 'chegando_ponto')">
+                            ${uiIcon('navigation', 13, '#60a5fa')} <span>Estou chegando no ponto</span>
+                          </button>
                         </div>
                       </div>
 
