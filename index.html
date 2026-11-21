@@ -1953,7 +1953,7 @@
                             </span>
                           </div>
 
-                          <div style="font-size: 0.76rem; color: #cbd5e1; background: rgba(30, 41, 59, 0.5); padding: 8px 10px; border-radius: 8px; margin-bottom: 10px;">
+                          <div style="font-size: 0.76rem; color: #cbd5e1; background: rgba(30, 41, 59, 0.5); padding: 8px 10px; border-radius: 8px; margin-bottom: 10px; word-break: break-word;">
                             <div>${uiIcon('map-pin', 12, '#60a5fa')} <strong>Embarque:</strong> ${s.passageiroEndereco || 'Ponto no bairro'}</div>
                             ${s.passageiroAcomp ? `<div style="margin-top: 3px;">${uiIcon('users', 12, '#93c5fd')} <strong>Acompanhantes:</strong> ${s.passageiroAcomp}</div>` : ''}
                           </div>
@@ -2001,7 +2001,7 @@
                             ${uiIcon('chat', 13)} <span>Chat</span>
                           </button>
                         </div>
-                        <div style="font-size: 0.74rem; color: #cbd5e1; margin-top: 4px;">
+                        <div style="font-size: 0.74rem; color: #cbd5e1; margin-top: 4px; word-break: break-word;">
                           ${uiIcon('map-pin', 12, '#60a5fa')} <strong>Embarque:</strong> ${s.passageiroEndereco || 'Ponto de encontro'}
                         </div>
                         <div style="margin-top: 6px; text-align: right;">
@@ -2189,11 +2189,7 @@
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 0.76rem;">
                           <div>
                             <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Veículo / Carro:</span>
-                            <strong style="color: #6ee7b7; font-size: 0.82rem;">${veiculoNome}</strong>
-                          </div>
-                          <div>
-                            <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Sua Vaga no Carro:</span>
-                            <strong style="color: #34d399; font-size: 0.82rem;">${qtdVagas} vaga(s)${acompInfo}</strong>
+                            <strong style="color: #6ee7b7; font-size: 0.82rem; word-break: break-word;">${veiculoNome}</strong>
                           </div>
                           <div>
                             <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Horário de Saída:</span>
@@ -2201,9 +2197,15 @@
                               ${uiIcon('clock', 12, '#fde68a')} ${saidaHorario}
                             </strong>
                           </div>
-                          <div>
-                            <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Ponto de Embarque:</span>
-                            <strong style="color: #f8fafc; font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;">${pontoEmbarque}</strong>
+                          <div style="grid-column: span 2; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 8px;">
+                            <span style="color: #94a3b8; display: block; font-size: 0.68rem;">Sua Vaga no Carro:</span>
+                            <strong style="color: #34d399; font-size: 0.82rem; word-break: break-word;">${qtdVagas} vaga(s)${acompInfo}</strong>
+                          </div>
+                          <div style="grid-column: span 2; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 8px;">
+                            <span style="color: #94a3b8; display: flex; align-items: center; gap: 4px; font-size: 0.68rem; margin-bottom: 2px;">
+                              ${uiIcon('map-pin', 12, '#60a5fa')} Ponto de Embarque:
+                            </span>
+                            <strong style="color: #f8fafc; font-size: 0.82rem; line-height: 1.45; word-break: break-word; overflow-wrap: break-word; white-space: normal; display: block;">${pontoEmbarque}</strong>
                           </div>
                         </div>
                       </div>
