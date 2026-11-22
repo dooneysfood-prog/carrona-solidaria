@@ -12,6 +12,7 @@
   <!-- SDKs Oficiais do Firebase -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
 
   <!-- Leaflet Maps (100% Gratuito - OpenStreetMap) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -999,6 +1000,134 @@
       };
     }
 
+    
+    // ==========================================
+    // SISTEMA NATIVO DE NOTIFICAÇÕES PUSH COM ALARME
+    // ==========================================
+    let pushIniciado = false;
+    async function inicializarPushNotifications() {
+      console.log('[Push] Inicializando sistema de notificações e alarmes...');
+      
+      // 1. Android Nativo via Capacitor
+      if (window.Capacitor && window.Capacitor.isPluginAvailable('PushNotifications')) {
+        const Push = window.Capacitor.Plugins.PushNotifications;
+        try {
+          // Cria o canal de alarme de máxima prioridade (para Android 8.0 até Android 15+)
+          await Push.createChannel({
+            id: 'comunidade_alarmes_urgentes',
+            name: 'Alertas Urgentes de Carona',
+            description: 'Canal prioritário com alarme sonoro para avisos de caronas e comunicados',
+            importance: 5, // IMPORTANCE_HIGH (Android)
+            visibility: 1, // VISIBILITY_PUBLIC (visível na tela bloqueada)
+            sound: 'alarm_sound',
+            vibration: true,
+            lights: true,
+            lightColor: '#3b82f6'
+          }).catch(err => console.warn('[Push] createChannel aviso:', err));
+
+          // Solicita permissão runtime (Obrigatório para Android 13+)
+          let perm = await Push.checkPermissions();
+          if (perm.receive !== 'granted') {
+            perm = await Push.requestPermissions();
+          }
+
+          if (perm.receive === 'granted') {
+            await Push.register();
+
+            if (!pushIniciado) {
+              pushIniciado = true;
+
+              Push.addListener('registration', async (token) => {
+                console.log('[Push] Token FCM nativo registrado com sucesso:', token.value);
+                localStorage.setItem('sl_fcm_token', token.value);
+                salvarTokenNoFirestore(token.value);
+              });
+
+              Push.addListener('registrationError', (error) => {
+                console.error('[Push] Erro no registro de token FCM:', error);
+              });
+
+              Push.addListener('pushNotificationReceived', (notification) => {
+                console.log('[Push] Notificação recebida em 1º plano:', notification);
+                tocarSom('alarme');
+                showToast(`🚨 ${notification.title || 'Aviso Urgente'}: ${notification.body || ''}`);
+              });
+
+              Push.addListener('pushNotificationActionPerformed', (action) => {
+                console.log('[Push] Usuário tocou na notificação:', action);
+              });
+            }
+          } else {
+            console.warn('[Push] Permissão negada pelo usuário no Android:', perm.receive);
+          }
+        } catch (e) {
+          console.error('[Push] Erro ao configurar PushNotifications no Capacitor:', e);
+        }
+      }
+      // 2. Web Fallback (PWA no Navegador)
+      else if (typeof firebase !== 'undefined' && firebase.messaging && 'Notification' in window) {
+        try {
+          if (Notification.permission === 'default') {
+            await Notification.requestPermission();
+          }
+          if (Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+            const swReg = await navigator.serviceWorker.register('/firebase-messaging-sw.js').catch(() => null);
+            if (swReg) {
+              const messaging = firebase.messaging();
+              const token = await messaging.getToken({
+                serviceWorkerRegistration: swReg
+              }).catch(err => console.warn('[Push Web] getToken erro:', err));
+
+              if (token) {
+                console.log('[Push Web] Token web obtido:', token);
+                localStorage.setItem('sl_fcm_token', token);
+                salvarTokenNoFirestore(token);
+              }
+            }
+          }
+        } catch (err) {
+          console.warn('[Push Web] Erro no fallback web:', err);
+        }
+      }
+    }
+
+    async function salvarTokenNoFirestore(token) {
+      if (!token || !db || !state.currentUser || !state.currentUser.id) return;
+      try {
+        await db.collection('usuarios').doc(state.currentUser.id).update({
+          fcmToken: token,
+          fcmPlataforma: window.Capacitor?.isNativePlatform() ? 'android' : 'web',
+          fcmAtualizadoEm: new Date().toISOString()
+        });
+        console.log('[Push] Token atualizado com sucesso no Firestore para:', state.currentUser.nome);
+      } catch (err) {
+        console.warn('[Push] Erro ao persistir fcmToken:', err);
+      }
+    }
+
+    async function testarAlarmeSonoro() {
+      tocarSom('alarme');
+      showToast('🔊 Testando Alarme! Tocando som e vibrando...');
+
+      if (window.Capacitor && window.Capacitor.isPluginAvailable('PushNotifications')) {
+        try {
+          const Push = window.Capacitor.Plugins.PushNotifications;
+          let perm = await Push.checkPermissions();
+          if (perm.receive !== 'granted') {
+            perm = await Push.requestPermissions();
+          }
+          if (perm.receive === 'granted') {
+            await Push.register();
+            showToast('✅ Alarme testado! Notificações em segundo plano ativas com som.');
+          } else {
+            showToast('⚠️ Permissão de notificações desativada no Android.', true);
+          }
+        } catch (e) {
+          console.warn('Erro ao verificar push nativo no teste:', e);
+        }
+      }
+    }
+
     function setupUsuariosListener() {
       if (!db) return;
       db.collection('usuarios').onSnapshot((snapshot) => {
@@ -1012,6 +1141,10 @@
           if (atualizado) {
             state.currentUser = atualizado;
             localStorage.setItem('sl_current_user', JSON.stringify(atualizado));
+          }
+          const cachedToken = localStorage.getItem('sl_fcm_token');
+          if (cachedToken && (!state.currentUser.fcmToken || state.currentUser.fcmToken !== cachedToken)) {
+            salvarTokenNoFirestore(cachedToken);
           }
           renderAuthContent();
         }
@@ -1113,6 +1246,24 @@
           gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
           osc.start(ctx.currentTime);
           osc.stop(ctx.currentTime + 0.35);
+        } else if (tipo === 'alarme') {
+          // Sirene potente e rápida de atenção para alertas de carona e avisos
+          [0, 0.22, 0.44, 0.66].forEach(offset => {
+            const o = ctx.createOscillator();
+            const g = ctx.createGain();
+            o.type = 'sawtooth';
+            o.frequency.setValueAtTime(950, ctx.currentTime + offset);
+            o.frequency.setValueAtTime(1450, ctx.currentTime + offset + 0.09);
+            g.gain.setValueAtTime(0.35, ctx.currentTime + offset);
+            g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.18);
+            o.connect(g);
+            g.connect(ctx.destination);
+            o.start(ctx.currentTime + offset);
+            o.stop(ctx.currentTime + offset + 0.18);
+          });
+          if (navigator.vibrate) {
+            try { navigator.vibrate([300, 150, 300, 150, 500]); } catch (e) {}
+          }
         } else if (tipo === 'alerta') {
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(440, ctx.currentTime);
@@ -1213,6 +1364,7 @@
           state.currentUser = adminUser;
           state.modoAdmAtivo = true;
           localStorage.setItem('sl_current_user', JSON.stringify(adminUser));
+          inicializarPushNotifications();
           setupSolicitacoesListener();
           setupChatGlobalListener();
           setupAvisosComunidadeListener();
@@ -1251,6 +1403,7 @@
         // Salva usuário na sessão
         state.currentUser = userFound;
         localStorage.setItem('sl_current_user', JSON.stringify(userFound));
+        inicializarPushNotifications();
         setupSolicitacoesListener();
         setupChatGlobalListener();
         tocarSom('sucesso');
@@ -1356,6 +1509,7 @@
         const usuarioLogado = { id: docRefId, ...novoUsuario };
         state.currentUser = usuarioLogado;
         localStorage.setItem('sl_current_user', JSON.stringify(usuarioLogado));
+        inicializarPushNotifications();
         setupSolicitacoesListener();
         setupChatGlobalListener();
         tocarSom('sucesso');
@@ -3807,6 +3961,22 @@
 
             ${state.modoAdmAtivo ? renderPainelAdminHtml() : ''}
 
+            <!-- CARTÃO DE STATUS DE NOTIFICAÇÃO E ALARME -->
+            <div style="background: linear-gradient(135deg, rgba(30, 58, 138, 0.22), rgba(15, 23, 42, 0.7)); border: 1.5px solid rgba(59, 130, 246, 0.35); border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left;">
+              <div>
+                <div style="font-size: 0.82rem; font-weight: 800; color: #93c5fd; display: flex; align-items: center; gap: 6px;">
+                  ${uiIcon('bell', 15, '#60a5fa')} <span>Alarme & Notificações</span>
+                  <span style="font-size: 0.65rem; background: rgba(16, 185, 129, 0.25); color: #6ee7b7; padding: 2px 7px; border-radius: 6px; font-weight: 700;">🟢 Ativo</span>
+                </div>
+                <div style="font-size: 0.72rem; color: #cbd5e1; margin-top: 3px; line-height: 1.3;">
+                  Canal prioritário: toca som alto mesmo com o celular bloqueado ou app fechado.
+                </div>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" style="padding: 7px 11px; font-size: 0.72rem; white-space: nowrap; font-weight: 700; border-radius: 8px;" onclick="testarAlarmeSonoro()">
+                ${uiIcon('volume-2', 13)} <span>Testar Alarme</span>
+              </button>
+            </div>
+
             <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 14px; text-align: left; font-size: 0.82rem; margin-bottom: 16px; line-height: 1.5;">
               <div style="margin-bottom: 4px;">
                 ${uiIcon('map-pin', 14, '#60a5fa')} <strong>Bairro:</strong> <span style="color:#60a5fa;">${u.bairro}</span>
@@ -5031,6 +5201,7 @@
 
     // Inicializa a escuta em tempo real e a renderização na primeira carga
     setupUsuariosListener();
+    inicializarPushNotifications();
     setupSolicitacoesGeraisListener();
     setupAvisosComunidadeListener();
     if (state.currentUser) {

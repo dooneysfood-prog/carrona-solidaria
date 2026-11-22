@@ -15,15 +15,34 @@ const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage((payload) => {
   console.log('[firebase-messaging-sw.js] Mensagem recebida em segundo plano: ', payload);
-  const notificationTitle = payload.notification ? payload.notification.title : 'Alerta de Carona';
+  const notificationTitle = (payload.notification && payload.notification.title) || (payload.data && payload.data.title) || '🚨 Alerta de Carona!';
   const notificationOptions = {
-    body: payload.notification ? payload.notification.body : 'Novo comunicado do grupo da comunidade.',
-    icon: '/manifest.json',
-    vibrate: [300, 100, 300, 100, 600],
+    body: (payload.notification && payload.notification.body) || (payload.data && payload.data.body) || 'Novo comunicado importante da comunidade.',
+    icon: '/logo.png',
+    badge: '/logo.png',
+    vibrate: [500, 200, 500, 200, 500],
     tag: 'comunidade-alerta-fcm',
     renotify: true,
-    data: payload.data
+    requireInteraction: true,
+    silent: false,
+    data: payload.data || {}
   };
 
   self.registration.showNotification(notificationTitle, notificationOptions);
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow('/');
+      }
+    })
+  );
 });
