@@ -1008,9 +1008,45 @@
     // ==========================================
     
     // ==========================================
-    // SISTEMA ONESIGNAL PUSH NOTIFICATIONS
+    // SISTEMA ONESIGNAL PUSH NOTIFICATIONS & DISPARO DIRETO
     // ==========================================
     const ONESIGNAL_APP_ID = "1011727b-d7b1-4ca3-9c28-28439fa84aac";
+    const ONESIGNAL_REST_KEY = "os_v2_app_caixe66xwfgkhhbifbbz7kckvs5h6jdtfk7e5tfb2isufpno246fqa7xxvgtlldhkdo7y3s6m5ur7d2sdxhymdrdkecrnwpgmzyho5y";
+
+    async function dispararNotificacaoPushOneSignal({ destinatarioId = null, titulo, mensagem, dados = {} }) {
+      console.log('[OneSignal] Disparando notificação:', { destinatarioId, titulo, mensagem });
+      const payload = {
+        app_id: ONESIGNAL_APP_ID,
+        headings: { pt: titulo, en: titulo },
+        contents: { pt: mensagem, en: mensagem },
+        existing_android_channel_id: "comunidade_alarmes_urgentes",
+        priority: 10,
+        data: dados
+      };
+
+      if (destinatarioId) {
+        payload.target_channel = "push";
+        payload.include_aliases = { external_id: [destinatarioId] };
+      } else {
+        payload.included_segments = ["Total Subscriptions", "Subscribed Users"];
+      }
+
+      try {
+        const response = await fetch("https://onesignal.com/api/v1/notifications", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Authorization": "Key " + ONESIGNAL_REST_KEY
+          },
+          body: JSON.stringify(payload)
+        });
+        const json = await response.json();
+        console.log('[OneSignal API] Resposta de envio:', json);
+        return json;
+      } catch (err) {
+        console.warn('[OneSignal API] Erro ao disparar notificação:', err);
+      }
+    }
 
     function inicializarOneSignal() {
       console.log('[OneSignal] Inicializando OneSignal App ID:', ONESIGNAL_APP_ID);
@@ -2283,6 +2319,13 @@
 
         try {
           await db.collection('chat_mensagens').add(novaMsg);
+          // Dispara Push OneSignal com o ponto de GPS
+          dispararNotificacaoPushOneSignal({
+            destinatarioId: state.chatAtivo.outroId,
+            titulo: `📍 Localização GPS de ${meuNome}`,
+            mensagem: `Ponto de Embarque: ${enderecoTxt}`,
+            dados: { tipo: 'localizacao', lat, lng, endereco: enderecoTxt }
+          });
         } catch (err) {
           console.error('Erro ao salvar localizacao no chat:', err);
         }
@@ -2331,6 +2374,13 @@
 
       try {
         await db.collection('chat_mensagens').add(novaMsg);
+        // Dispara Push OneSignal para o outro usuário no celular
+        dispararNotificacaoPushOneSignal({
+          destinatarioId: state.chatAtivo.outroId,
+          titulo: `💬 ${meuNome}`,
+          mensagem: texto,
+          dados: { tipo: 'chat', chatId: state.chatAtivo.chatId }
+        });
       } catch (err) {
         console.error('Erro ao enviar mensagem:', err);
         showToast('Erro ao enviar mensagem: ' + err.message, true);
@@ -2936,6 +2986,14 @@
           criadoEm: new Date().toISOString()
         });
 
+        // Dispara Notificação Push no Celular do Motorista (OneSignal)
+        dispararNotificacaoPushOneSignal({
+          destinatarioId: motoristaId,
+          titulo: '🙋 Novo Pedido de Carona!',
+          mensagem: `${u.nome} pediu carona (${u.qtdPessoas || 1} vaga). Ponto: ${u.enderecoCompleto || u.bairro}`,
+          dados: { tipo: 'pedido_carona', passageiroId: u.id }
+        });
+
         // Envia mensagem direta no Chat da carona
         const chatId = gerarChatId(u.id, motoristaId);
         const acompTexto = u.nomesAcompanhantes ? ` (${u.nomesAcompanhantes})` : '';
@@ -3118,6 +3176,14 @@
           destinatarioNome: pNome,
           texto: `Olá ${pNome}! Sou o motorista ${u.nome}. Reservei uma vaga para você no meu carro hoje (${u.veiculo || 'Carro particular'}). Saio às ${u.horarioSaida || '18:50'}!`,
           timestamp: new Date().toISOString()
+        });
+
+        // Dispara Notificação Push no Celular do Passageiro (OneSignal)
+        dispararNotificacaoPushOneSignal({
+          destinatarioId: pId,
+          titulo: `🚗 Carona Confirmada com ${u.nome}!`,
+          mensagem: `O motorista ${u.nome} aceitou sua carona no carro (${u.veiculo || 'Particular'}). Saída às ${u.horarioSaida || '18:50'}.`,
+          dados: { tipo: 'carona_aceita', motoristaId: u.id }
         });
 
         tocarSom('sucesso');
