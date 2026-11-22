@@ -686,7 +686,7 @@
       top: 0; left: 0; right: 0; bottom: 0;
       background: rgba(7, 11, 20, 0.88);
       backdrop-filter: blur(8px);
-      z-index: 10000;
+      z-index: 12000;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1707,33 +1707,32 @@
       }
     }
 
-    // 3. ABRIR ROTA NO WAZE OU GOOGLE MAPS (100% GRATUITO)
+    // 3. ABRIR MAPA DE LOCALIZAÇÃO 100% DENTRO DO APP (SEM SAIR PARA APLICATIVOS EXTERNOS)
     function abrirRotaExternaGps(endereco, lat, lng) {
-      if (lat && lng) {
-        const urlMaps = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
-        window.open(urlMaps, '_blank');
-      } else if (endereco) {
-        const urlMaps = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(endereco + ', São Lourenço - MG')}`;
-        window.open(urlMaps, '_blank');
-      } else {
-        showToast('Endereço ou coordenada de destino não informada.', true);
+      const u = state.currentUser;
+      const myGps = u ? u.localizacaoGps : null;
+      abrirMapaAoVivo(u ? u.nome : 'Você', myGps ? myGps.lat : null, myGps ? myGps.lng : null, 'Ponto de Destino', lat, lng, endereco);
+    }
+
+    function focarPontoMapa(lat, lng) {
+      if (gpsLiveMap && lat && lng) {
+        gpsLiveMap.setView([lat, lng], 16, { animate: true });
       }
     }
 
-    // 4. MODAL DO MAPA INTERATIVO AO VIVO (LEAFLET + OSM)
-    function abrirMapaAoVivo(motoristaNome, motLat, motLng, passageiroNome, passLat, passLng) {
+    // 4. MODAL DO MAPA INTERATIVO AO VIVO (LEAFLET + OSM 100% DENTRO DO APLICATIVO)
+    function abrirMapaAoVivo(motoristaNome, motLat, motLng, passageiroNome, passLat, passLng, enderecoPonto = '') {
       const modalCont = document.getElementById('gps-map-modal-container');
       if (!modalCont) return;
 
-      const pLat = passLat || -22.1156;
-      const pLng = passLng || -45.0539;
-      const mLat = motLat || (pLat + 0.005);
-      const mLng = motLng || (pLng + 0.005);
+      const pLat = passLat || (motLat ? motLat : -22.1156);
+      const pLng = passLng || (motLng ? motLng : -45.0539);
+      const hasMotoristaCoords = (motLat !== null && motLat !== undefined && motLng !== null && motLng !== undefined);
+      const mLat = hasMotoristaCoords ? motLat : (pLat + 0.004);
+      const mLng = hasMotoristaCoords ? motLng : (pLng + 0.004);
 
-      const distanciaMetros = (motLat && motLng && passLat && passLng) 
-        ? calcularDistanciaGpsMetros(motLat, motLng, passLat, passLng) 
-        : null;
-
+      const temAmbos = (motLat && motLng && passLat && passLng);
+      const distanciaMetros = temAmbos ? calcularDistanciaGpsMetros(motLat, motLng, passLat, passLng) : null;
       const distTexto = formatarDistanciaGps(distanciaMetros);
       const tempoEstMin = distanciaMetros ? Math.max(1, Math.round(distanciaMetros / 350)) : null;
 
@@ -1744,29 +1743,39 @@
             <div style="padding: 14px 16px; background: #1e293b; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: space-between;">
               <div>
                 <div style="font-size: 0.92rem; font-weight: 800; color: #f8fafc; display: flex; align-items: center; gap: 6px;">
-                  ${uiIcon('navigation', 16, '#10b981')} <span>Acompanhamento em Tempo Real</span>
+                  ${uiIcon('navigation', 16, '#10b981')} <span>Mapa GPS Integrado</span>
+                  <span style="font-size: 0.65rem; background: rgba(16, 185, 129, 0.2); color: #6ee7b7; padding: 2px 6px; border-radius: 4px; font-weight: 700;">No Aplicativo</span>
                 </div>
-                <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 2px;">
-                  ${distanciaMetros !== null ? `📍 Distância atual: <strong style="color: #6ee7b7;">${distTexto}</strong> (~ ${tempoEstMin} min)` : 'Trajeto entre motorista e ponto de embarque'}
+                <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 3px; line-height: 1.3;">
+                  ${enderecoPonto ? `📍 ${enderecoPonto}` : (distanciaMetros !== null ? `📍 Distância atual: <strong style="color: #6ee7b7;">${distTexto}</strong> (~ ${tempoEstMin} min de carro)` : 'Localização geográfica exata em tempo real')}
                 </div>
               </div>
-              <button type="button" onclick="fecharMapaAoVivo()" style="background: rgba(255,255,255,0.08); border: none; border-radius: 50%; width: 32px; height: 32px; color: #cbd5e1; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; font-weight: bold;">
+              <button type="button" onclick="fecharMapaAoVivo()" style="background: rgba(255,255,255,0.1); border: none; border-radius: 50%; width: 34px; height: 34px; color: #f8fafc; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.15rem; font-weight: bold; transition: background 0.2s;">
                 ✕
               </button>
             </div>
 
-            <!-- Container do Leaflet -->
-            <div id="leaflet-map-view" style="width: 100%; height: 340px; background: #070b14;"></div>
+            <!-- Container do Leaflet Integrado -->
+            <div id="leaflet-map-view" style="width: 100%; height: 350px; background: #070b14;"></div>
 
-            <!-- Rodapé com Detalhes e Ações -->
-            <div style="padding: 12px 16px; background: #1e293b; border-top: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-              <div style="font-size: 0.73rem; color: #cbd5e1;">
-                <div>🚗 <strong>Motorista:</strong> ${motoristaNome}</div>
-                <div style="margin-top: 2px;">🙋 <strong>Passageiro:</strong> ${passageiroNome}</div>
+            <!-- Rodapé com Controles Internos (100% no App) -->
+            <div style="padding: 12px 16px; background: #1e293b; border-top: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+              <div style="font-size: 0.72rem; color: #cbd5e1; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                ${temAmbos ? `🚗 ${motoristaNome} ➔ 🙋 ${passageiroNome}` : `📍 ${passageiroNome || motoristaNome}`}
               </div>
-              <button type="button" class="btn btn-primary btn-sm" style="padding: 7px 12px; font-size: 0.74rem;" onclick="abrirRotaExternaGps('', ${pLat}, ${pLng})">
-                ${uiIcon('navigation', 13)} <span>Abrir no Waze</span>
-              </button>
+              <div style="display: flex; gap: 6px; align-items: center;">
+                <button type="button" class="btn btn-outline btn-sm" style="padding: 6px 10px; font-size: 0.72rem; border-radius: 8px;" onclick="focarPontoMapa(${pLat}, ${pLng})">
+                  🎯 ${passageiroNome ? 'Ponto' : 'Meu GPS'}
+                </button>
+                ${temAmbos ? `
+                  <button type="button" class="btn btn-outline btn-sm" style="padding: 6px 10px; font-size: 0.72rem; border-radius: 8px;" onclick="focarPontoMapa(${mLat}, ${mLng})">
+                    🚗 Carro
+                  </button>
+                ` : ''}
+                <button type="button" class="btn btn-primary btn-sm" style="padding: 6px 12px; font-size: 0.72rem; border-radius: 8px; font-weight: 700;" onclick="fecharMapaAoVivo()">
+                  Voltar
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1794,37 +1803,54 @@
 
           const iconPass = L.divIcon({
             className: 'custom-gps-icon',
-            html: '<div style="background: #3b82f6; width: 30px; height: 30px; border-radius: 50%; border: 3px solid #ffffff; box-shadow: 0 4px 10px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; font-size: 15px;">🙋</div>',
-            iconSize: [30, 30],
-            iconAnchor: [15, 15]
-          });
-
-          const iconCar = L.divIcon({
-            className: 'custom-gps-icon',
-            html: '<div style="background: #10b981; width: 32px; height: 32px; border-radius: 50%; border: 3px solid #ffffff; box-shadow: 0 4px 10px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; font-size: 16px;">🚗</div>',
+            html: '<div style="background: #3b82f6; width: 32px; height: 32px; border-radius: 50%; border: 3px solid #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; font-size: 16px;">📍</div>',
             iconSize: [32, 32],
             iconAnchor: [16, 16]
           });
 
           L.marker([pLat, pLng], { icon: iconPass }).addTo(map)
-            .bindPopup(`<b>Ponto de Embarque</b><br>${passageiroNome}`)
+            .bindPopup(`<b>${passageiroNome || 'Ponto de Embarque'}</b><br>${enderecoPonto || 'Localização no Mapa'}`)
             .openPopup();
 
-          L.marker([mLat, mLng], { icon: iconCar }).addTo(map)
-            .bindPopup(`<b>Carro de ${motoristaNome}</b><br>${distTexto}`);
+          if (temAmbos) {
+            const iconCar = L.divIcon({
+              className: 'custom-gps-icon',
+              html: '<div style="background: #10b981; width: 32px; height: 32px; border-radius: 50%; border: 3px solid #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; font-size: 16px;">🚗</div>',
+              iconSize: [32, 32],
+              iconAnchor: [16, 16]
+            });
 
-          const polyline = L.polyline([[mLat, mLng], [pLat, pLng]], {
-            color: '#10b981',
-            weight: 3,
-            dashArray: '6, 8',
-            opacity: 0.8
-          }).addTo(map);
+            L.marker([mLat, mLng], { icon: iconCar }).addTo(map)
+              .bindPopup(`<b>Carro de ${motoristaNome}</b><br>${distTexto}`);
 
-          map.fitBounds(polyline.getBounds().pad(0.3));
+            const polyline = L.polyline([[mLat, mLng], [pLat, pLng]], {
+              color: '#10b981',
+              weight: 3,
+              dashArray: '6, 8',
+              opacity: 0.85
+            }).addTo(map);
+
+            map.fitBounds(polyline.getBounds().pad(0.3));
+          }
         } catch (e) {
           console.error('Erro ao montar mapa Leaflet:', e);
         }
       }, 200);
+    }
+
+    // 4.5 ABRIR MAPA DA MENSAGEM DO CHAT (100% DENTRO DO APP)
+    function abrirMapaLocalizacaoMensagem(nome, lat, lng, endereco) {
+      const u = state.currentUser;
+      const myGps = u ? u.localizacaoGps : null;
+      const myLat = myGps ? myGps.lat : null;
+      const myLng = myGps ? myGps.lng : null;
+      const isMotorista = u && u.papelPadrao === 'motorista';
+
+      if (isMotorista) {
+        abrirMapaAoVivo(u.nome, myLat, myLng, nome, lat, lng, endereco);
+      } else {
+        abrirMapaAoVivo(nome, lat, lng, u ? u.nome : 'Você', myLat, myLng, endereco);
+      }
     }
 
     function fecharMapaAoVivo() {
@@ -2108,6 +2134,91 @@
       state.chatAtivo = null;
       state.chatMensagens = [];
       renderChatModal();
+    }
+
+    
+    // ==========================================
+    // 9.4.5 ENVIAR LOCALIZAÇÃO GPS NA MENSAGEM DO CHAT
+    // ==========================================
+    let enviandoGpsChat = false;
+    async function enviarLocalizacaoChat() {
+      if (enviandoGpsChat) return;
+      if (!state.chatAtivo || !state.currentUser) return;
+      
+      showToast('🛰️ Acessando satélites GPS...');
+      enviandoGpsChat = true;
+
+      const finishGps = () => { enviandoGpsChat = false; };
+
+      if (!navigator.geolocation) {
+        showToast('GPS não suportado neste aparelho.', true);
+        finishGps();
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        const precisao = Math.round(pos.coords.accuracy || 10);
+
+        let enderecoTxt = `Ponto GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        try {
+          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`, {
+            headers: { 'Accept-Language': 'pt-BR' }
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const road = data.address?.road || data.address?.suburb || '';
+            const suburb = data.address?.suburb || data.address?.neighbourhood || '';
+            if (road || suburb) {
+              enderecoTxt = [road, suburb, 'São Lourenço - MG'].filter(Boolean).join(', ');
+            }
+          }
+        } catch (e) {
+          console.warn('Erro geocodificacao reversa:', e);
+        }
+
+        const meuId = state.currentUser.id;
+        const meuNome = state.currentUser.nome;
+        const meuFoto = state.currentUser.fotoUrl || '';
+        const meuPapel = state.currentUser.papelPadrao || 'participante';
+        const timestamp = new Date().toISOString();
+        const tempId = 'temp_gps_' + Date.now();
+
+        const novaMsg = {
+          chatId: state.chatAtivo.chatId,
+          remetenteId: meuId,
+          remetenteNome: meuNome,
+          remetenteFoto: meuFoto,
+          remetentePapel: meuPapel,
+          destinatarioId: state.chatAtivo.outroId,
+          destinatarioNome: state.chatAtivo.outroNome,
+          tipo: 'localizacao',
+          lat: lat,
+          lng: lng,
+          precisao: precisao,
+          endereco: enderecoTxt,
+          texto: `📍 Minha Localização GPS: ${enderecoTxt}`,
+          timestamp
+        };
+
+        state.chatMensagens.push({ id: tempId, ...novaMsg });
+        seenChatDocIds.add(tempId);
+        renderChatMensagensApenas();
+        tocarSom('sucesso');
+        showToast('📍 Localização enviada no chat com sucesso!');
+        finishGps();
+
+        try {
+          await db.collection('chat_mensagens').add(novaMsg);
+        } catch (err) {
+          console.error('Erro ao salvar localizacao no chat:', err);
+        }
+      }, (err) => {
+        console.warn('Erro ao obter GPS no chat:', err);
+        showToast('Permissão de GPS necessária. Ative a localização no celular.', true);
+        finishGps();
+      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
     }
 
     async function enviarMensagemChat(e) {
@@ -2417,6 +2528,40 @@
           `;
         }
 
+        // Se a mensagem for de Localização GPS com coordenadas
+        if (m.tipo === 'localizacao' || (m.lat && m.lng) || (m.texto && m.texto.includes('📍') && m.texto.includes('Ponto GPS:'))) {
+          let latVal = m.lat;
+          let lngVal = m.lng;
+          let enderecoDisplay = m.endereco || m.texto;
+
+          // Se veio em texto formato 'Ponto GPS: lat, lng'
+          if (!latVal && m.texto) {
+            const match = m.texto.match(/(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+            if (match) {
+              latVal = parseFloat(match[1]);
+              lngVal = parseFloat(match[2]);
+            }
+          }
+
+          return `
+            <div class="chat-bubble ${isMe ? 'chat-bubble-me' : 'chat-bubble-other'}" style="max-width: 82%; border: 1.5px solid ${isMe ? 'rgba(255,255,255,0.3)' : 'rgba(59, 130, 246, 0.45)'}; box-shadow: 0 4px 14px rgba(0,0,0,0.25);">
+              <div style="font-weight: 800; font-size: 0.82rem; display: flex; align-items: center; gap: 6px; color: ${isMe ? '#fff' : '#93c5fd'};">
+                ${uiIcon('map-pin', 16, isMe ? '#fff' : '#60a5fa')}
+                <span>Localização GPS</span>
+              </div>
+              <div style="font-size: 0.75rem; margin: 6px 0; line-height: 1.35; opacity: 0.95;">
+                ${enderecoDisplay}
+              </div>
+              <button type="button" class="btn btn-sm" style="width: 100%; padding: 7px 10px; font-size: 0.74rem; font-weight: 800; border-radius: 9px; background: ${isMe ? 'rgba(255,255,255,0.25)' : 'rgba(59, 130, 246, 0.3)'}; color: #ffffff; border: 1px solid ${isMe ? 'rgba(255,255,255,0.45)' : 'rgba(59, 130, 246, 0.6)'}; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; margin-top: 6px; transition: transform 0.15s;" onclick="abrirMapaLocalizacaoMensagem('${m.remetenteNome.replace(/'/g, "\\'")}', ${latVal || -22.1156}, ${lngVal || -45.0539}, '${(enderecoDisplay || '').replace(/'/g, "\\'")}')">
+                ${uiIcon('navigation', 13)} <span>Ver no Mapa Aqui Dentro</span>
+              </button>
+              <div style="font-size: 0.65rem; opacity: 0.75; text-align: ${isMe ? 'right' : 'left'}; margin-top: 5px;">
+                ${hora} ${isMe ? '✓' : ''}
+              </div>
+            </div>
+          `;
+        }
+
         return `
           <div class="chat-bubble ${isMe ? 'chat-bubble-me' : 'chat-bubble-other'}">
             <div>${m.texto}</div>
@@ -2475,6 +2620,9 @@
             <div class="chat-footer" style="display: flex; flex-direction: column; gap: 8px;">
               <!-- BOTOES DE MENSAGENS RAPIDAS NO CHAT -->
               <div style="display: flex; gap: 6px; overflow-x: auto; width: 100%; padding-bottom: 2px;">
+                <button type="button" class="btn btn-sm" style="padding: 5px 10px; font-size: 0.72rem; white-space: nowrap; border: 1.5px solid rgba(59, 130, 246, 0.5); color: #93c5fd; background: rgba(59, 130, 246, 0.18); border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 4px; font-weight: 700;" onclick="enviarLocalizacaoChat()">
+                  ${uiIcon('map-pin', 12, '#60a5fa')} Enviar meu GPS
+                </button>
                 ${isMotorista ? `
                   <button type="button" class="btn btn-sm" style="padding: 5px 10px; font-size: 0.72rem; white-space: nowrap; border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7; background: rgba(16, 185, 129, 0.12); border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 4px;" onclick="enviarMensagemRapidaChat('✅ OK, já estou no ponto!')">
                     ${uiIcon('check', 12, '#10b981')} OK, já estou no ponto
@@ -2493,6 +2641,9 @@
               </div>
 
               <form onsubmit="enviarMensagemChat(event)" style="display: flex; gap: 8px; align-items: center; width: 100%;">
+                <button type="button" class="btn btn-outline" style="width: 44px; height: 44px; padding: 0; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 1.5px solid rgba(59, 130, 246, 0.45); color: #60a5fa; background: rgba(59, 130, 246, 0.1);" onclick="enviarLocalizacaoChat()" title="Enviar Minha Localização GPS no Chat">
+                  ${uiIcon('map-pin', 18, '#60a5fa')}
+                </button>
                 <input type="text" id="chatInputText" class="chat-input" placeholder="Digite uma mensagem..." autocomplete="off" required />
                 <button type="submit" class="btn btn-primary" style="width: 44px; height: 44px; padding: 0; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;">
                   ${uiIcon('send', 18)}
