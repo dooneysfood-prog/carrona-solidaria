@@ -714,6 +714,8 @@
       background: #1e293b !important;
     }
 </style>
+  <!-- OneSignal Push SDK -->
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 </head>
 <body>
 
@@ -1004,9 +1006,79 @@
     // ==========================================
     // SISTEMA NATIVO DE NOTIFICAÇÕES PUSH COM ALARME
     // ==========================================
+    
+    // ==========================================
+    // SISTEMA ONESIGNAL PUSH NOTIFICATIONS
+    // ==========================================
+    const ONESIGNAL_APP_ID = "1011727b-d7b1-4ca3-9c28-28439fa84aac";
+
+    function inicializarOneSignal() {
+      console.log('[OneSignal] Inicializando OneSignal App ID:', ONESIGNAL_APP_ID);
+
+      // 1. Ambiente Nativo Android (via onesignal-cordova-plugin)
+      if (window.plugins && window.plugins.OneSignal) {
+        try {
+          window.plugins.OneSignal.initialize(ONESIGNAL_APP_ID);
+          window.plugins.OneSignal.Notifications.requestPermission(true);
+
+          if (state.currentUser && state.currentUser.id) {
+            window.plugins.OneSignal.login(state.currentUser.id);
+            if (state.currentUser.whatsapp) {
+              window.plugins.OneSignal.User.addAlias("whatsapp", state.currentUser.whatsapp);
+            }
+            if (state.currentUser.papelPadrao) {
+              window.plugins.OneSignal.User.addTag("papel", state.currentUser.papelPadrao);
+            }
+          }
+
+          window.plugins.OneSignal.Notifications.addEventListener('foregroundWillDisplay', (event) => {
+            console.log('[OneSignal] Notificação recebida em 1º plano:', event);
+            tocarSom('alarme');
+          });
+
+          // Sincroniza o OneSignal ID no Firestore
+          setTimeout(async () => {
+            try {
+              const subId = window.plugins.OneSignal.User?.pushSubscription?.id;
+              if (subId && state.currentUser && state.currentUser.id) {
+                await db.collection('usuarios').doc(state.currentUser.id).update({
+                  onesignalId: subId,
+                  onesignalAtualizadoEm: new Date().toISOString()
+                });
+                console.log('[OneSignal] ID salvo no Firestore com sucesso:', subId);
+              }
+            } catch (e) {
+              console.warn('[OneSignal] Aviso ao gravar subId:', e);
+            }
+          }, 3000);
+
+        } catch (err) {
+          console.warn('[OneSignal Nativo] Erro ao inicializar:', err);
+        }
+      }
+      // 2. Ambiente Web / PWA
+      else {
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        window.OneSignalDeferred.push(async function(OneSignal) {
+          try {
+            await OneSignal.init({
+              appId: ONESIGNAL_APP_ID,
+              notifyButton: { enable: false }
+            });
+            if (state.currentUser && state.currentUser.id) {
+              await OneSignal.login(state.currentUser.id);
+            }
+          } catch (e) {
+            console.warn('[OneSignal Web] Erro:', e);
+          }
+        });
+      }
+    }
+
     let pushIniciado = false;
     async function inicializarPushNotifications() {
       console.log('[Push] Inicializando sistema de notificações e alarmes...');
+      inicializarOneSignal();
       
       // 1. Android Nativo via Capacitor
       if (window.Capacitor && window.Capacitor.isPluginAvailable('PushNotifications')) {
