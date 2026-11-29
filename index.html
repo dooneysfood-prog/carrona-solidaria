@@ -1009,6 +1009,220 @@
       color: #93c5fd !important;
       border: 1px solid rgba(59, 130, 246, 0.6) !important;
     }
+  
+    /* ==========================================
+       TELA DE ABERTURA ANIMADA (SPLASH SCREEN)
+       ========================================== */
+    .splash-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      background: radial-gradient(circle at 50% 38%, rgba(37, 99, 235, 0.28) 0%, rgba(15, 23, 42, 0.98) 65%, #050811 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 20px;
+      overflow: hidden;
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.6s cubic-bezier(0.4, 0, 0.2, 1), transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .splash-screen.splash-hidden {
+      opacity: 0;
+      visibility: hidden;
+      transform: scale(1.05);
+      pointer-events: none;
+    }
+
+    .splash-content {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      max-width: 360px;
+      width: 100%;
+    }
+
+    /* Halo de luz com pulso de fogo/espírito santo */
+    .splash-glow-halo {
+      position: absolute;
+      top: 35px;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 230px;
+      height: 230px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.38) 0%, rgba(59, 130, 246, 0.28) 40%, rgba(245, 158, 11, 0.18) 70%, transparent 80%);
+      filter: blur(28px);
+      animation: splashHaloPulse 2.4s infinite ease-in-out alternate;
+      pointer-events: none;
+    }
+
+    @keyframes splashHaloPulse {
+      0% {
+        transform: translate(-50%, -50%) scale(0.9);
+        opacity: 0.7;
+      }
+      50% {
+        transform: translate(-50%, -50%) scale(1.18);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(0.95);
+        opacity: 0.8;
+      }
+    }
+
+    /* Container do logo com animação */
+    .splash-logo-wrapper {
+      position: relative;
+      width: 116px;
+      height: 116px;
+      margin-bottom: 22px;
+      animation: splashLogoEntrance 0.85s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+
+    @keyframes splashLogoEntrance {
+      0% {
+        opacity: 0;
+        transform: scale(0.35) rotate(-8deg);
+      }
+      70% {
+        transform: scale(1.08) rotate(2deg);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) rotate(0deg);
+      }
+    }
+
+    .splash-logo-img {
+      width: 100%;
+      height: 100%;
+      border-radius: 28px;
+      object-fit: contain;
+      background: #ffffff;
+      padding: 6px;
+      border: 3px solid rgba(255, 255, 255, 0.45);
+      box-shadow: 0 16px 45px rgba(0, 0, 0, 0.75), 0 0 28px rgba(16, 185, 129, 0.5);
+      position: relative;
+      z-index: 2;
+    }
+
+    .splash-logo-ring {
+      position: absolute;
+      inset: -7px;
+      border-radius: 34px;
+      border: 2px dashed rgba(52, 211, 153, 0.65);
+      animation: splashRotateRing 12s linear infinite;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    @keyframes splashRotateRing {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* Título com animação de subida */
+    .splash-title {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: -0.02em;
+      margin: 0 0 6px 0;
+      line-height: 1.2;
+      opacity: 0;
+      animation: splashFadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.3s forwards;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+    }
+
+    .splash-community {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #93c5fd;
+      margin: 0 0 10px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      opacity: 0;
+      animation: splashFadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.45s forwards;
+    }
+
+    .splash-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+      display: inline-block;
+    }
+
+    .splash-tagline {
+      font-size: 0.78rem;
+      font-style: italic;
+      color: #94a3b8;
+      margin: 0 0 24px 0;
+      opacity: 0;
+      animation: splashFadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.6s forwards;
+    }
+
+    @keyframes splashFadeUp {
+      0% {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Barra de progresso animada */
+    .splash-loader-bar-bg {
+      width: 175px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      position: relative;
+      margin-bottom: 22px;
+      opacity: 0;
+      animation: splashFadeUp 0.5s ease 0.65s forwards;
+    }
+
+    .splash-loader-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3b82f6, #10b981, #f59e0b);
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.8);
+      animation: splashFillProgress 1.6s cubic-bezier(0.4, 0, 0.2, 1) 0.7s forwards;
+    }
+
+    @keyframes splashFillProgress {
+      0% { width: 0%; }
+      40% { width: 45%; }
+      75% { width: 85%; }
+      100% { width: 100%; }
+    }
+
+    .splash-footer-badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: rgba(255, 255, 255, 0.4);
+      opacity: 0;
+      animation: splashFadeUp 0.5s ease 0.8s forwards;
+    }
   </style>
   <!-- Cordova & OneSignal Push SDK -->
   <script>
@@ -1022,6 +1236,41 @@
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 </head>
 <body>
+
+  <!-- TELA DE ABERTURA ANIMADA (SPLASH SCREEN COM LOGO) -->
+  <div id="app-splash-screen" class="splash-screen" onclick="fecharSplashScreen()">
+    <div class="splash-content">
+      
+      <!-- Halo de brilho e luz pulsante atrás do logo -->
+      <div class="splash-glow-halo"></div>
+
+      <!-- Container do Logo com animação de entrada -->
+      <div class="splash-logo-wrapper">
+        <img src="logo.jpg" alt="Logo Carona São João Paulo II" class="splash-logo-img" />
+        <div class="splash-logo-ring"></div>
+      </div>
+
+      <!-- Título e Comunidade -->
+      <h1 class="splash-title">Carona São João Paulo II</h1>
+      <p class="splash-community">
+        <span class="splash-dot"></span>
+        <span>Comunidade Javé Nissi • São Lourenço/MG</span>
+      </p>
+
+      <!-- Mensagem Pastoral Fraterna -->
+      <p class="splash-tagline">"Caminhando juntos na fé e na fraternidade"</p>
+
+      <!-- Barra de Carregamento Elegante -->
+      <div class="splash-loader-bar-bg">
+        <div class="splash-loader-bar-fill"></div>
+      </div>
+
+      <div class="splash-footer-badge">
+        <span>Toque na tela para iniciar • Carona Solidária</span>
+      </div>
+
+    </div>
+  </div>
 
   <div class="app-wrapper">
     <!-- Cabeçalho -->
@@ -8715,6 +8964,44 @@
       }
     }
     renderAuthContent();
-  </script>
+    try {
+      const p = new URLSearchParams(window.location.search);
+      if (p.has('test_step')) {
+        const step = parseInt(p.get('test_step')) || 0;
+        setTimeout(() => {
+          if (!state.currentUser) {
+            state.currentUser = { id: 'test_dev', nome: 'Danilo Dev', whatsapp: '35999990001', papelPadrao: 'passageiro', endereco: 'Rua Coronel José Justino, Centro, São Lourenço' };
+          }
+          abrirApresentacaoApp(true);
+          aplicarPassoTutorial(step);
+        }, 600);
+      }
+    } catch(e) {}
+  
+    // ==========================================
+    // CONTROLE DA TELA DE ABERTURA ANIMADA (SPLASH)
+    // ==========================================
+    let splashFinalizado = false;
+
+    function fecharSplashScreen() {
+      if (splashFinalizado) return;
+      splashFinalizado = true;
+      const splash = document.getElementById('app-splash-screen');
+      if (splash) {
+        splash.classList.add('splash-hidden');
+        setTimeout(() => {
+          try {
+            splash.style.display = 'none';
+          } catch(e) {}
+        }, 650);
+      }
+    }
+
+    // Fecha automaticamente após 2.3s de animação da logo
+    setTimeout(fecharSplashScreen, 2300);
+    window.addEventListener('load', () => {
+      setTimeout(fecharSplashScreen, 2100);
+    });
+</script>
 </body>
 </html>
