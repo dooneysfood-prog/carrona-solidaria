@@ -961,36 +961,45 @@
     
     @keyframes spotlightGlowPulse {
       0% {
-        box-shadow: 0 0 0 3px #10b981, 0 0 16px rgba(16, 185, 129, 0.7);
-        transform: scale(1);
-      }
-      50% {
-        box-shadow: 0 0 0 5px #34d399, 0 0 30px rgba(52, 211, 153, 0.95);
+        box-shadow: 0 0 0 4px #10b981, 0 0 15px rgba(16, 185, 129, 0.9);
         transform: scale(1.04);
       }
+      50% {
+        box-shadow: 0 0 0 8px #34d399, 0 0 30px rgba(52, 211, 153, 1);
+        transform: scale(1.1);
+      }
       100% {
-        box-shadow: 0 0 0 3px #10b981, 0 0 16px rgba(16, 185, 129, 0.7);
-        transform: scale(1);
+        box-shadow: 0 0 0 4px #10b981, 0 0 15px rgba(16, 185, 129, 0.9);
+        transform: scale(1.04);
       }
     }
     .spotlight-highlight-element {
-      animation: spotlightGlowPulse 1.4s infinite !important;
+      animation: spotlightGlowPulse 1.2s infinite alternate !important;
       position: relative !important;
-      z-index: 99995 !important;
-      outline: 2px solid #34d399 !important;
+      z-index: 100005 !important;
+      outline: 3px solid #10b981 !important;
       outline-offset: 3px !important;
-      border-radius: 12px !important;
+      border-radius: 14px !important;
+      background: rgba(16, 185, 129, 0.28) !important;
+      pointer-events: auto !important;
       transition: all 0.25s ease !important;
     }
     @keyframes pointerArrowBounce {
       0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-7px); }
+      50% { transform: translateY(-6px); }
     }
     .tour-pointer-arrow {
-      animation: pointerArrowBounce 0.9s infinite ease-in-out;
-      font-size: 26px;
+      animation: pointerArrowBounce 0.8s infinite ease-in-out;
+      font-size: 18px;
       line-height: 1;
       display: inline-block;
+    }
+    @keyframes targetBadgeBounce {
+      0%, 100% { transform: translate(-50%, 0); }
+      50% { transform: translate(-50%, -5px); }
+    }
+    .tour-target-badge-anim {
+      animation: targetBadgeBounce 0.8s infinite ease-in-out !important;
     }
 
     .tutorial-highlight-tab {
@@ -5757,11 +5766,9 @@
         badgeColor: '#10b981',
         icon: 'car',
         iconColor: '#34d399',
-        titulo: 'Botão: Alternar Motorista / Passageiro',
-        subtitulo: 'Olhe a seta apontando para o botão iluminado acima!',
-        destaque: 'Toque para mudar sua função no dia',
-        texto: 'Este botão no topo alterna entre você <strong>Pedir Carona (Passageiro)</strong> ou <strong>Oferecer Vagas no seu carro (Motorista)</strong>. Você pode ir de passageiro hoje e de motorista na próxima semana.',
-        dica: '💡 Experimente tocar nele quando terminar o tour para ver como as opções mudam.'
+        titulo: 'Botão: Alternar Modo',
+        destaque: 'Passageiro ou Motorista',
+        texto: 'Toque para alternar entre pedir carona ou oferecer vagas no seu carro.'
       },
       {
         aba: 'caronas',
@@ -5771,10 +5778,8 @@
         icon: 'book',
         iconColor: '#60a5fa',
         titulo: 'Botão: Manual do Usuário',
-        subtitulo: 'Veja o botão de Manual iluminado no topo direito!',
-        destaque: 'Instruções completas sempre à mão',
-        texto: 'Toque neste botão <strong>📖 Manual</strong> a qualquer momento para tirar dúvidas, ler sobre as regras da comunidade ou rever onde fica cada botão do app.',
-        dica: '💡 O manual também fica disponível na aba Perfil.'
+        destaque: 'Dúvidas e regras',
+        texto: 'Toque em 📖 Manual para rever as instruções e encontrar qualquer botão do app.'
       },
       {
         aba: 'caronas',
@@ -5783,11 +5788,9 @@
         badgeColor: '#60a5fa',
         icon: 'map-pin',
         iconColor: '#93c5fd',
-        titulo: 'Cartão: Seu Endereço de Embarque',
-        subtitulo: 'Veja o cartão iluminado no centro da tela!',
-        destaque: 'Onde o motorista vai te buscar',
-        texto: 'Aqui fica exibido seu endereço de espera. Ao tocar em <strong>"🗺️ Ver Mapa"</strong>, você vê exatamente onde está o pino da sua casa ou do seu ponto nas ruas de São Lourenço.',
-        dica: '💡 Se for esperar em outro local, use a opção de Ponto no GPS na aba Perfil.'
+        titulo: 'Cartão: Endereço de Espera',
+        destaque: 'Onde o motorista te busca',
+        texto: 'Confira seu ponto de espera e toque em "🗺️ Ver Mapa" para localizá-lo no GPS.'
       },
       {
         aba: 'caronas',
@@ -5796,11 +5799,9 @@
         badgeColor: '#10b981',
         icon: 'user-check',
         iconColor: '#6ee7b7',
-        titulo: 'Lista: Carros e Botão de Pedir Vaga',
-        subtitulo: 'Veja a área de carros iluminada na tela!',
-        destaque: 'Vagas em tempo real e Chat direto',
-        texto: 'Aqui aparecem os irmãos da comunidade que estão com carro disponível hoje, quantas vagas têm e a distância. Toque no botão azul <strong>"Conversar no Chat / Pedir Carona"</strong> para combinar a saída!',
-        dica: '💡 Quando o motorista aceita, ele pode mandar avisos de "A caminho" e "Cheguei no ponto".'
+        titulo: 'Lista: Carros e Pedir Vaga',
+        destaque: 'Vagas em tempo real e Chat',
+        texto: 'Veja quem está saindo com carro hoje e toque em "Pedir Vaga" para abrir o Chat direto.'
       },
       {
         aba: 'avisos',
@@ -5810,10 +5811,8 @@
         icon: 'bell',
         iconColor: '#f472b6',
         titulo: 'Aba: Avisos da Pastoral',
-        subtitulo: 'Veja o botão "Avisos" iluminado no rodapé!',
         destaque: 'Mural Oficial de Horários e Missas',
-        texto: 'Mudamos para a aba <strong>Avisos</strong>! Olhe na tela: aqui você encontra os horários do Grupo de Oração Javé Nissi (quinta-feira 19:30), escalas de missas no Santuário e comunicados urgentes.',
-        dica: '💡 Qualquer aviso importante enviado pelo Administrador aparece instantaneamente aqui.'
+        texto: 'Toque neste botão no rodapé para ver horários de oração, escalas e comunicados.'
       },
       {
         aba: 'mapa',
@@ -5823,10 +5822,8 @@
         icon: 'map',
         iconColor: '#fbbf24',
         titulo: 'Aba: Mapa com GPS ao Vivo',
-        subtitulo: 'Veja o botão "Mapa" iluminado no rodapé!',
-        destaque: 'OpenStreetMap pelas ruas de São Lourenço',
-        texto: 'Mudamos para o <strong>Mapa</strong>! Veja as ruas de São Lourenço na tela: seu pino azul mostra seu GPS, os pinos verdes mostram quem aguarda carona e os carros a caminho. Toque em <em>"Minha Posição"</em> para centralizar onde você está.',
-        dica: '💡 O mapa é leve, rápido e não consome dados excessivos.'
+        destaque: 'Ruas de São Lourenço no mapa',
+        texto: 'Toque neste botão no rodapé para ver seu GPS e a localização dos carros ao vivo.'
       },
       {
         aba: 'perfil',
@@ -5836,10 +5833,8 @@
         icon: 'settings',
         iconColor: '#a78bfa',
         titulo: 'Aba: Perfil e Configurações',
-        subtitulo: 'Veja o botão "Perfil" iluminado no rodapé!',
-        destaque: 'Edite endereço, carro e acesse o Manual',
-        texto: 'Aqui na aba <strong>Perfil</strong> você altera sua rua e bairro, cadastra seu carro se for motorista, altera sua senha e tem acesso ao botão <strong>📖 Abrir Manual</strong> sempre que precisar.',
-        dica: '💡 Mantenha seu endereço sempre atualizado para o motorista te encontrar fácil.'
+        destaque: 'Edite endereço, carro e senha',
+        texto: 'Toque neste botão no rodapé para atualizar sua rua, cadastrar carro ou ver o Manual.'
       }
     ];
 
@@ -5884,16 +5879,17 @@
       // 2. Destaca visualmente o elemento alvo real na tela com spotlight
       setTimeout(() => {
         destacarElementoAlvoReal(slide.targetId);
+        // 3. Renderiza o balão guia compacto na posição inteligente
+        renderTutorialSlide();
       }, 100);
-
-      // 3. Renderiza o balão guia interativo
-      renderTutorialSlide();
     }
 
     function destacarElementoAlvoReal(targetId) {
-      // Remove destaque anterior
+      // Remove destaque anterior e crachá
       if (elementoDestaqueAtual) {
         elementoDestaqueAtual.classList.remove('spotlight-highlight-element');
+        const oldBadge = document.getElementById('tour-target-pointer-badge');
+        if (oldBadge) oldBadge.remove();
         elementoDestaqueAtual = null;
       }
       const el = document.getElementById(targetId);
@@ -5903,6 +5899,22 @@
         try {
           el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         } catch(e) {}
+
+        // Plaquinha chamativa sobre o botão
+        const badge = document.createElement('div');
+        badge.id = 'tour-target-pointer-badge';
+        badge.className = 'tour-target-badge-anim';
+        badge.innerHTML = '👉 BOTÃO AQUI ✨';
+        badge.style.cssText = 'position: absolute; z-index: 100010; font-size: 11px; font-weight: 800; background: #10b981; color: #022c22; padding: 3px 8px; border-radius: 999px; white-space: nowrap; box-shadow: 0 4px 15px rgba(0,0,0,0.8); pointer-events: none; border: 1.5px solid #ffffff; left: 50%; transform: translate(-50%, 0);';
+
+        const rect = el.getBoundingClientRect();
+        if (rect.top < 85) {
+          badge.style.bottom = '-24px';
+        } else {
+          badge.style.top = '-24px';
+        }
+        el.style.position = 'relative';
+        el.appendChild(badge);
       }
     }
 
@@ -5938,79 +5950,80 @@
       const total = TUTORIAL_SLIDES.length;
       const isUltimo = tutorialStepIndex === total - 1;
 
-      // Pontinhos indicadores de progresso
-      let dotsHtml = '<div style="display: flex; align-items: center; justify-content: center; gap: 5px;">';
+      // Posição inteligente do banner: se o botão está embaixo, balão fica no topo; se o botão está no topo, balão fica embaixo
+      const el = document.getElementById(slide.targetId);
+      let rectTop = window.innerHeight;
+      if (el) {
+        const r = el.getBoundingClientRect();
+        rectTop = r.top;
+      }
+      const isTargetInBottomHalf = rectTop > (window.innerHeight * 0.42);
+      const bannerPositionStyle = isTargetInBottomHalf 
+        ? 'top: 12px; left: 10px; right: 10px;' 
+        : 'bottom: 72px; left: 10px; right: 10px;';
+      const setaDir = isTargetInBottomHalf ? '👇' : '👆';
+      const textoSeta = isTargetInBottomHalf 
+        ? 'Veja o botão destacado no rodapé!' 
+        : 'Veja o botão destacado no topo!';
+
+      // Pontinhos indicadores
+      let dotsHtml = '<div style="display: flex; align-items: center; justify-content: center; gap: 4px;">';
       for (let i = 0; i < total; i++) {
         const ativo = i === tutorialStepIndex;
-        dotsHtml += `<div onclick="aplicarPassoTutorial(${i})" style="width: ${ativo ? '18px' : '7px'}; height: 7px; border-radius: 4px; background: ${ativo ? slide.badgeColor : 'rgba(255,255,255,0.2)'}; cursor: pointer; transition: all 0.25s ease;"></div>`;
+        dotsHtml += `<div onclick="aplicarPassoTutorial(${i})" style="width: ${ativo ? '14px' : '6px'}; height: 6px; border-radius: 4px; background: ${ativo ? slide.badgeColor : 'rgba(255,255,255,0.25)'}; cursor: pointer; transition: all 0.25s ease;"></div>`;
       }
       dotsHtml += '</div>';
 
+      // 100% SEM OVERLAY ESCURO: App totalmente visível, iluminado e nítido
       cont.innerHTML = `
-        <!-- Overlay translúcido que permite ver e interagir com o app ao fundo -->
-        <div style="position: fixed; inset: 0; z-index: 99990; background: rgba(5, 9, 18, 0.55); backdrop-filter: blur(2px); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 10px 10px 75px 10px; pointer-events: none;">
-          <div style="background: #0f172a; border: 2px solid ${slide.badgeColor}; border-radius: 18px; width: 100%; max-width: 440px; max-height: calc(100vh - 120px); overflow-y: auto; padding: 14px 16px; box-shadow: 0 16px 45px rgba(0,0,0,0.9); animation: slideUpModal 0.2s ease-out; text-align: center; position: relative; pointer-events: auto;">
+        <div style="position: fixed; inset: 0; z-index: 99990; pointer-events: none; background: transparent; backdrop-filter: none; overflow: hidden;">
+          <div style="position: absolute; ${bannerPositionStyle} max-width: 440px; margin: 0 auto; background: #0f172a; border: 2px solid ${slide.badgeColor}; border-radius: 14px; padding: 10px 12px; box-shadow: 0 12px 35px rgba(0,0,0,0.9); animation: slideUpModal 0.2s ease-out; text-align: left; pointer-events: auto;">
             
-            <!-- Seta animada apontando para a direção do botão -->
-            <div style="margin-top: -6px; margin-bottom: 4px;">
-              <span class="tour-pointer-arrow" style="color: ${slide.badgeColor};">👇</span>
-              <span style="font-size: 0.7rem; font-weight: 800; color: ${slide.badgeColor}; text-transform: uppercase; letter-spacing: 0.5px; margin-left: 4px;">
-                Veja o botão destacado na tela!
-              </span>
-            </div>
-
-            <!-- Barra Superior do Card com Etapa e Botão Fechar -->
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 6px;">
-              <span style="font-size: 0.66rem; font-weight: 800; color: ${slide.badgeColor}; background: rgba(255,255,255,0.06); border: 1px solid ${slide.badgeColor}; padding: 2px 8px; border-radius: 999px; text-transform: uppercase;">
-                ${slide.badge}
-              </span>
-              <button type="button" id="btn-tutorial-pular" onclick="concluirTutorialApp()" style="border: none; background: rgba(255,255,255,0.08); color: #94a3b8; font-size: 0.7rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; cursor: pointer; white-space: nowrap;">
-                ${isUltimo ? '✕ Concluir' : 'Encerrar Guia ✕'}
+            <!-- Linha 1: Indicador e Fechar -->
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <span class="tour-pointer-arrow" style="color: ${slide.badgeColor};">${setaDir}</span>
+                <span style="font-size: 0.72rem; font-weight: 800; color: ${slide.badgeColor}; text-transform: uppercase;">
+                  ${slide.badge}
+                </span>
+                <span style="font-size: 0.67rem; color: #94a3b8; font-weight: 600;">
+                  (${textoSeta})
+                </span>
+              </div>
+              <button type="button" id="btn-tutorial-pular" onclick="concluirTutorialApp()" style="border: none; background: rgba(255,255,255,0.1); color: #cbd5e1; font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; cursor: pointer; white-space: nowrap;">
+                ${isUltimo ? '✕ Concluir' : 'Encerrar ✕'}
               </button>
             </div>
 
-            <!-- Título do Botão com Ícone -->
-            <div style="display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 4px;">
-              <div style="width: 30px; height: 30px; border-radius: 10px; background: rgba(255,255,255,0.06); border: 1.5px solid ${slide.badgeColor}; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                ${uiIcon(slide.icon, 18, slide.iconColor)}
+            <!-- Linha 2: Título e Destaque -->
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+              <div style="width: 28px; height: 28px; border-radius: 8px; background: rgba(255,255,255,0.06); border: 1px solid ${slide.badgeColor}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                ${uiIcon(slide.icon, 16, slide.iconColor)}
               </div>
-              <h3 style="font-size: 0.98rem; font-weight: 800; color: #f8fafc; margin: 0; text-align: left; line-height: 1.2;">
-                ${slide.titulo}
-              </h3>
-            </div>
-
-            <div style="font-size: 0.72rem; color: #94a3b8; margin-bottom: 6px;">
-              ${slide.subtitulo}
-            </div>
-
-            <div style="display: inline-block; font-size: 0.7rem; font-weight: 700; color: #6ee7b7; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.35); padding: 2px 8px; border-radius: 6px; margin-bottom: 8px;">
-              ✨ ${slide.destaque}
-            </div>
-
-            <p style="font-size: 0.8rem; color: #cbd5e1; line-height: 1.4; margin-bottom: 8px; text-align: left;">
-              ${slide.texto}
-            </p>
-
-            <div style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px; padding: 6px 10px; font-size: 0.72rem; color: #fde68a; line-height: 1.35; margin-bottom: 8px; text-align: left;">
-              ${slide.dica}
-            </div>
-
-            <!-- Barra Inferior Fixa com Indicadores e Botões -->
-            <div style="position: sticky; bottom: -14px; background: #0f172a; padding-top: 6px; margin-top: 4px; border-top: 1px solid rgba(255,255,255,0.08);">
-              <div style="margin-bottom: 8px;">
-                ${dotsHtml}
+              <div style="flex: 1; min-width: 0;">
+                <div style="font-size: 0.88rem; font-weight: 800; color: #f8fafc; line-height: 1.2;">
+                  ${slide.titulo}
+                </div>
+                <div style="font-size: 0.73rem; color: #6ee7b7; font-weight: 600; line-height: 1.25;">
+                  ✨ ${slide.destaque}
+                </div>
               </div>
-              <div style="display: flex; gap: 8px;">
+            </div>
+
+            <!-- Linha 3: Controles e Pontinhos -->
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.08);">
+              ${dotsHtml}
+              <div style="display: flex; gap: 6px;">
                 ${tutorialStepIndex > 0 ? `
-                  <button type="button" id="btn-tutorial-anterior" class="btn btn-outline" style="flex: 1; border-color: rgba(255,255,255,0.2); color: #cbd5e1; font-size: 0.76rem; padding: 8px;" onclick="anteriorTutorialSlide()">
-                    ← Botão Anterior
+                  <button type="button" id="btn-tutorial-anterior" class="btn btn-outline" style="border-color: rgba(255,255,255,0.25); color: #cbd5e1; font-size: 0.72rem; padding: 5px 9px; border-radius: 8px;" onclick="anteriorTutorialSlide()">
+                    ← Anterior
                   </button>
                 ` : `
-                  <button type="button" id="btn-tutorial-pular-inferior" class="btn btn-outline" style="flex: 1; border-color: rgba(255,255,255,0.15); color: #94a3b8; font-size: 0.74rem; padding: 8px;" onclick="concluirTutorialApp()">
+                  <button type="button" id="btn-tutorial-pular-inferior" class="btn btn-outline" style="border-color: rgba(255,255,255,0.15); color: #94a3b8; font-size: 0.72rem; padding: 5px 9px; border-radius: 8px;" onclick="concluirTutorialApp()">
                     Encerrar
                   </button>
                 `}
-                <button type="button" id="btn-tutorial-proximo" class="btn btn-success" style="flex: 1.4; font-size: 0.8rem; font-weight: 800; padding: 8px;" onclick="proximoTutorialSlide()">
+                <button type="button" id="btn-tutorial-proximo" class="btn btn-success" style="font-size: 0.75rem; font-weight: 800; padding: 5px 12px; border-radius: 8px;" onclick="proximoTutorialSlide()">
                   ${isUltimo ? 'Finalizar e Usar 🚀' : 'Próximo Botão →'}
                 </button>
               </div>
@@ -6039,6 +6052,8 @@
       if (cont) cont.innerHTML = '';
       if (elementoDestaqueAtual) {
         elementoDestaqueAtual.classList.remove('spotlight-highlight-element');
+        const oldBadge = document.getElementById('tour-target-pointer-badge');
+        if (oldBadge) oldBadge.remove();
         elementoDestaqueAtual = null;
       }
       const items = document.querySelectorAll('.bottom-nav-item');
@@ -6061,12 +6076,12 @@
         abaDestino = 'caronas';
         targetId = 'tour-btn-modo-alternar';
         titulo = 'Botão: Alternar Modo';
-        explicacao = 'Toque neste botão para mudar se você vai de carona (Passageiro) ou dar carona (Motorista).';
+        explicacao = 'Toque neste botão no topo para mudar se você vai de carona (Passageiro) ou dar carona (Motorista).';
       } else if (tipo === 'manual') {
         abaDestino = 'caronas';
         targetId = 'tour-btn-manual';
         titulo = 'Botão: Manual';
-        explicacao = 'Toque aqui para abrir o Manual e este guia sempre que precisar.';
+        explicacao = 'Toque aqui no topo direito para abrir o Manual e ver dúvidas ou regras sempre que precisar.';
       } else if (tipo === 'endereco') {
         abaDestino = 'caronas';
         targetId = 'tour-card-endereco-embarque';
@@ -6104,7 +6119,7 @@
         }
       }
 
-      // Destaca o elemento e exibe balão apontando para ele
+      // Destaca o elemento e exibe balão apontando para ele sem overlay escuro
       setTimeout(() => {
         destacarElementoAlvoReal(targetId);
         tocarSom('notificacao');
@@ -6112,30 +6127,47 @@
         const cont = document.getElementById('tutorial-modal-container');
         if (!cont) return;
 
+        const el = document.getElementById(targetId);
+        let rectTop = window.innerHeight;
+        if (el) {
+          const r = el.getBoundingClientRect();
+          rectTop = r.top;
+        }
+        const isTargetInBottomHalf = rectTop > (window.innerHeight * 0.42);
+        const bannerPositionStyle = isTargetInBottomHalf 
+          ? 'top: 12px; left: 10px; right: 10px;' 
+          : 'bottom: 72px; left: 10px; right: 10px;';
+        const setaDir = isTargetInBottomHalf ? '👇' : '👆';
+
         cont.innerHTML = `
-          <div style="position: fixed; inset: 0; z-index: 99990; background: rgba(5, 9, 18, 0.5); backdrop-filter: blur(2px); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 10px 10px 75px 10px; pointer-events: none;">
-            <div style="background: #0f172a; border: 2px solid #10b981; border-radius: 18px; width: 100%; max-width: 420px; padding: 14px 16px; box-shadow: 0 16px 45px rgba(0,0,0,0.9); animation: slideUpModal 0.2s ease-out; text-align: center; pointer-events: auto;">
+          <div style="position: fixed; inset: 0; z-index: 99990; pointer-events: none; background: transparent; backdrop-filter: none; overflow: hidden;">
+            <div style="position: absolute; ${bannerPositionStyle} max-width: 440px; margin: 0 auto; background: #0f172a; border: 2px solid #10b981; border-radius: 14px; padding: 10px 12px; box-shadow: 0 12px 35px rgba(0,0,0,0.9); animation: slideUpModal 0.2s ease-out; text-align: left; pointer-events: auto;">
               
-              <div style="margin-top: -4px; margin-bottom: 4px;">
-                <span class="tour-pointer-arrow" style="color: #34d399;">👇</span>
-                <span style="font-size: 0.72rem; font-weight: 800; color: #34d399; text-transform: uppercase;">
-                  Este é o botão que você procurava!
-                </span>
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <span class="tour-pointer-arrow" style="color: #34d399;">${setaDir}</span>
+                  <span style="font-size: 0.72rem; font-weight: 800; color: #34d399; text-transform: uppercase;">
+                    Botão Encontrado!
+                  </span>
+                </div>
+                <button type="button" onclick="fecharApresentacaoApp()" style="border: none; background: rgba(255,255,255,0.1); color: #cbd5e1; font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; cursor: pointer;">
+                  ✕ Fechar
+                </button>
               </div>
 
-              <h4 style="font-size: 0.96rem; font-weight: 800; color: #f8fafc; margin: 4px 0;">
+              <h4 style="font-size: 0.88rem; font-weight: 800; color: #f8fafc; margin: 2px 0 4px 0;">
                 ${titulo}
               </h4>
-              <p style="font-size: 0.78rem; color: #cbd5e1; line-height: 1.4; margin: 0 0 12px 0;">
+              <p style="font-size: 0.74rem; color: #cbd5e1; line-height: 1.35; margin: 0 0 10px 0;">
                 ${explicacao}
               </p>
 
-              <div style="display: flex; gap: 8px;">
-                <button type="button" class="btn btn-outline" style="flex: 1; font-size: 0.75rem; padding: 7px;" onclick="fecharApresentacaoApp()">
-                  ✕ Entendi, Fechar
-                </button>
-                <button type="button" class="btn btn-primary" style="flex: 1.2; font-size: 0.75rem; font-weight: 800; padding: 7px;" onclick="fecharApresentacaoApp(); abrirManualApp();">
+              <div style="display: flex; gap: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.08);">
+                <button type="button" class="btn btn-outline" style="flex: 1; border-color: rgba(255,255,255,0.25); color: #cbd5e1; font-size: 0.72rem; padding: 5px 8px; border-radius: 8px;" onclick="fecharApresentacaoApp(); abrirManualApp('botoes');">
                   📖 Voltar ao Manual
+                </button>
+                <button type="button" class="btn btn-success" style="flex: 1.2; font-size: 0.74rem; font-weight: 800; padding: 5px 8px; border-radius: 8px;" onclick="fecharApresentacaoApp()">
+                  ✓ Entendi, vou mexer
                 </button>
               </div>
 
@@ -6146,7 +6178,7 @@
     }
 
     // ==========================================
-    // MANUAL DO APLICATIVO
+    // MANUAL DO USUÁRIO COMPLETO COM ABAS INTERATIVAS
     // ==========================================
     let manualSecaoAtiva = 'geral';
 
@@ -6260,7 +6292,7 @@
             <div style="background: rgba(16, 185, 129, 0.1); border-left: 3px solid #10b981; border-radius: 0 10px 10px 0; padding: 10px 12px;">
               <strong style="color: #6ee7b7; font-size: 0.84rem;">Passo 3: Atualizações Rápidas de Rota</strong>
               <p style="font-size: 0.76rem; color: #cbd5e1; margin: 4px 0 0 0; line-height: 1.4;">
-                Use os botões de ação rápida: <em>"🚗 A caminho"</em> e <em>"📍 Cheguei no ponto"</em>. O passageiro recebe um aviso sonoro instantâneo no celular dele.
+                Use os botões de ação rápida: <em>"🚗 A caminho"</em> e <em>"📍 Cheguei no ponto"</em>. O passageiro recebe um aviso instantâneo no celular dele.
               </p>
             </div>
 
@@ -6270,6 +6302,44 @@
                 Caso seu carro já esteja com todas as vagas ocupadas ou você não vá ao encontro hoje, basta desativar o botão <em>"Disponível para dar carona hoje"</em>.
               </p>
             </div>
+          </div>
+        `;
+      } else if (s === 'botoes') {
+        corpoHtml = `
+          <div style="text-align: left; display: flex; flex-direction: column; gap: 8px;">
+            <p style="font-size: 0.76rem; color: #cbd5e1; margin: 0 0 4px 0;">
+              Toque em qualquer botão abaixo para o app <strong>mostrar diretamente na sua tela</strong> onde ele fica:
+            </p>
+
+            <button type="button" onclick="guiarParaElemento('alternar-modo')" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 10px; padding: 8px 10px; color: #f8fafc; font-size: 0.76rem; font-weight: 700; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left;">
+              <span>🚗 <strong>Alternar Modo</strong> (Motorista / Passageiro)</span>
+              <span style="color: #6ee7b7; font-size: 0.72rem;">Ver na tela →</span>
+            </button>
+
+            <button type="button" onclick="guiarParaElemento('pedir-vaga')" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 10px; padding: 8px 10px; color: #f8fafc; font-size: 0.76rem; font-weight: 700; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left;">
+              <span>👥 <strong>Lista de Carros</strong> (Pedir Vaga e Chat)</span>
+              <span style="color: #6ee7b7; font-size: 0.72rem;">Ver na tela →</span>
+            </button>
+
+            <button type="button" onclick="guiarParaElemento('endereco')" style="background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.4); border-radius: 10px; padding: 8px 10px; color: #f8fafc; font-size: 0.76rem; font-weight: 700; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left;">
+              <span>📍 <strong>Ponto de Embarque</strong> (Ver no Mapa)</span>
+              <span style="color: #93c5fd; font-size: 0.72rem;">Ver na tela →</span>
+            </button>
+
+            <button type="button" onclick="guiarParaElemento('avisos')" style="background: rgba(236, 72, 153, 0.15); border: 1px solid rgba(236, 72, 153, 0.4); border-radius: 10px; padding: 8px 10px; color: #f8fafc; font-size: 0.76rem; font-weight: 700; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left;">
+              <span>🔔 <strong>Aba Avisos</strong> (Mural de Missas e Horários)</span>
+              <span style="color: #f472b6; font-size: 0.72rem;">Ver no rodapé →</span>
+            </button>
+
+            <button type="button" onclick="guiarParaElemento('mapa')" style="background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 10px; padding: 8px 10px; color: #f8fafc; font-size: 0.76rem; font-weight: 700; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left;">
+              <span>🗺️ <strong>Aba Mapa</strong> (Ruas de São Lourenço no GPS)</span>
+              <span style="color: #fde68a; font-size: 0.72rem;">Ver no rodapé →</span>
+            </button>
+
+            <button type="button" onclick="guiarParaElemento('perfil')" style="background: rgba(139, 92, 246, 0.15); border: 1px solid rgba(139, 92, 246, 0.4); border-radius: 10px; padding: 8px 10px; color: #f8fafc; font-size: 0.76rem; font-weight: 700; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left;">
+              <span>⚙️ <strong>Aba Perfil</strong> (Editar Endereço e Veículo)</span>
+              <span style="color: #a78bfa; font-size: 0.72rem;">Ver no rodapé →</span>
+            </button>
           </div>
         `;
       } else if (s === 'mapa') {
@@ -6354,6 +6424,9 @@
               <button type="button" id="manual-tab-geral" onclick="trocarSecaoManual('geral')" style="white-space: nowrap; font-size: 0.72rem; font-weight: 700; padding: 5px 9px; border-radius: 999px; border: 1px solid ${s === 'geral' ? '#60a5fa' : 'rgba(255,255,255,0.1)'}; background: ${s === 'geral' ? 'rgba(59, 130, 246, 0.25)' : 'rgba(255,255,255,0.04)'}; color: ${s === 'geral' ? '#93c5fd' : '#94a3b8'}; cursor: pointer;">
                 🌟 Geral
               </button>
+              <button type="button" id="manual-tab-botoes" onclick="trocarSecaoManual('botoes')" style="white-space: nowrap; font-size: 0.72rem; font-weight: 700; padding: 5px 9px; border-radius: 999px; border: 1px solid ${s === 'botoes' ? '#ec4899' : 'rgba(255,255,255,0.1)'}; background: ${s === 'botoes' ? 'rgba(236, 72, 153, 0.25)' : 'rgba(255,255,255,0.04)'}; color: ${s === 'botoes' ? '#f472b6' : '#94a3b8'}; cursor: pointer;">
+                🎮 Botões
+              </button>
               <button type="button" id="manual-tab-passageiro" onclick="trocarSecaoManual('passageiro')" style="white-space: nowrap; font-size: 0.72rem; font-weight: 700; padding: 5px 9px; border-radius: 999px; border: 1px solid ${s === 'passageiro' ? '#60a5fa' : 'rgba(255,255,255,0.1)'}; background: ${s === 'passageiro' ? 'rgba(59, 130, 246, 0.25)' : 'rgba(255,255,255,0.04)'}; color: ${s === 'passageiro' ? '#93c5fd' : '#94a3b8'}; cursor: pointer;">
                 🙋 Passageiro
               </button>
@@ -6373,7 +6446,7 @@
               ${corpoHtml}
             </div>
 
-            <!-- Ações Inferiores Fixas (Sempre Visíveis na Tela) -->
+            <!-- Ações Inferiores Fixas -->
             <div style="position: sticky; bottom: -16px; background: #0f172a; padding: 10px 0 2px 0; border-top: 1px solid rgba(255,255,255,0.1); display: flex; flex-direction: column; gap: 7px;">
               <button type="button" id="manual-btn-iniciar-tour" class="btn btn-primary" style="font-size: 0.78rem; font-weight: 800; padding: 9px; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="fecharManualApp(); abrirApresentacaoApp(true);">
                 👉 Iniciar Guia Prático dos Botões (Passo a Passo na Tela)
