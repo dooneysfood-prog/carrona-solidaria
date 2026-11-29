@@ -953,9 +953,28 @@
       border: none !important;
     }
 
+    @keyframes tutorialTabPulse {
+      0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); }
+      50% { transform: scale(1.15); box-shadow: 0 0 16px 4px rgba(59, 130, 246, 0.9); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); }
+    }
+    .tutorial-highlight-tab {
+      animation: tutorialTabPulse 1.4s infinite !important;
+      border-radius: 12px;
+      background: rgba(59, 130, 246, 0.28) !important;
+      color: #93c5fd !important;
+      border: 1px solid rgba(59, 130, 246, 0.6) !important;
+    }
   </style>
   <!-- Cordova & OneSignal Push SDK -->
-  <script src="cordova.js"></script>
+  <script>
+    // Carrega cordova.js com segurança apenas se estiver em ambiente móvel empacotado nativo
+    if (window.location.protocol === 'file:' || window.location.protocol === 'cdv:' || window.isCordovaApp) {
+      var cdv = document.createElement('script');
+      cdv.src = 'cordova.js';
+      document.head.appendChild(cdv);
+    }
+  </script>
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 </head>
 <body>
@@ -5690,94 +5709,177 @@
     // APRESENTAÇÃO / TUTORIAL DO PRIMEIRO ACESSO E MANUAL
     // ==========================================
     let tutorialStepIndex = 0;
+    let tutorialEmAndamento = false;
+    let tutorialJaVerificadoSessao = false;
+
     const TUTORIAL_SLIDES = [
       {
-        badge: 'Boas-vindas',
+        aba: 'caronas',
+        badge: 'Boas-vindas • 1/6',
         badgeColor: '#10b981',
         icon: 'church',
         iconColor: '#34d399',
         titulo: 'Bem-vindo(a) à Carona Solidária!',
         subtitulo: 'Comunidade Javé Nissi • São Lourenço/MG',
-        destaque: '100% Voluntário, Gratuito e Seguro',
-        texto: 'Este aplicativo foi criado para aproximar e apoiar os irmãos da nossa comunidade e pastoral. Quem tem carro oferece vaga, e quem precisa de transporte pega carona para os encontros, missas e eventos da igreja.',
-        dica: '💡 Nunca há cobrança de dinheiro ou taxas. É um gesto fraterno de amor ao próximo.'
+        destaque: '100% Voluntário, Gratuito e Fraterno',
+        texto: 'Este aplicativo conecta nossa comunidade e pastoral para irmos juntos às missas, grupos de oração e encontros. Quem tem carro oferece vaga, e quem precisa pega carona!',
+        dica: '💡 Acompanhe este rápido tour: o aplicativo muda de aba automaticamente para você aprender na prática.'
       },
       {
-        badge: 'Modo Passageiro',
-        badgeColor: '#60a5fa',
+        aba: 'caronas',
+        badge: 'Aba Caronas • 2/6',
+        badgeColor: '#3b82f6',
         icon: 'user',
         iconColor: '#60a5fa',
-        titulo: 'Como Pedir Carona',
-        subtitulo: 'Para quem precisa ir até a igreja ou evento',
-        destaque: 'Simples, Rápido e no Ponto Certo',
+        titulo: 'Como Pedir Carona (Passageiro)',
+        subtitulo: 'Aba Caronas • Veja na tela ao fundo',
+        destaque: 'Ponto no GPS e Vagas em Tempo Real',
         passos: [
-          '<strong>1. Seu Ponto de Embarque:</strong> O app já mostra onde você mora. Se estiver em outro local, toque em <em>"Definir no GPS"</em>.',
-          '<strong>2. Escolha o Carro:</strong> Veja na lista os irmãos que vão de carro, horário de saída e quantas vagas restam.',
-          '<strong>3. Peça a Vaga:</strong> Toque em <em>"Pedir Vaga"</em>. O motorista recebe a notificação no celular dele na mesma hora.',
-          '<strong>4. Chat Liberado:</strong> Assim que ele aceitar, o botão de Chat abre para vocês combinarem o horário exato!'
+          '<strong>1. Seu Ponto de Embarque:</strong> O cartão verde na tela mostra onde você mora. Se estiver em outro lugar, use <em>"🗺️ Ponto no GPS"</em>.',
+          '<strong>2. Escolha o Carro:</strong> Na lista de carros disponíveis, veja quem vai sair, vagas livres e horário.',
+          '<strong>3. Peça a Vaga:</strong> Toque no botão <em>"Pedir Vaga"</em>. O motorista recebe seu pedido na hora com alarme sonoro.',
+          '<strong>4. Chat Liberado:</strong> Quando ele aceitar, o botão de Chat é liberado para combinarem!'
         ],
-        dica: '💡 Fique atento no ponto no horário combinado para não atrasar a saída do irmão!'
+        dica: '💡 Esteja no ponto com antecedência para não atrasar a saída dos irmãos.'
       },
       {
-        badge: 'Modo Motorista',
+        aba: 'caronas',
+        badge: 'Modo Motorista • 3/6',
         badgeColor: '#10b981',
         icon: 'car',
         iconColor: '#10b981',
-        titulo: 'Como Dar Carona',
-        subtitulo: 'Para quem vai de veículo e tem lugares livres',
-        destaque: 'Abençoe outros irmãos oferecendo vagas',
+        titulo: 'Como Dar Carona (Motorista)',
+        subtitulo: 'Aba Caronas • Para quem tem veículo',
+        destaque: 'Abençoe outros irmãos com vagas livres',
         passos: [
-          '<strong>1. Cadastre seu Carro:</strong> Informe o modelo, vagas livres e seu horário de saída do bairro.',
-          '<strong>2. Veja os Pedidos:</strong> Na aba Caronas ou no Mapa, veja quais irmãos do seu bairro estão precisando.',
-          '<strong>3. Aceite a Carona:</strong> Toque em <em>"Aceitar Carona"</em> para garantir o lugar do passageiro.',
-          '<strong>4. Avisos Rápidos:</strong> Use os botões <em>"A caminho"</em>, <em>"Cheguei no ponto"</em> e converse pelo Chat.'
+          '<strong>1. Ative o Modo Motorista:</strong> No botão do topo, alterne para <em>"🚗 Modo Motorista"</em> e informe seu carro e vagas.',
+          '<strong>2. Veja os Passageiros:</strong> A lista mostra quem precisa de carona no seu bairro ou vizinhança.',
+          '<strong>3. Aceite o Pedido:</strong> Toque em <em>"Dar Carona"</em> para confirmar a vaga do passageiro.',
+          '<strong>4. Avisos Rápidos:</strong> Use os botões <em>"🚗 A caminho"</em> e <em>"📍 Cheguei no ponto"</em> para alertar quem espera!'
         ],
-        dica: '💡 Ao lotar o carro ou se não for hoje, pause sua disponibilidade com 1 toque no painel.'
+        dica: '💡 Ao lotar o carro ou se não for hoje, pause sua disponibilidade com 1 toque.'
       },
       {
-        badge: 'Navegação',
+        aba: 'avisos',
+        badge: 'Aba Avisos • 4/6',
+        badgeColor: '#ec4899',
+        icon: 'bell',
+        iconColor: '#f472b6',
+        titulo: 'Mural de Avisos da Pastoral',
+        subtitulo: 'Aba Avisos • Veja o mural carregado na tela',
+        destaque: 'Horários oficiais, missas e eventos',
+        texto: 'Olhe a tela ao fundo! Agora estamos na aba <strong>Avisos</strong>. Aqui você encontra os horários dos Grupos de Oração Javé Nissi (quinta-feira 19:30), escalas de missas no Santuário e comunicados urgentes.',
+        dica: '💡 Sempre que houver recado novo da pastoral, ele aparecerá em destaque aqui com aviso sonoro.'
+      },
+      {
+        aba: 'mapa',
+        badge: 'Aba Mapa • 5/6',
         badgeColor: '#f59e0b',
         icon: 'map',
         iconColor: '#fbbf24',
-        titulo: 'Conheça as Abas do Aplicativo',
-        subtitulo: 'Tudo o que você precisa na barra inferior',
-        destaque: '4 Telas Principais Sempre à Mão',
-        passos: [
-          '🚗 <strong>Caronas:</strong> O coração do app. Peça vagas, veja quem vai dar carona e acesse o chat.',
-          '📢 <strong>Avisos:</strong> Mural com os horários de missas, grupos de oração e recados do ADM.',
-          '🗺️ <strong>Mapa:</strong> Veja ao vivo as ruas de São Lourenço, pontos de embarque e locais de encontro.',
-          '👤 <strong>Perfil:</strong> Altere seu endereço, mude entre Motorista/Passageiro e abra o Manual a qualquer hora.'
-        ],
-        dica: '💡 O Administrador também tem a aba especial 🛡️ Painel ADM para coordenar os grupos.'
+        titulo: 'Mapa com GPS ao Vivo',
+        subtitulo: 'Aba Mapa • Ruas de São Lourenço/MG',
+        destaque: 'OpenStreetMap sem custos e sem travamentos',
+        texto: 'Veja o mapa interativo na tela! Ele mostra seu pino GPS (azul), os locais onde os irmãos estão aguardando e onde os carros da comunidade estão circulando. Toque em <em>"Minha Posição"</em> para centralizar onde você está.',
+        dica: '💡 Você pode arrastar, dar zoom e clicar em qualquer pino para ver os dados.'
       },
       {
-        badge: 'Tudo Pronto!',
-        badgeColor: '#a855f7',
-        icon: 'sparkles',
-        iconColor: '#c084fc',
-        titulo: 'Você está Pronto para Começar!',
-        subtitulo: 'Que Deus abençoe seus passos e caminhos',
-        destaque: 'Dúvidas? O Manual está sempre disponível',
-        texto: 'Você pode consultar este guia e o manual completo sempre que quiser tocando no botão <strong>📖 Manual</strong> no topo da tela ou na aba <strong>Perfil</strong>.',
-        dica: '🙏 Uma boa carona e que o Senhor abençoe nosso Grupo de Oração Javé Nissi!'
+        aba: 'perfil',
+        badge: 'Aba Perfil & Manual • 6/6',
+        badgeColor: '#8b5cf6',
+        icon: 'settings',
+        iconColor: '#a78bfa',
+        titulo: 'Seu Perfil e o Manual do App',
+        subtitulo: 'Aba Perfil • Tudo o que você precisa',
+        destaque: 'Manual e suporte sempre disponíveis',
+        texto: 'Na aba <strong>Perfil</strong> você pode atualizar seu endereço de embarque, editar dados do seu veículo e abrir o <strong>📖 Manual Completo</strong> a qualquer hora para tirar qualquer dúvida!',
+        dica: '💡 O botão do Manual também fica sempre visível no topo direito da barra superior.'
       }
     ];
 
     function verificarApresentacaoPrimeiroLogin() {
-      if (!state.currentUser) return;
+      if (!state.currentUser || tutorialEmAndamento || tutorialJaVerificadoSessao) return;
       const u = state.currentUser;
       const key = 'tutorial_visto_' + (u.id || u.whatsapp || 'usuario');
       if (!localStorage.getItem(key)) {
+        tutorialJaVerificadoSessao = true;
         setTimeout(() => {
-          abrirApresentacaoApp(false);
-        }, 350);
+          if (!tutorialEmAndamento && state.currentUser) {
+            abrirApresentacaoApp(false);
+          }
+        }, 400);
       }
     }
 
     function abrirApresentacaoApp(forcado = false) {
+      tutorialEmAndamento = true;
       tutorialStepIndex = 0;
-      renderTutorialSlide();
+      aplicarPassoTutorial(0);
       tocarSom('notificacao');
+    }
+
+    function aplicarPassoTutorial(index) {
+      if (index < 0 || index >= TUTORIAL_SLIDES.length) return;
+      tutorialStepIndex = index;
+      const slide = TUTORIAL_SLIDES[index];
+
+      // Muda para a aba correspondente na tela ao fundo
+      if (slide.aba && state.currentMainTab !== slide.aba) {
+        state.modoAdmAtivo = false;
+        state.currentMainTab = slide.aba;
+        renderAuthContent();
+        if (slide.aba === 'mapa') {
+          setTimeout(() => {
+            inicializarMapaCompletoAba();
+          }, 150);
+        }
+      }
+
+      // Destaca o botão da aba na barra inferior com animação de pulso
+      destacarAbaNoTutorial(slide.aba);
+
+      // Renderiza o card flutuante do tour
+      renderTutorialSlide();
+    }
+
+    function destacarAbaNoTutorial(aba) {
+      const items = document.querySelectorAll('.bottom-nav-item');
+      items.forEach(el => el.classList.remove('tutorial-highlight-tab'));
+
+      const mapaAbas = {
+        'caronas': 0,
+        'avisos': 1,
+        'mapa': 2,
+        'perfil': 3
+      };
+      const idx = mapaAbas[aba];
+      if (idx !== undefined && items[idx]) {
+        items[idx].classList.add('tutorial-highlight-tab');
+      }
+    }
+
+    function proximoTutorialSlide() {
+      if (tutorialStepIndex < TUTORIAL_SLIDES.length - 1) {
+        aplicarPassoTutorial(tutorialStepIndex + 1);
+        tocarSom('notificacao');
+      } else {
+        concluirTutorialApp();
+      }
+    }
+
+    function anteriorTutorialSlide() {
+      if (tutorialStepIndex > 0) {
+        aplicarPassoTutorial(tutorialStepIndex - 1);
+        tocarSom('notificacao');
+      }
+    }
+
+    function pularParaAbaTutorial(aba) {
+      const idx = TUTORIAL_SLIDES.findIndex(s => s.aba === aba);
+      if (idx !== -1) {
+        aplicarPassoTutorial(idx);
+        tocarSom('notificacao');
+      }
     }
 
     function renderTutorialSlide() {
@@ -5790,104 +5892,107 @@
 
       let conteudoHtml = '';
       if (slide.texto) {
-        conteudoHtml += `<p style="font-size: 0.85rem; color: #cbd5e1; line-height: 1.5; margin-bottom: 12px;">${slide.texto}</p>`;
+        conteudoHtml += `<p style="font-size: 0.82rem; color: #cbd5e1; line-height: 1.45; margin-bottom: 10px;">${slide.texto}</p>`;
       }
       if (slide.passos) {
-        conteudoHtml += `<div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; text-align: left;">`;
+        conteudoHtml += `<div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; text-align: left;">`;
         slide.passos.forEach(p => {
-          conteudoHtml += `<div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 8px 10px; font-size: 0.78rem; color: #e2e8f0; line-height: 1.4;">${p}</div>`;
+          conteudoHtml += `<div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 7px 9px; font-size: 0.76rem; color: #e2e8f0; line-height: 1.35;">${p}</div>`;
         });
         conteudoHtml += `</div>`;
       }
       if (slide.dica) {
         conteudoHtml += `
-          <div style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 10px; padding: 8px 12px; font-size: 0.74rem; color: #fde68a; line-height: 1.4; margin-bottom: 14px;">
+          <div style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px; padding: 7px 10px; font-size: 0.72rem; color: #fde68a; line-height: 1.35; margin-bottom: 10px;">
             ${slide.dica}
           </div>
         `;
       }
 
+      // Atalhos rápidos para as abas do app no topo do card
+      const tabsQuickPills = [
+        { id: 'caronas', label: '🚗 Caronas' },
+        { id: 'avisos', label: '📢 Avisos' },
+        { id: 'mapa', label: '🗺️ Mapa' },
+        { id: 'perfil', label: '👤 Perfil' }
+      ].map(t => {
+        const isCurrent = slide.aba === t.id;
+        return `<button type="button" onclick="pularParaAbaTutorial('${t.id}')" style="font-size: 0.68rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; border: 1px solid ${isCurrent ? slide.badgeColor : 'rgba(255,255,255,0.1)'}; background: ${isCurrent ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.03)'}; color: ${isCurrent ? '#fff' : '#94a3b8'}; cursor: pointer; white-space: nowrap;">${t.label}</button>`;
+      }).join(' ');
+
       // Pontinhos indicadores de progresso
-      let dotsHtml = '<div style="display: flex; align-items: center; justify-content: center; gap: 6px; margin: 12px 0;">';
+      let dotsHtml = '<div style="display: flex; align-items: center; justify-content: center; gap: 5px;">';
       for (let i = 0; i < total; i++) {
         const ativo = i === tutorialStepIndex;
-        dotsHtml += `<div style="width: ${ativo ? '20px' : '8px'}; height: 8px; border-radius: 4px; background: ${ativo ? slide.badgeColor : 'rgba(255,255,255,0.2)'}; transition: all 0.25s ease;"></div>`;
+        dotsHtml += `<div onclick="aplicarPassoTutorial(${i})" style="width: ${ativo ? '18px' : '7px'}; height: 7px; border-radius: 4px; background: ${ativo ? slide.badgeColor : 'rgba(255,255,255,0.2)'}; cursor: pointer; transition: all 0.25s ease;"></div>`;
       }
       dotsHtml += '</div>';
 
       cont.innerHTML = `
-        <div style="position: fixed; inset: 0; z-index: 99999; background: rgba(5, 9, 18, 0.88); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; padding: 16px;">
-          <div style="background: #0f172a; border: 1.5px solid ${slide.badgeColor}; border-radius: 20px; width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; padding: 16px 18px; box-shadow: 0 12px 45px rgba(0,0,0,0.7); animation: slideUpModal 0.25s ease-out; text-align: center; position: relative;">
+        <!-- Overlay sutil com foco no card flutuante sem cobrir todo o app -->
+        <div style="position: fixed; inset: 0; z-index: 99990; background: rgba(5, 9, 18, 0.65); backdrop-filter: blur(4px); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 10px 10px 75px 10px; pointer-events: auto;">
+          <div style="background: #0f172a; border: 2px solid ${slide.badgeColor}; border-radius: 18px; width: 100%; max-width: 440px; max-height: calc(100vh - 120px); overflow-y: auto; padding: 14px 16px; box-shadow: 0 16px 45px rgba(0,0,0,0.85); animation: slideUpModal 0.22s ease-out; text-align: center; position: relative;">
             
-            <!-- Barra Superior com Badge e Botão Pular/Fechar -->
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px;">
-              <span style="font-size: 0.68rem; font-weight: 800; color: ${slide.badgeColor}; background: rgba(255,255,255,0.06); border: 1px solid ${slide.badgeColor}; padding: 3px 10px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.5px;">
-                ${slide.badge} • ${tutorialStepIndex + 1}/${total}
+            <!-- Barra Superior do Card com Etapa e Atalhos de Abas -->
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 6px;">
+              <span style="font-size: 0.66rem; font-weight: 800; color: ${slide.badgeColor}; background: rgba(255,255,255,0.06); border: 1px solid ${slide.badgeColor}; padding: 2px 8px; border-radius: 999px; text-transform: uppercase;">
+                ${slide.badge}
               </span>
-              <button type="button" onclick="concluirTutorialApp()" style="border: none; background: rgba(255,255,255,0.1); color: #94a3b8; font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap;">
-                ${isUltimo ? '✕ Fechar' : 'Pular Apresentação ✕'}
+              <button type="button" id="btn-tutorial-pular" onclick="concluirTutorialApp()" style="border: none; background: rgba(255,255,255,0.08); color: #94a3b8; font-size: 0.7rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; cursor: pointer; white-space: nowrap;">
+                ${isUltimo ? '✕ Fechar' : 'Pular Tour ✕'}
               </button>
             </div>
 
-            <!-- Ícone Central Grande -->
-            <div style="width: 58px; height: 58px; border-radius: 18px; background: rgba(255,255,255,0.06); border: 1.5px solid ${slide.badgeColor}; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;">
-              ${uiIcon(slide.icon, 32, slide.iconColor)}
+            <!-- Atalhos de Navegação Rápida entre Abas -->
+            <div style="display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 10px; overflow-x: auto; padding-bottom: 2px;">
+              ${tabsQuickPills}
             </div>
 
-            <h3 style="font-size: 1.15rem; font-weight: 800; color: #f8fafc; margin-bottom: 2px;">
-              ${slide.titulo}
-            </h3>
-            <div style="font-size: 0.75rem; color: #94a3b8; margin-bottom: 8px;">
+            <!-- Título do Passo com Ícone -->
+            <div style="display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 4px;">
+              <div style="width: 32px; height: 32px; border-radius: 10px; background: rgba(255,255,255,0.06); border: 1.5px solid ${slide.badgeColor}; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                ${uiIcon(slide.icon, 20, slide.iconColor)}
+              </div>
+              <h3 style="font-size: 1.02rem; font-weight: 800; color: #f8fafc; margin: 0; text-align: left; line-height: 1.2;">
+                ${slide.titulo}
+              </h3>
+            </div>
+
+            <div style="font-size: 0.72rem; color: #94a3b8; margin-bottom: 6px;">
               ${slide.subtitulo}
             </div>
 
-            <div style="display: inline-block; font-size: 0.74rem; font-weight: 700; color: #6ee7b7; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.35); padding: 3px 10px; border-radius: 8px; margin-bottom: 14px;">
+            <div style="display: inline-block; font-size: 0.72rem; font-weight: 700; color: #6ee7b7; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.35); padding: 2px 8px; border-radius: 6px; margin-bottom: 10px;">
               ✨ ${slide.destaque}
             </div>
 
-            <!-- Conteúdo Dinâmico do Slide -->
+            <!-- Conteúdo Dinâmico -->
             ${conteudoHtml}
 
-            <!-- Indicador de Páginas -->
-            ${dotsHtml}
-
-            <!-- Botões de Ação Inferiores -->
-            <div style="display: flex; gap: 10px; margin-top: 10px;">
-              ${tutorialStepIndex > 0 ? `
-                <button type="button" class="btn btn-outline" style="flex: 1; border-color: rgba(255,255,255,0.2); color: #cbd5e1; font-size: 0.8rem; padding: 10px;" onclick="anteriorTutorialSlide()">
-                  ← Anterior
+            <!-- Barra Inferior Fixa com Indicadores e Botões -->
+            <div style="position: sticky; bottom: -14px; background: #0f172a; padding-top: 8px; margin-top: 6px; border-top: 1px solid rgba(255,255,255,0.08);">
+              <div style="margin-bottom: 8px;">
+                ${dotsHtml}
+              </div>
+              <div style="display: flex; gap: 8px;">
+                ${tutorialStepIndex > 0 ? `
+                  <button type="button" id="btn-tutorial-anterior" class="btn btn-outline" style="flex: 1; border-color: rgba(255,255,255,0.2); color: #cbd5e1; font-size: 0.76rem; padding: 8px;" onclick="anteriorTutorialSlide()">
+                    ← Anterior
+                  </button>
+                ` : `
+                  <button type="button" id="btn-tutorial-pular-inferior" class="btn btn-outline" style="flex: 1; border-color: rgba(255,255,255,0.15); color: #94a3b8; font-size: 0.74rem; padding: 8px;" onclick="concluirTutorialApp()">
+                    Pular Tour
+                  </button>
+                `}
+                <button type="button" id="btn-tutorial-proximo" class="btn btn-success" style="flex: 1.4; font-size: 0.8rem; font-weight: 800; padding: 8px;" onclick="proximoTutorialSlide()">
+                  ${isUltimo ? 'Começar a Usar 🚀' : 'Próximo →'}
                 </button>
-              ` : `
-                <button type="button" class="btn btn-outline" style="flex: 1; border-color: rgba(255,255,255,0.15); color: #94a3b8; font-size: 0.75rem; padding: 10px;" onclick="concluirTutorialApp()">
-                  Pular Tour
-                </button>
-              `}
-              <button type="button" class="btn btn-success" style="flex: 1.5; font-size: 0.82rem; font-weight: 800; padding: 10px;" onclick="proximoTutorialSlide()">
-                ${isUltimo ? 'Começar a Usar 🚀' : 'Próximo →'}
-              </button>
+              </div>
             </div>
 
           </div>
         </div>
       `;
-    }
-
-    function proximoTutorialSlide() {
-      if (tutorialStepIndex < TUTORIAL_SLIDES.length - 1) {
-        tutorialStepIndex++;
-        renderTutorialSlide();
-        tocarSom('notificacao');
-      } else {
-        concluirTutorialApp();
-      }
-    }
-
-    function anteriorTutorialSlide() {
-      if (tutorialStepIndex > 0) {
-        tutorialStepIndex--;
-        renderTutorialSlide();
-        tocarSom('notificacao');
-      }
     }
 
     function concluirTutorialApp() {
@@ -5896,12 +6001,18 @@
         localStorage.setItem(key, 'true');
       }
       fecharApresentacaoApp();
-      showToast('✓ Bem-vindo! Se precisar, o Manual está sempre disponível no topo ou no seu perfil.');
+      if (state.currentMainTab !== 'caronas') {
+        trocarAbaPrincipal('caronas');
+      }
+      showToast('✓ Tour concluído com sucesso! O Manual está sempre disponível no topo ou no seu perfil.', false);
     }
 
     function fecharApresentacaoApp() {
+      tutorialEmAndamento = false;
       const cont = document.getElementById('tutorial-modal-container');
       if (cont) cont.innerHTML = '';
+      const items = document.querySelectorAll('.bottom-nav-item');
+      items.forEach(el => el.classList.remove('tutorial-highlight-tab'));
     }
 
     // ==========================================
@@ -6091,11 +6202,11 @@
       }
 
       cont.innerHTML = `
-        <div style="position: fixed; inset: 0; z-index: 99998; background: rgba(5, 9, 18, 0.85); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; padding: 16px;">
-          <div style="background: #0f172a; border: 1.5px solid rgba(59, 130, 246, 0.4); border-radius: 20px; width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; padding: 20px; box-shadow: 0 12px 45px rgba(0,0,0,0.7); animation: slideUpModal 0.25s ease-out; text-align: left;">
+        <div style="position: fixed; inset: 0; z-index: 99998; background: rgba(5, 9, 18, 0.85); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 12px;">
+          <div style="background: #0f172a; border: 1.5px solid rgba(59, 130, 246, 0.45); border-radius: 18px; width: 100%; max-width: 440px; max-height: 88vh; overflow-y: auto; padding: 16px; box-shadow: 0 16px 45px rgba(0,0,0,0.8); animation: slideUpModal 0.22s ease-out; text-align: left; position: relative;">
             
-            <!-- Cabeçalho do Manual -->
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px;">
+            <!-- Cabeçalho do Manual com Botão Fechar -->
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px;">
               <div style="display: flex; align-items: center; gap: 8px;">
                 ${uiIcon('book', 20, '#60a5fa')}
                 <div>
@@ -6103,41 +6214,41 @@
                   <span style="font-size: 0.7rem; color: #8696a0;">Carona Solidária Javé Nissi</span>
                 </div>
               </div>
-              <button type="button" onclick="fecharManualApp()" style="border: none; background: rgba(255,255,255,0.1); color: #cbd5e1; font-size: 0.85rem; font-weight: 700; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center;">
+              <button type="button" id="manual-btn-fechar-topo" onclick="fecharManualApp()" style="border: none; background: rgba(255,255,255,0.1); color: #cbd5e1; font-size: 0.85rem; font-weight: 700; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center;">
                 ✕
               </button>
             </div>
 
             <!-- Abas do Manual -->
-            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px;">
-              <button type="button" onclick="trocarSecaoManual('geral')" style="white-space: nowrap; font-size: 0.72rem; font-weight: 700; padding: 5px 10px; border-radius: 999px; border: 1px solid ${s === 'geral' ? '#60a5fa' : 'rgba(255,255,255,0.1)'}; background: ${s === 'geral' ? 'rgba(59, 130, 246, 0.25)' : 'rgba(255,255,255,0.04)'}; color: ${s === 'geral' ? '#93c5fd' : '#94a3b8'}; cursor: pointer;">
+            <div style="display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px;">
+              <button type="button" id="manual-tab-geral" onclick="trocarSecaoManual('geral')" style="white-space: nowrap; font-size: 0.72rem; font-weight: 700; padding: 5px 9px; border-radius: 999px; border: 1px solid ${s === 'geral' ? '#60a5fa' : 'rgba(255,255,255,0.1)'}; background: ${s === 'geral' ? 'rgba(59, 130, 246, 0.25)' : 'rgba(255,255,255,0.04)'}; color: ${s === 'geral' ? '#93c5fd' : '#94a3b8'}; cursor: pointer;">
                 🌟 Geral
               </button>
-              <button type="button" onclick="trocarSecaoManual('passageiro')" style="white-space: nowrap; font-size: 0.72rem; font-weight: 700; padding: 5px 10px; border-radius: 999px; border: 1px solid ${s === 'passageiro' ? '#60a5fa' : 'rgba(255,255,255,0.1)'}; background: ${s === 'passageiro' ? 'rgba(59, 130, 246, 0.25)' : 'rgba(255,255,255,0.04)'}; color: ${s === 'passageiro' ? '#93c5fd' : '#94a3b8'}; cursor: pointer;">
+              <button type="button" id="manual-tab-passageiro" onclick="trocarSecaoManual('passageiro')" style="white-space: nowrap; font-size: 0.72rem; font-weight: 700; padding: 5px 9px; border-radius: 999px; border: 1px solid ${s === 'passageiro' ? '#60a5fa' : 'rgba(255,255,255,0.1)'}; background: ${s === 'passageiro' ? 'rgba(59, 130, 246, 0.25)' : 'rgba(255,255,255,0.04)'}; color: ${s === 'passageiro' ? '#93c5fd' : '#94a3b8'}; cursor: pointer;">
                 🙋 Passageiro
               </button>
-              <button type="button" onclick="trocarSecaoManual('motorista')" style="white-space: nowrap; font-size: 0.72rem; font-weight: 700; padding: 5px 10px; border-radius: 999px; border: 1px solid ${s === 'motorista' ? '#10b981' : 'rgba(255,255,255,0.1)'}; background: ${s === 'motorista' ? 'rgba(16, 185, 129, 0.25)' : 'rgba(255,255,255,0.04)'}; color: ${s === 'motorista' ? '#6ee7b7' : '#94a3b8'}; cursor: pointer;">
+              <button type="button" id="manual-tab-motorista" onclick="trocarSecaoManual('motorista')" style="white-space: nowrap; font-size: 0.72rem; font-weight: 700; padding: 5px 9px; border-radius: 999px; border: 1px solid ${s === 'motorista' ? '#10b981' : 'rgba(255,255,255,0.1)'}; background: ${s === 'motorista' ? 'rgba(16, 185, 129, 0.25)' : 'rgba(255,255,255,0.04)'}; color: ${s === 'motorista' ? '#6ee7b7' : '#94a3b8'}; cursor: pointer;">
                 🚗 Motorista
               </button>
-              <button type="button" onclick="trocarSecaoManual('mapa')" style="white-space: nowrap; font-size: 0.72rem; font-weight: 700; padding: 5px 10px; border-radius: 999px; border: 1px solid ${s === 'mapa' ? '#f59e0b' : 'rgba(255,255,255,0.1)'}; background: ${s === 'mapa' ? 'rgba(245, 158, 11, 0.25)' : 'rgba(255,255,255,0.04)'}; color: ${s === 'mapa' ? '#fde68a' : '#94a3b8'}; cursor: pointer;">
+              <button type="button" id="manual-tab-mapa" onclick="trocarSecaoManual('mapa')" style="white-space: nowrap; font-size: 0.72rem; font-weight: 700; padding: 5px 9px; border-radius: 999px; border: 1px solid ${s === 'mapa' ? '#f59e0b' : 'rgba(255,255,255,0.1)'}; background: ${s === 'mapa' ? 'rgba(245, 158, 11, 0.25)' : 'rgba(255,255,255,0.04)'}; color: ${s === 'mapa' ? '#fde68a' : '#94a3b8'}; cursor: pointer;">
                 🗺️ Mapa
               </button>
-              <button type="button" onclick="trocarSecaoManual('duvidas')" style="white-space: nowrap; font-size: 0.72rem; font-weight: 700; padding: 5px 10px; border-radius: 999px; border: 1px solid ${s === 'duvidas' ? '#a855f7' : 'rgba(255,255,255,0.1)'}; background: ${s === 'duvidas' ? 'rgba(168, 85, 247, 0.25)' : 'rgba(255,255,255,0.04)'}; color: ${s === 'duvidas' ? '#d8b4fe' : '#94a3b8'}; cursor: pointer;">
+              <button type="button" id="manual-tab-duvidas" onclick="trocarSecaoManual('duvidas')" style="white-space: nowrap; font-size: 0.72rem; font-weight: 700; padding: 5px 9px; border-radius: 999px; border: 1px solid ${s === 'duvidas' ? '#a855f7' : 'rgba(255,255,255,0.1)'}; background: ${s === 'duvidas' ? 'rgba(168, 85, 247, 0.25)' : 'rgba(255,255,255,0.04)'}; color: ${s === 'duvidas' ? '#d8b4fe' : '#94a3b8'}; cursor: pointer;">
                 ❓ Dúvidas
               </button>
             </div>
 
-            <!-- Conteúdo da Seção -->
-            <div style="margin-bottom: 16px;">
+            <!-- Conteúdo da Seção Ativa -->
+            <div style="margin-bottom: 14px;">
               ${corpoHtml}
             </div>
 
-            <!-- Ações Inferiores -->
-            <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 12px; display: flex; flex-direction: column; gap: 8px;">
-              <button type="button" class="btn btn-outline" style="border-color: rgba(59, 130, 246, 0.5); color: #93c5fd; font-size: 0.78rem; padding: 9px; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="fecharManualApp(); abrirApresentacaoApp(true);">
-                ✨ Ver Apresentação Guiada (Passo a Passo)
+            <!-- Ações Inferiores Fixas (Sempre Visíveis na Tela) -->
+            <div style="position: sticky; bottom: -16px; background: #0f172a; padding: 10px 0 2px 0; border-top: 1px solid rgba(255,255,255,0.1); display: flex; flex-direction: column; gap: 7px;">
+              <button type="button" id="manual-btn-iniciar-tour" class="btn btn-primary" style="font-size: 0.78rem; font-weight: 800; padding: 9px; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="fecharManualApp(); abrirApresentacaoApp(true);">
+                ✨ Iniciar Tour Guiado (Passo a Passo pelas Abas)
               </button>
-              <button type="button" class="btn btn-primary" style="font-size: 0.8rem; padding: 10px;" onclick="fecharManualApp()">
+              <button type="button" id="manual-btn-fechar" class="btn btn-outline" style="border-color: rgba(255,255,255,0.2); color: #cbd5e1; font-size: 0.76rem; padding: 8px;" onclick="fecharManualApp()">
                 Entendi / Fechar Manual
               </button>
             </div>
