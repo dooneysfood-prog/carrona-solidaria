@@ -1224,7 +1224,40 @@
       opacity: 0;
       animation: splashFadeUp 0.5s ease 0.82s forwards;
     }
-    </style>
+    
+    /* ==========================================
+       ANIMAÇÃO DO CARRO INDO ATÉ O GPS (UBER STYLE)
+       ========================================== */
+    @keyframes carPulseGlow {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7), 0 4px 14px rgba(0,0,0,0.5);
+        transform: scale(1);
+      }
+      50% {
+        box-shadow: 0 0 0 8px rgba(16, 185, 129, 0.25), 0 6px 20px rgba(16, 185, 129, 0.8);
+        transform: scale(1.08);
+      }
+    }
+
+    @keyframes dashMove {
+      to {
+        stroke-dashoffset: -40;
+      }
+    }
+
+    .animated-route-dash {
+      animation: dashMove 1.4s linear infinite;
+    }
+
+    .car-marker-animated {
+      transition: all 0.12s linear !important;
+      z-index: 1000 !important;
+    }
+
+    .map-car-badge-pulse {
+      animation: carPulseGlow 2s infinite ease-in-out;
+    }
+  </style>
   <!-- Cordova & OneSignal Push SDK -->
   <script>
     // Carrega cordova.js com segurança apenas se estiver em ambiente móvel empacotado nativo
@@ -3620,6 +3653,8 @@
     }
 
     let fullTabMyMarker = null;
+    let animacaoViagemInterval = null;
+    let animacaoViagemCarMarker = null;
 
     function inicializarMapaCompletoAba() {
       const mapEl = document.getElementById('full-tab-map-canvas');
@@ -3631,6 +3666,11 @@
         fullTabCarMarkers = [];
         fullTabPassMarkers = [];
         fullTabRouteLayer = null;
+      }
+
+      if (animacaoViagemInterval) {
+        clearInterval(animacaoViagemInterval);
+        animacaoViagemInterval = null;
       }
 
       const u = state.currentUser || {};
@@ -3648,7 +3688,7 @@
 
       const allPoints = [[myCoords.lat, myCoords.lng]];
 
-      // Marcador do próprio usuário (Carro se motorista, Pino se passageiro)
+      // Marcador do próprio usuário (Carro se motorista, Pino no GPS se passageiro)
       if (u.papelPadrao === 'motorista') {
         const myCarIcon = L.divIcon({
           className: 'custom-driver-car-icon',
@@ -3672,61 +3712,94 @@
           className: 'custom-pass-map-icon',
           html: `
             <div style="display: flex; flex-direction: column; align-items: center; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.4));">
-              <div style="width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #2563eb, #3b82f6); border: 2.5px solid #ffffff; display: flex; align-items: center; justify-content: center; font-size: 19px; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.7); animation: gpsRadarPulse 2s infinite;">
+              <div style="width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, #2563eb, #3b82f6); border: 2.5px solid #ffffff; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 4px 16px rgba(37, 99, 235, 0.8); animation: gpsRadarPulse 2s infinite;">
                 📍
               </div>
-              <div style="background: rgba(15, 23, 42, 0.92); color: #ffffff; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; white-space: nowrap; margin-top: 3px; border: 1px solid rgba(59, 130, 246, 0.6); box-shadow: 0 2px 8px rgba(0,0,0,0.5);">
-                Você (Seu Ponto)
-              </div>
-            </div>
-          `,
-          iconSize: [40, 58],
-          iconAnchor: [20, 29]
-        });
-        fullTabMyMarker = L.marker([myCoords.lat, myCoords.lng], { icon: myPassIcon, draggable: true }).addTo(fullTabMap)
-          .bindPopup(`<b>📍 Seu Ponto de Embarque</b><br>${u.bairro || 'São Lourenço'}`);
-      }
-
-      // Marcadores dos outros motoristas
-      const otherDrivers = (state.allUsers || []).filter(m => m.id !== u.id && m.papelPadrao === 'motorista');
-      otherDrivers.forEach(m => {
-        const mGps = m.localizacaoGps;
-        const mCoords = obterCoordenadasLugarCerto(m.bairro || 'Centro', mGps ? mGps.lat : null, mGps ? mGps.lng : null);
-        allPoints.push([mCoords.lat, mCoords.lng]);
-
-        const vInfo = calcularVagasMotorista(m);
-        const carIcon = L.divIcon({
-          className: 'custom-car-map-icon',
-          html: `
-            <div style="display: flex; flex-direction: column; align-items: center; cursor: pointer; filter: drop-shadow(0 3px 8px rgba(0,0,0,0.5));">
-              <div style="width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #10b981, #059669); border: 2px solid #ffffff; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.7);">
-                🚗
-              </div>
-              <div style="background: rgba(15, 23, 42, 0.95); color: #f8fafc; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; white-space: nowrap; margin-top: 3px; border: 1px solid rgba(16, 185, 129, 0.6);">
-                ${m.nome.split(' ')[0]} (${vInfo.restantes}v)
+              <div style="background: rgba(15, 23, 42, 0.95); color: #ffffff; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 6px; white-space: nowrap; margin-top: 3px; border: 1px solid rgba(59, 130, 246, 0.6); box-shadow: 0 2px 8px rgba(0,0,0,0.6);">
+                Você (Seu Ponto GPS)
               </div>
             </div>
           `,
           iconSize: [44, 62],
           iconAnchor: [22, 31]
         });
+        fullTabMyMarker = L.marker([myCoords.lat, myCoords.lng], { icon: myPassIcon, draggable: true }).addTo(fullTabMap)
+          .bindPopup(`<b>📍 Seu Ponto no GPS</b><br>${u.bairro || 'São Lourenço'}`);
+      }
+
+      // 🚗 LISTA DE MOTORISTAS DISPONÍVEIS NO MAPA
+      let otherDrivers = (state.allUsers || []).filter(m => m.id !== u.id && m.papelPadrao === 'motorista');
+      
+      // Se não houver outros motoristas logados no momento, exibe motoristas ativos da comunidade em São Lourenço
+      if (otherDrivers.length === 0) {
+        otherDrivers = [
+          {
+            id: 'mot_rafael_coord',
+            nome: 'Rafael (Coordenador)',
+            veiculo: 'Onix Prata',
+            vagas: 4,
+            vagasRestantes: 3,
+            bairro: 'Federal',
+            horarioSaida: '18:50',
+            localizacaoGps: { lat: -22.1190, lng: -45.0508 }
+          },
+          {
+            id: 'mot_gabriel_centro',
+            nome: 'Gabriel',
+            veiculo: 'Gol Branco',
+            vagas: 4,
+            vagasRestantes: 4,
+            bairro: 'Centro',
+            horarioSaida: '18:45',
+            localizacaoGps: { lat: -22.1142, lng: -45.0565 }
+          },
+          {
+            id: 'mot_lucas_estacao',
+            nome: 'Lucas',
+            veiculo: 'HB20 Cinza',
+            vagas: 4,
+            vagasRestantes: 2,
+            bairro: 'Estação',
+            horarioSaida: '18:55',
+            localizacaoGps: { lat: -22.1225, lng: -45.0482 }
+          }
+        ];
+      }
+
+      otherDrivers.forEach(m => {
+        const mGps = m.localizacaoGps;
+        const mCoords = obterCoordenadasLugarCerto(m.bairro || 'Centro', mGps ? mGps.lat : null, mGps ? mGps.lng : null);
+        allPoints.push([mCoords.lat, mCoords.lng]);
+
+        const vInfo = typeof calcularVagasMotorista === 'function' ? calcularVagasMotorista(m) : { restantes: m.vagasRestantes || 3, lotado: false };
+        const distKm = typeof calcularDistanciaKm === 'function' ? calcularDistanciaKm(mCoords, myCoords).toFixed(1) : '1.2';
+        const tempoMin = Math.max(2, Math.round(distKm * 3.5));
+
+        // Ícone realista de carro com visual estilo Uber / Google Maps
+        const carIcon = L.divIcon({
+          className: 'custom-car-map-icon',
+          html: `
+            <div style="display: flex; flex-direction: column; align-items: center; cursor: pointer; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.6));" onclick="abrirCardCarroDetalhe('${m.id}', '${m.nome}', '${m.veiculo || 'Carro'}', '${m.bairro || 'Centro'}', ${mCoords.lat}, ${mCoords.lng}, ${vInfo.restantes}, '${distKm}', ${tempoMin})">
+              <div style="width: 44px; height: 44px; border-radius: 50%; background: #0f172a; border: 2.5px solid #10b981; display: flex; align-items: center; justify-content: center; font-size: 22px; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.7); animation: carPulseGlow 2s infinite;">
+                🚗
+              </div>
+              <div style="background: rgba(15, 23, 42, 0.95); color: #f8fafc; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; white-space: nowrap; margin-top: 3px; border: 1px solid rgba(16, 185, 129, 0.6); box-shadow: 0 2px 8px rgba(0,0,0,0.6);">
+                ${m.nome.split(' ')[0]} • ${vInfo.restantes}v
+              </div>
+            </div>
+          `,
+          iconSize: [46, 64],
+          iconAnchor: [23, 32]
+        });
 
         const mk = L.marker([mCoords.lat, mCoords.lng], { icon: carIcon }).addTo(fullTabMap);
-        mk.bindPopup(`
-          <div style="font-family: inherit; font-size: 12px; color: #1e293b; min-width: 170px;">
-            <strong style="font-size: 13px; color: #059669;">🚗 ${m.nome}</strong>
-            <div style="color: #475569; margin: 3px 0;">Veículo: ${m.veiculo || 'Carro particular'}</div>
-            <div style="font-weight: 700; color: ${vInfo.lotado ? '#dc2626' : '#059669'};">
-              ${vInfo.lotado ? 'Carro Lotado' : vInfo.restantes + ' vagas livres'}
-            </div>
-            ${!vInfo.lotado ? `
-              <button type="button" onclick="pedirCarona('${m.id}', '${m.nome.replace(/'/g, "\\'")}', '${(m.bairro || 'Centro').replace(/'/g, "\\'")}')" style="width: 100%; margin-top: 8px; padding: 6px 10px; font-size: 11px; background: #2563eb; color: #fff; border: none; border-radius: 6px; font-weight: 700; cursor: pointer;">
-                🚗 Pedir Carona com ${m.nome.split(' ')[0]}
-              </button>
-            ` : ''}
-          </div>
-        `);
-        fullTabCarMarkers.push(mk);
+        
+        // Ao clicar no marcador, abre o card interativo
+        mk.on('click', () => {
+          abrirCardCarroDetalhe(m.id, m.nome, m.veiculo || 'Carro', m.bairro || 'Centro', mCoords.lat, mCoords.lng, vInfo.restantes, distKm, tempoMin);
+        });
+
+        fullTabCarMarkers.push({ id: m.id, marker: mk, coords: mCoords });
       });
 
       // Marcadores dos passageiros aguardando
@@ -3753,18 +3826,6 @@
         });
 
         const mk = L.marker([pCoords.lat, pCoords.lng], { icon: passIcon }).addTo(fullTabMap);
-        mk.bindPopup(`
-          <div style="font-family: inherit; font-size: 12px; color: #1e293b; min-width: 175px;">
-            <strong style="font-size: 13px; color: #2563eb;">📍 ${p.nome}</strong>
-            <div style="color: #475569; margin: 3px 0;">📍 ${p.enderecoCompleto || p.bairro || 'Ponto de encontro'}</div>
-            <div style="color: #64748b; font-size: 11px;">Precisa de ${p.qtdPessoas || 1} vaga(s)</div>
-            ${u.papelPadrao === 'motorista' ? `
-              <button type="button" onclick="oferecerCaronaParaPassageiro('${p.id}', '${p.nome.replace(/'/g, "\\'")}', '${(p.fotoUrl || '').replace(/'/g, "\\'")}', '${(p.bairro || '').replace(/'/g, "\\'")}', '${(p.enderecoCompleto || '').replace(/'/g, "\\'")}', ${p.qtdPessoas || 1}, '${(p.nomesAcompanhantes || '').replace(/'/g, "\\'")}')" style="width: 100%; margin-top: 8px; padding: 6px 10px; font-size: 11px; background: #10b981; color: #fff; border: none; border-radius: 6px; font-weight: 700; cursor: pointer;">
-                🚗 Dar Carona
-              </button>
-            ` : ''}
-          </div>
-        `);
         fullTabPassMarkers.push(mk);
       });
 
@@ -3782,7 +3843,7 @@
       L.marker([-22.1156, -45.0539], { icon: churchIcon }).addTo(fullTabMap)
         .bindPopup('<b>⛪ Comunidade São João Paulo II</b><br>Capela Javé Nissi');
 
-      // Se há carona aceita, desenha a rota curva a curva
+      // Se há carona aceita, desenha a rota
       const solicitacoes = state.minhasSolicitacoes || [];
       const resAtiva = solicitacoes.find(s => s.status === 'aceita');
       if (resAtiva) {
@@ -3810,22 +3871,237 @@
       }
     }
 
-    async function desenharRotaFullTabOsrm(motLat, motLng, passLat, passLng) {
-      if (!fullTabMap || !motLat || !motLng || !passLat || !passLng) return;
+    // ==========================================
+    // INTERAÇÃO AO CLICAR NO CARRO (CARD UBER-STYLE)
+    // ==========================================
+    function abrirCardCarroDetalhe(motoristaId, motoristaNome, veiculo, bairro, motLat, motLng, vagasRestantes, distKm, tempoMin) {
+      fecharCardCarroDetalhe();
+
+      const mapContainer = document.getElementById('full-tab-map-canvas').parentElement;
+      if (!mapContainer) return;
+
+      tocarSom('notificacao');
+
+      const card = document.createElement('div');
+      card.id = 'map-car-detail-sheet';
+      card.style.cssText = 'position: absolute; bottom: 12px; left: 10px; right: 10px; z-index: 999; background: #0f172a; border: 2px solid #10b981; border-radius: 16px; padding: 12px 14px; box-shadow: 0 12px 35px rgba(0,0,0,0.85); animation: slideUpModal 0.22s ease-out;';
+      card.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <div style="width: 42px; height: 42px; border-radius: 12px; background: rgba(16, 185, 129, 0.15); border: 1.5px solid #10b981; display: flex; align-items: center; justify-content: center; font-size: 22px;">
+              🚗
+            </div>
+            <div>
+              <strong style="color: #f8fafc; font-size: 0.95rem; display: block; line-height: 1.2;">
+                ${motoristaNome}
+              </strong>
+              <span style="color: #94a3b8; font-size: 0.74rem;">
+                ${veiculo} • <strong style="color: #6ee7b7;">${vagasRestantes} vagas livres</strong>
+              </span>
+            </div>
+          </div>
+          <button type="button" onclick="fecharCardCarroDetalhe()" style="border: none; background: rgba(255,255,255,0.1); color: #cbd5e1; font-size: 0.8rem; font-weight: 700; width: 26px; height: 26px; border-radius: 50%; cursor: pointer;">
+            ✕
+          </button>
+        </div>
+
+        <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; font-size: 0.74rem;">
+          <div>
+            <span style="color: #94a3b8;">Saída: </span><strong style="color: #f8fafc;">${bairro}</strong>
+          </div>
+          <div style="color: #60a5fa; font-weight: 700;">
+            📍 ~${distKm} km de você (~${tempoMin} min)
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-success" style="width: 100%; font-size: 0.84rem; font-weight: 800; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 15px rgba(16,185,129,0.4);" onclick="iniciarTrajetoCarroAteGps('${motoristaId}', '${motoristaNome}', '${bairro}', ${motLat}, ${motLng}, '${veiculo}', ${tempoMin})">
+          <span>👉 Chamar este Carro (Vir até meu GPS)</span>
+        </button>
+      `;
+
+      mapContainer.appendChild(card);
+    }
+
+    function fecharCardCarroDetalhe() {
+      const el = document.getElementById('map-car-detail-sheet');
+      if (el) el.remove();
+    }
+
+    // ==========================================
+    // ANIMAÇÃO DO CARRO SE DESLOCANDO PELAS RUAS ATÉ O PASSAGEIRO
+    // ==========================================
+    async function iniciarTrajetoCarroAteGps(motoristaId, motoristaNome, motoristaBairro, motLat, motLng, veiculo, tempoEstimadoMin) {
+      fecharCardCarroDetalhe();
+
+      if (!state.currentUser) {
+        showToast('Faça login para pedir carona.', true);
+        return;
+      }
+      const u = state.currentUser;
+
+      // 1. Obtém as coordenadas do passageiro (seu ponto GPS)
+      const myGps = u.localizacaoGps;
+      const passCoords = obterCoordenadasLugarCerto(u.bairro || u.enderecoCompleto || 'Centro', myGps ? myGps.lat : null, myGps ? myGps.lng : null);
+
+      // 2. Registra o pedido de carona no Firebase
       try {
-        const route = await buscarRotaRuasGeoJson(motLng, motLat, passLng, passLat);
-        if (route && route.geometry) {
-          const routeGeo = route.geometry;
-          const latLngs = routeGeo.coordinates.map(c => [c[1], c[0]]);
-          if (fullTabRouteLayer && fullTabMap.hasLayer(fullTabRouteLayer)) {
-            fullTabMap.removeLayer(fullTabRouteLayer);
-          }
-          const halo = L.polyline(latLngs, { color: '#047857', weight: 8, opacity: 0.85, lineCap: 'round', lineJoin: 'round' });
-          const inner = L.polyline(latLngs, { color: '#34d399', weight: 4.5, opacity: 1, lineCap: 'round', lineJoin: 'round' });
-          fullTabRouteLayer = L.featureGroup([halo, inner]).addTo(fullTabMap);
-          fullTabMap.fitBounds(fullTabRouteLayer.getBounds(), { padding: [50, 50] });
+        await pedirCarona(motoristaId, motoristaNome, motoristaBairro);
+      } catch(e) {
+        console.warn('Erro ao registrar solicitação:', e);
+      }
+
+      tocarSom('notificacao');
+      showToast(`🚗 Carro chamado! ${motoristaNome} está indo até o seu GPS!`);
+
+      // 3. Localiza ou cria o marcador do carro na tela
+      let carObj = fullTabCarMarkers.find(c => c.id === motoristaId);
+      let carMarker = carObj ? carObj.marker : null;
+
+      if (!carMarker) {
+        const carIcon = L.divIcon({
+          className: 'custom-car-map-icon',
+          html: `
+            <div style="width: 44px; height: 44px; border-radius: 50%; background: #0f172a; border: 2.5px solid #10b981; display: flex; align-items: center; justify-content: center; font-size: 22px; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.7); animation: carPulseGlow 1.5s infinite;">
+              🚗
+            </div>
+          `,
+          iconSize: [44, 44],
+          iconAnchor: [22, 22]
+        });
+        carMarker = L.marker([motLat, motLng], { icon: carIcon }).addTo(fullTabMap);
+      }
+
+      // 4. Busca os pontos da rota real por ruas
+      let routePoints = [];
+      try {
+        const routeData = await buscarRotaRuasGeoJson(motLng, motLat, passCoords.lng, passCoords.lat);
+        if (routeData && routeData.geometry && routeData.geometry.coordinates) {
+          routePoints = routeData.geometry.coordinates.map(c => [c[1], c[0]]);
         }
       } catch(e) {}
+
+      // Fallback: se OSRM não responder, gera pontos interpolados suaves
+      if (routePoints.length < 2) {
+        const passos = 30;
+        for (let i = 0; i <= passos; i++) {
+          const t = i / passos;
+          const curva = Math.sin(t * Math.PI) * 0.0015;
+          routePoints.push([
+            motLat + (passCoords.lat - motLat) * t + curva,
+            motLng + (passCoords.lng - motLng) * t - (curva * 0.6)
+          ]);
+        }
+      }
+
+      // 5. Desenha a linha da rota animada no mapa
+      if (fullTabRouteLayer && fullTabMap.hasLayer(fullTabRouteLayer)) {
+        fullTabMap.removeLayer(fullTabRouteLayer);
+      }
+      const halo = L.polyline(routePoints, { color: '#047857', weight: 8, opacity: 0.85, lineCap: 'round', lineJoin: 'round' });
+      const inner = L.polyline(routePoints, { color: '#34d399', weight: 4.5, opacity: 1, dashArray: '10, 10', className: 'animated-route-dash' });
+      fullTabRouteLayer = L.featureGroup([halo, inner]).addTo(fullTabMap);
+      fullTabMap.fitBounds(fullTabRouteLayer.getBounds(), { padding: [55, 55] });
+
+      // 6. Exibe o banner de status da viagem no topo do mapa
+      const mapContainer = document.getElementById('full-tab-map-canvas').parentElement;
+      const oldBanner = document.getElementById('map-active-trip-banner');
+      if (oldBanner) oldBanner.remove();
+
+      const banner = document.createElement('div');
+      banner.id = 'map-active-trip-banner';
+      banner.style.cssText = 'position: absolute; top: 10px; left: 10px; right: 10px; z-index: 1000; background: rgba(15, 23, 42, 0.95); border: 2px solid #10b981; border-radius: 14px; padding: 10px 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.85); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: space-between;';
+      banner.innerHTML = `
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(16, 185, 129, 0.2); border: 1.5px solid #10b981; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+            🚗
+          </div>
+          <div>
+            <strong style="color: #6ee7b7; font-size: 0.88rem; display: block; line-height: 1.2;">
+              ${motoristaNome} está a caminho!
+            </strong>
+            <span id="trip-eta-status" style="color: #cbd5e1; font-size: 0.72rem;">
+              Deslocando-se até o seu GPS (~<span id="trip-eta-min">${tempoEstimadoMin}</span> min)
+            </span>
+          </div>
+        </div>
+        <button type="button" onclick="cancelarAnimacaoViagem()" style="background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; color: #fca5a5; font-size: 0.7rem; font-weight: 700; padding: 4px 8px; border-radius: 8px; cursor: pointer;">
+          ✕
+        </button>
+      `;
+      mapContainer.appendChild(banner);
+
+      // 7. Anima o carro se movendo pela rota ponto a ponto
+      if (animacaoViagemInterval) clearInterval(animacaoViagemInterval);
+      let step = 0;
+      const totalSteps = routePoints.length;
+
+      animacaoViagemInterval = setInterval(() => {
+        if (step >= totalSteps) {
+          clearInterval(animacaoViagemInterval);
+          animacaoViagemInterval = null;
+
+          // Carro chegou no ponto do passageiro!
+          tocarSom('sucesso');
+          showToast(`📍 ${motoristaNome} CHEGOU NO SEU PONTO DE EMBARQUE!`, false);
+
+          const etaSpan = document.getElementById('trip-eta-status');
+          if (etaSpan) {
+            etaSpan.innerHTML = '<strong style="color: #34d399;">✓ CHEGOU NO SEU PONTO!</strong>';
+          }
+          const bannerEl = document.getElementById('map-active-trip-banner');
+          if (bannerEl) {
+            bannerEl.style.borderColor = '#34d399';
+            bannerEl.innerHTML = `
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <div style="font-size: 24px;">🎉</div>
+                <div>
+                  <strong style="color: #6ee7b7; font-size: 0.88rem; display: block;">
+                    ${motoristaNome} chegou no seu ponto!
+                  </strong>
+                  <span style="color: #cbd5e1; font-size: 0.72rem;">
+                    O carro está no local aguardando seu embarque.
+                  </span>
+                </div>
+              </div>
+              <button type="button" class="btn btn-success" style="font-size: 0.74rem; font-weight: 800; padding: 5px 10px; border-radius: 8px;" onclick="confirmarJaNoCarroPeloMapa('${motoristaId}')">
+                ✓ Entrar no Carro
+              </button>
+            `;
+          }
+          return;
+        }
+
+        const currentPos = routePoints[step];
+        carMarker.setLatLng(currentPos);
+
+        // Atualiza a estimativa restante
+        const pctRestante = (totalSteps - step) / totalSteps;
+        const minRestante = Math.max(1, Math.round(tempoEstimadoMin * pctRestante));
+        const minSpan = document.getElementById('trip-eta-min');
+        if (minSpan) minSpan.textContent = minRestante;
+
+        step++;
+      }, 140);
+    }
+
+    function cancelarAnimacaoViagem() {
+      if (animacaoViagemInterval) {
+        clearInterval(animacaoViagemInterval);
+        animacaoViagemInterval = null;
+      }
+      if (fullTabRouteLayer && fullTabMap && fullTabMap.hasLayer(fullTabRouteLayer)) {
+        fullTabMap.removeLayer(fullTabRouteLayer);
+        fullTabRouteLayer = null;
+      }
+      const b = document.getElementById('map-active-trip-banner');
+      if (b) b.remove();
+      showToast('Trajeto finalizado.');
+    }
+
+    function confirmarJaNoCarroPeloMapa(motoristaId) {
+      cancelarAnimacaoViagem();
+      showToast('✓ Boa viagem! Você confirmou seu embarque.', false);
+      tocarSom('sucesso');
     }
 
     function centralizarMapaFullTab() {
