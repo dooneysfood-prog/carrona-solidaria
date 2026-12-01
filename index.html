@@ -1257,6 +1257,23 @@
     .map-car-badge-pulse {
       animation: carPulseGlow 2s infinite ease-in-out;
     }
+  
+    @keyframes carPulseClosest {
+      0%, 100% {
+        box-shadow: 0 0 0 3px #f59e0b, 0 0 15px rgba(245, 158, 11, 0.8);
+        transform: scale(1.05);
+      }
+      50% {
+        box-shadow: 0 0 0 7px #fbbf24, 0 0 28px rgba(251, 191, 36, 1);
+        transform: scale(1.14);
+      }
+    }
+
+    .car-marker-closest {
+      animation: carPulseClosest 1.4s infinite alternate !important;
+      border: 3px solid #f59e0b !important;
+      background: #1e1b4b !important;
+    }
   </style>
   <!-- Cordova & OneSignal Push SDK -->
   <script>
@@ -3655,6 +3672,7 @@
     let fullTabMyMarker = null;
     let animacaoViagemInterval = null;
     let animacaoViagemCarMarker = null;
+    let motoristaMaisProximoAtual = null;
 
     function inicializarMapaCompletoAba() {
       const mapEl = document.getElementById('full-tab-map-canvas');
@@ -3734,16 +3752,6 @@
       if (otherDrivers.length === 0) {
         otherDrivers = [
           {
-            id: 'mot_rafael_coord',
-            nome: 'Rafael (Coordenador)',
-            veiculo: 'Onix Prata',
-            vagas: 4,
-            vagasRestantes: 3,
-            bairro: 'Federal',
-            horarioSaida: '18:50',
-            localizacaoGps: { lat: -22.1190, lng: -45.0508 }
-          },
-          {
             id: 'mot_gabriel_centro',
             nome: 'Gabriel',
             veiculo: 'Gol Branco',
@@ -3752,6 +3760,16 @@
             bairro: 'Centro',
             horarioSaida: '18:45',
             localizacaoGps: { lat: -22.1142, lng: -45.0565 }
+          },
+          {
+            id: 'mot_rafael_coord',
+            nome: 'Rafael (Coordenador)',
+            veiculo: 'Onix Prata',
+            vagas: 4,
+            vagasRestantes: 3,
+            bairro: 'Federal',
+            horarioSaida: '18:50',
+            localizacaoGps: { lat: -22.1190, lng: -45.0508 }
           },
           {
             id: 'mot_lucas_estacao',
@@ -3766,41 +3784,61 @@
         ];
       }
 
+      // Calcula a distância de cada motorista até o GPS do passageiro
       otherDrivers.forEach(m => {
         const mGps = m.localizacaoGps;
-        const mCoords = obterCoordenadasLugarCerto(m.bairro || 'Centro', mGps ? mGps.lat : null, mGps ? mGps.lng : null);
+        m.calcCoords = obterCoordenadasLugarCerto(m.bairro || 'Centro', mGps ? mGps.lat : null, mGps ? mGps.lng : null);
+        m.calcDistNum = typeof calcularDistanciaKm === 'function' ? calcularDistanciaKm(m.calcCoords, myCoords) : 1.2;
+        m.calcDistKm = m.calcDistNum.toFixed(1);
+        m.calcTempoMin = Math.max(1, Math.round(m.calcDistNum * 3.5));
+        m.vInfo = typeof calcularVagasMotorista === 'function' ? calcularVagasMotorista(m) : { restantes: m.vagasRestantes || 3, lotado: false };
+      });
+
+      // ORDENA OS MOTORISTAS: QUEM ESTIVER MAIS PERTO VEM PRIMEIRO!
+      otherDrivers.sort((a, b) => a.calcDistNum - b.calcDistNum);
+      motoristaMaisProximoAtual = otherDrivers[0];
+
+      // Adiciona cada motorista no mapa com destaque especial no mais próximo
+      otherDrivers.forEach((m, idx) => {
+        const isMaisProximo = idx === 0;
+        const mCoords = m.calcCoords;
         allPoints.push([mCoords.lat, mCoords.lng]);
 
-        const vInfo = typeof calcularVagasMotorista === 'function' ? calcularVagasMotorista(m) : { restantes: m.vagasRestantes || 3, lotado: false };
-        const distKm = typeof calcularDistanciaKm === 'function' ? calcularDistanciaKm(mCoords, myCoords).toFixed(1) : '1.2';
-        const tempoMin = Math.max(2, Math.round(distKm * 3.5));
-
-        // Ícone realista de carro com visual estilo Uber / Google Maps
         const carIcon = L.divIcon({
           className: 'custom-car-map-icon',
           html: `
-            <div style="display: flex; flex-direction: column; align-items: center; cursor: pointer; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.6));" onclick="abrirCardCarroDetalhe('${m.id}', '${m.nome}', '${m.veiculo || 'Carro'}', '${m.bairro || 'Centro'}', ${mCoords.lat}, ${mCoords.lng}, ${vInfo.restantes}, '${distKm}', ${tempoMin})">
-              <div style="width: 44px; height: 44px; border-radius: 50%; background: #0f172a; border: 2.5px solid #10b981; display: flex; align-items: center; justify-content: center; font-size: 22px; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.7); animation: carPulseGlow 2s infinite;">
+            <div style="display: flex; flex-direction: column; align-items: center; cursor: pointer; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.7));" onclick="abrirCardCarroDetalhe('${m.id}', '${m.nome}', '${m.veiculo || 'Carro'}', '${m.bairro || 'Centro'}', ${mCoords.lat}, ${mCoords.lng}, ${m.vInfo.restantes}, '${m.calcDistKm}', ${m.calcTempoMin}, ${isMaisProximo})">
+              
+              ${isMaisProximo ? `
+                <div style="background: #f59e0b; color: #000; font-size: 9px; font-weight: 800; padding: 2px 7px; border-radius: 999px; white-space: nowrap; margin-bottom: 3px; box-shadow: 0 2px 10px rgba(245, 158, 11, 0.8); border: 1px solid #ffffff; animation: pulse 1.2s infinite;">
+                  ⚡ MAIS PERTO (${m.calcDistKm} km)
+                </div>
+              ` : ''}
+
+              <div style="width: ${isMaisProximo ? '48px' : '42px'}; height: ${isMaisProximo ? '48px' : '42px'}; border-radius: 50%; background: #0f172a; border: ${isMaisProximo ? '3px solid #f59e0b' : '2.5px solid #10b981'}; display: flex; align-items: center; justify-content: center; font-size: ${isMaisProximo ? '24px' : '20px'}; box-shadow: ${isMaisProximo ? '0 0 20px rgba(245, 158, 11, 0.9)' : '0 4px 16px rgba(16, 185, 129, 0.7)'}; ${isMaisProximo ? 'animation: carPulseClosest 1.4s infinite alternate;' : 'animation: carPulseGlow 2s infinite;'}">
                 🚗
               </div>
-              <div style="background: rgba(15, 23, 42, 0.95); color: #f8fafc; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; white-space: nowrap; margin-top: 3px; border: 1px solid rgba(16, 185, 129, 0.6); box-shadow: 0 2px 8px rgba(0,0,0,0.6);">
-                ${m.nome.split(' ')[0]} • ${vInfo.restantes}v
+
+              <div style="background: rgba(15, 23, 42, 0.95); color: ${isMaisProximo ? '#fde68a' : '#f8fafc'}; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; white-space: nowrap; margin-top: 3px; border: 1px solid ${isMaisProximo ? '#f59e0b' : 'rgba(16, 185, 129, 0.6)'}; box-shadow: 0 2px 8px rgba(0,0,0,0.6);">
+                ${m.nome.split(' ')[0]} • ${m.vInfo.restantes}v (${m.calcDistKm}km)
               </div>
             </div>
           `,
-          iconSize: [46, 64],
-          iconAnchor: [23, 32]
+          iconSize: [isMaisProximo ? 52 : 46, isMaisProximo ? 76 : 64],
+          iconAnchor: [isMaisProximo ? 26 : 23, isMaisProximo ? 38 : 32]
         });
 
         const mk = L.marker([mCoords.lat, mCoords.lng], { icon: carIcon }).addTo(fullTabMap);
         
-        // Ao clicar no marcador, abre o card interativo
         mk.on('click', () => {
-          abrirCardCarroDetalhe(m.id, m.nome, m.veiculo || 'Carro', m.bairro || 'Centro', mCoords.lat, mCoords.lng, vInfo.restantes, distKm, tempoMin);
+          abrirCardCarroDetalhe(m.id, m.nome, m.veiculo || 'Carro', m.bairro || 'Centro', mCoords.lat, mCoords.lng, m.vInfo.restantes, m.calcDistKm, m.calcTempoMin, isMaisProximo);
         });
 
         fullTabCarMarkers.push({ id: m.id, marker: mk, coords: mCoords });
       });
+
+      // Renderiza botão flutuante rápido "Chamar Carro Mais Próximo" sobre o mapa
+      renderBotaoChamarMaisProximo();
 
       // Marcadores dos passageiros aguardando
       const allPass = (state.allUsers || []).filter(p => p.id !== u.id && p.papelPadrao === 'passageiro' && !p.jaPegouCaronaHoje);
@@ -3872,10 +3910,52 @@
     }
 
     // ==========================================
+    // BOTÃO RÁPIDO: CHAMAR O MOTORISTA MAIS PRÓXIMO
+    // ==========================================
+    function renderBotaoChamarMaisProximo() {
+      const oldBtn = document.getElementById('map-btn-quick-closest');
+      if (oldBtn) oldBtn.remove();
+
+      if (!motoristaMaisProximoAtual) return;
+      const m = motoristaMaisProximoAtual;
+
+      const mapContainer = document.getElementById('full-tab-map-canvas').parentElement;
+      if (!mapContainer) return;
+
+      const btnWrapper = document.createElement('div');
+      btnWrapper.id = 'map-btn-quick-closest';
+      btnWrapper.style.cssText = 'position: absolute; bottom: 12px; left: 10px; right: 10px; z-index: 500;';
+      btnWrapper.innerHTML = `
+        <button type="button" class="btn btn-success" style="width: 100%; font-size: 0.84rem; font-weight: 800; padding: 11px 14px; border-radius: 14px; box-shadow: 0 8px 25px rgba(16, 185, 129, 0.6); display: flex; align-items: center; justify-content: space-between; border: 2px solid #34d399;" onclick="chamarCarroMaisProximoAutomatico()">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="font-size: 20px;">⚡</span>
+            <div style="text-align: left;">
+              <span style="display: block; font-size: 0.82rem; line-height: 1.1;">Chamar Motorista Mais Próximo</span>
+              <span style="font-size: 0.68rem; color: #d1fae5; font-weight: 600;">${m.nome} (${m.veiculo || 'Carro'}) • ${m.calcDistKm} km (~ ${m.calcTempoMin} min)</span>
+            </div>
+          </div>
+          <span style="background: rgba(0,0,0,0.25); padding: 4px 8px; border-radius: 8px; font-size: 0.74rem;">Ir até meu GPS →</span>
+        </button>
+      `;
+
+      mapContainer.appendChild(btnWrapper);
+    }
+
+    function chamarCarroMaisProximoAutomatico() {
+      if (!motoristaMaisProximoAtual) return;
+      const m = motoristaMaisProximoAtual;
+      iniciarTrajetoCarroAteGps(m.id, m.nome, m.bairro || 'Centro', m.calcCoords.lat, m.calcCoords.lng, m.veiculo || 'Carro', m.calcTempoMin);
+    }
+
+    // ==========================================
     // INTERAÇÃO AO CLICAR NO CARRO (CARD UBER-STYLE)
     // ==========================================
-    function abrirCardCarroDetalhe(motoristaId, motoristaNome, veiculo, bairro, motLat, motLng, vagasRestantes, distKm, tempoMin) {
+    function abrirCardCarroDetalhe(motoristaId, motoristaNome, veiculo, bairro, motLat, motLng, vagasRestantes, distKm, tempoMin, isMaisProximo = false) {
       fecharCardCarroDetalhe();
+
+      // Esconde temporariamente o botão rápido inferior para exibir o card de detalhes
+      const quickBtn = document.getElementById('map-btn-quick-closest');
+      if (quickBtn) quickBtn.style.display = 'none';
 
       const mapContainer = document.getElementById('full-tab-map-canvas').parentElement;
       if (!mapContainer) return;
@@ -3884,17 +3964,24 @@
 
       const card = document.createElement('div');
       card.id = 'map-car-detail-sheet';
-      card.style.cssText = 'position: absolute; bottom: 12px; left: 10px; right: 10px; z-index: 999; background: #0f172a; border: 2px solid #10b981; border-radius: 16px; padding: 12px 14px; box-shadow: 0 12px 35px rgba(0,0,0,0.85); animation: slideUpModal 0.22s ease-out;';
+      card.style.cssText = 'position: absolute; bottom: 10px; left: 10px; right: 10px; z-index: 999; background: #0f172a; border: ' + (isMaisProximo ? '2.5px solid #f59e0b' : '2px solid #10b981') + '; border-radius: 16px; padding: 12px 14px; box-shadow: 0 12px 35px rgba(0,0,0,0.85); animation: slideUpModal 0.22s ease-out;';
       card.innerHTML = `
         <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
           <div style="display: flex; align-items: center; gap: 10px;">
-            <div style="width: 42px; height: 42px; border-radius: 12px; background: rgba(16, 185, 129, 0.15); border: 1.5px solid #10b981; display: flex; align-items: center; justify-content: center; font-size: 22px;">
+            <div style="width: 44px; height: 44px; border-radius: 12px; background: ${isMaisProximo ? 'rgba(245, 158, 11, 0.2)' : 'rgba(16, 185, 129, 0.15)'}; border: 1.5px solid ${isMaisProximo ? '#f59e0b' : '#10b981'}; display: flex; align-items: center; justify-content: center; font-size: 22px;">
               🚗
             </div>
             <div>
-              <strong style="color: #f8fafc; font-size: 0.95rem; display: block; line-height: 1.2;">
-                ${motoristaNome}
-              </strong>
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <strong style="color: #f8fafc; font-size: 0.95rem; line-height: 1.2;">
+                  ${motoristaNome}
+                </strong>
+                ${isMaisProximo ? `
+                  <span style="background: #f59e0b; color: #000; font-size: 9px; font-weight: 800; padding: 1px 6px; border-radius: 999px;">
+                    ⚡ MAIS PERTO
+                  </span>
+                ` : ''}
+              </div>
               <span style="color: #94a3b8; font-size: 0.74rem;">
                 ${veiculo} • <strong style="color: #6ee7b7;">${vagasRestantes} vagas livres</strong>
               </span>
@@ -3909,8 +3996,8 @@
           <div>
             <span style="color: #94a3b8;">Saída: </span><strong style="color: #f8fafc;">${bairro}</strong>
           </div>
-          <div style="color: #60a5fa; font-weight: 700;">
-            📍 ~${distKm} km de você (~${tempoMin} min)
+          <div style="color: ${isMaisProximo ? '#fde68a' : '#60a5fa'}; font-weight: 700;">
+            📍 ~${distKm} km do seu GPS (~ ${tempoMin} min)
           </div>
         </div>
 
@@ -3925,6 +4012,10 @@
     function fecharCardCarroDetalhe() {
       const el = document.getElementById('map-car-detail-sheet');
       if (el) el.remove();
+
+      // Restaura a exibição do botão rápido
+      const quickBtn = document.getElementById('map-btn-quick-closest');
+      if (quickBtn) quickBtn.style.display = 'block';
     }
 
     // ==========================================
@@ -3932,6 +4023,10 @@
     // ==========================================
     async function iniciarTrajetoCarroAteGps(motoristaId, motoristaNome, motoristaBairro, motLat, motLng, veiculo, tempoEstimadoMin) {
       fecharCardCarroDetalhe();
+
+      // Esconde botão rápido durante a viagem
+      const quickBtn = document.getElementById('map-btn-quick-closest');
+      if (quickBtn) quickBtn.style.display = 'none';
 
       if (!state.currentUser) {
         showToast('Faça login para pedir carona.', true);
@@ -3961,12 +4056,12 @@
         const carIcon = L.divIcon({
           className: 'custom-car-map-icon',
           html: `
-            <div style="width: 44px; height: 44px; border-radius: 50%; background: #0f172a; border: 2.5px solid #10b981; display: flex; align-items: center; justify-content: center; font-size: 22px; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.7); animation: carPulseGlow 1.5s infinite;">
+            <div style="width: 46px; height: 46px; border-radius: 50%; background: #0f172a; border: 3px solid #10b981; display: flex; align-items: center; justify-content: center; font-size: 22px; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.7); animation: carPulseGlow 1.5s infinite;">
               🚗
             </div>
           `,
-          iconSize: [44, 44],
-          iconAnchor: [22, 22]
+          iconSize: [46, 46],
+          iconAnchor: [23, 23]
         });
         carMarker = L.marker([motLat, motLng], { icon: carIcon }).addTo(fullTabMap);
       }
@@ -3982,7 +4077,7 @@
 
       // Fallback: se OSRM não responder, gera pontos interpolados suaves
       if (routePoints.length < 2) {
-        const passos = 30;
+        const passos = 32;
         for (let i = 0; i <= passos; i++) {
           const t = i / passos;
           const curva = Math.sin(t * Math.PI) * 0.0015;
@@ -4095,6 +4190,11 @@
       }
       const b = document.getElementById('map-active-trip-banner');
       if (b) b.remove();
+
+      // Restaura o botão rápido
+      const quickBtn = document.getElementById('map-btn-quick-closest');
+      if (quickBtn) quickBtn.style.display = 'block';
+
       showToast('Trajeto finalizado.');
     }
 
@@ -9055,6 +9155,17 @@
       // ABA DE LOGIN
       if (state.currentAuthTab === 'login') {
         c.innerHTML = `
+          <div style="margin-bottom: 18px; padding: 14px; border-radius: 16px; background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(59, 130, 246, 0.14)); border: 1.5px solid rgba(16, 185, 129, 0.45); text-align: center;">
+            <div style="font-size: 0.78rem; font-weight: 800; color: #6ee7b7; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
+              ⚡ Acesso Rápido para Passageiros
+            </div>
+            <p style="font-size: 0.76rem; color: #cbd5e1; margin-bottom: 10px; line-height: 1.35;">
+              Não precisa cadastrar nada! Use seu GPS para abrir o mapa e chamar o motorista do grupo mais perto de você.
+            </p>
+            <button type="button" id="btn-guest-passenger" onclick="entrarComoPassageiroSemCadastro()" class="btn btn-primary" style="width: 100%; background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4); font-weight: 800; padding: 12px 14px;">
+              🙋 Sou Passageiro — Entrar sem Cadastro (GPS)
+            </button>
+          </div>
           <form onsubmit="handleLoginSubmit(event)">
             <div style="text-align: center; margin-bottom: 20px;">
               <h2 style="font-size: 1.15rem; font-weight: 800; color: #f8fafc; margin-bottom: 4px;">Acessar Minha Conta</h2>
