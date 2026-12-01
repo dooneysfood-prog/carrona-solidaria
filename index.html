@@ -3939,6 +3939,32 @@
       `;
 
       mapContainer.appendChild(btnWrapper);
+      renderBannerAvisoNoMapa(mapContainer);
+    }
+
+    function renderBannerAvisoNoMapa(mapContainer) {
+      const oldBanner = document.getElementById('map-aviso-adm-banner');
+      if (oldBanner) oldBanner.remove();
+      if (!mapContainer) return;
+
+      const avisos = Array.isArray(state.avisos) ? state.avisos : [];
+      const ultimo = avisos.length > 0 ? avisos[0] : null;
+      const titulo = ultimo ? (ultimo.titulo || 'Aviso da Pastoral') : 'Avisos do Evento';
+      const texto = ultimo ? (ultimo.mensagem || ultimo.texto || '') : 'Quando o ADM postar onde será o evento, o aviso aparece aqui.';
+
+      const banner = document.createElement('div');
+      banner.id = 'map-aviso-adm-banner';
+      banner.onclick = () => { if (typeof trocarAbaPrincipal === 'function') trocarAbaPrincipal('avisos'); };
+      banner.style.cssText = 'position: absolute; top: 10px; left: 10px; right: 10px; z-index: 490; background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px); border: 1.5px solid rgba(245, 158, 11, 0.55); border-radius: 12px; padding: 8px 12px; color: #f8fafc; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.45); display: flex; align-items: center; gap: 8px;';
+      banner.innerHTML = `
+        <span style="font-size: 18px; flex-shrink: 0;">📢</span>
+        <div style="flex: 1; min-width: 0;">
+          <div style="font-size: 0.72rem; font-weight: 800; color: #fbbf24; text-transform: uppercase; letter-spacing: 0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${titulo}</div>
+          <div style="font-size: 0.72rem; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${texto}</div>
+        </div>
+        <span style="font-size: 0.68rem; color: #fbbf24; font-weight: 700; flex-shrink: 0;">Ver →</span>
+      `;
+      mapContainer.appendChild(banner);
     }
 
     function chamarCarroMaisProximoAutomatico() {
