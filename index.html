@@ -9181,15 +9181,18 @@
       // ABA DE LOGIN
       if (state.currentAuthTab === 'login') {
         c.innerHTML = `
-          <div style="margin-bottom: 18px; padding: 14px; border-radius: 16px; background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(59, 130, 246, 0.14)); border: 1.5px solid rgba(16, 185, 129, 0.45); text-align: center;">
-            <div style="font-size: 0.78rem; font-weight: 800; color: #6ee7b7; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
-              ⚡ Acesso Rápido para Passageiros
+          <div style="margin-bottom: 18px; padding: 16px; border-radius: 18px; background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(59, 130, 246, 0.16)); border: 2px solid rgba(16, 185, 129, 0.6); text-align: center;">
+            <div style="font-size: 0.9rem; font-weight: 800; color: #6ee7b7; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
+              ⚡ Fácil e Rápido (Sem Cadastro)
             </div>
-            <p style="font-size: 0.76rem; color: #cbd5e1; margin-bottom: 10px; line-height: 1.35;">
-              Não precisa cadastrar nada! Use seu GPS para abrir o mapa e chamar o motorista do grupo mais perto de você.
+            <p style="font-size: 0.88rem; color: #f1f5f9; margin-bottom: 12px; line-height: 1.4;">
+              Não precisa digitar nada! Toque no botão verde abaixo para chamar um motorista pelo GPS.
             </p>
-            <button type="button" id="btn-guest-passenger" onclick="entrarComoPassageiroSemCadastro()" class="btn btn-primary" style="width: 100%; background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4); font-weight: 800; padding: 12px 14px;">
-              🙋 Sou Passageiro — Entrar sem Cadastro (GPS)
+            <button type="button" id="btn-guest-passenger" onclick="entrarComoPassageiroSemCadastro()" class="btn btn-primary" style="width: 100%; background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 6px 20px rgba(16, 185, 129, 0.45); font-weight: 900; font-size: 1.05rem; padding: 16px 14px; border-radius: 14px;">
+              🚗 PEDIR CARONA AGORA (GPS)
+            </button>
+            <button type="button" onclick="entrarComoPassageiroSemCadastro('avisos')" style="width: 100%; margin-top: 10px; background: rgba(245, 158, 11, 0.18); border: 2px solid rgba(245, 158, 11, 0.6); color: #fde68a; font-weight: 800; font-size: 0.95rem; padding: 13px 14px; border-radius: 14px; cursor: pointer;">
+              📢 VER AVISOS DO EVENTO
             </button>
           </div>
           <form onsubmit="handleLoginSubmit(event)">
